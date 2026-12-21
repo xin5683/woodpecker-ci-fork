@@ -89,16 +89,14 @@
       <!-- Shared axes (constant across every variant) hoisted out of the rows -->
       <!-- eslint-disable @intlify/vue-i18n/no-raw-text -->
       <div v-if="classification.shared.length > 0" class="flex flex-wrap items-center gap-1 pb-2 pl-6">
-        <span class="text-xs uppercase tracking-wide text-muted-foreground/70 mr-0.5">{{
-          $t('repo.pipeline.matrix.shared')
-        }}</span>
+        <span class="ui-label text-xs text-muted-foreground mr-0.5">{{ $t('repo.pipeline.matrix.shared') }}</span>
         <span
           v-for="axis in classification.shared"
           :key="axis.key"
           class="inline-flex max-w-full min-w-0 items-center rounded-none border border-border bg-muted/50 px-1 py-px font-mono text-xs leading-tight text-muted-foreground"
           :title="`${axis.key}=${axis.value}`"
         >
-          <span class="shrink-0 text-muted-foreground/70">{{ axis.key }}=</span>
+          <span class="shrink-0 text-muted-foreground">{{ axis.key }}=</span>
           <span class="min-w-0 truncate" :style="{ color: matrixValueColor(axis.value) }">{{ axis.value }}</span>
         </span>
       </div>

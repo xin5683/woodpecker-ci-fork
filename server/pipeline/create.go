@@ -196,6 +196,8 @@ func Create(ctx context.Context, _store store.Store, repo *model.Repo, pipeline 
 	cancelSupersededApprovals(ctx, _forge, _store, pipeline, repo, repoUser)
 
 	if pipeline.Status == model.StatusBlocked {
+		// a pipeline is created blocked once, so it is announced once
+		server.Config.Services.Push.PipelineApprovalWaiting(repo, pipeline)
 		return pipeline, nil
 	}
 

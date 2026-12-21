@@ -243,3 +243,32 @@ describe('collapsing a workflow', () => {
     expect(wrapper.findAll('[aria-current="step"]')).toHaveLength(1);
   });
 });
+
+describe('workflow error', () => {
+  const error = 'CI quota denied (linux): the CI time quota "CI quota (all)" is used up';
+
+  function stoppedPipeline(state: PipelineWorkflow['state'], workflowError?: string): Pipeline {
+    const pipeline = pipelineWithTwoAttempts();
+    const [first] = pipeline.workflows!;
+    pipeline.workflows = [
+      {
+        ...first,
+        state,
+        error: workflowError,
+        children: first.children.map((child) => ({ ...child, state: 'skipped' as const })),
+      },
+    ];
+    return pipeline;
+  }
+
+  it('shows the error a workflow stopped with', () => {
+    const shown = mountList(2, stoppedPipeline('failure', error)).get('[data-testid="workflow-error"]');
+
+    expect(shown.text()).toBe(error);
+  });
+
+  it('shows nothing for a workflow without an error', () => {
+    expect(mountList(2, stoppedPipeline('failure')).find('[data-testid="workflow-error"]').exists()).toBe(false);
+    expect(mountList(2, stoppedPipeline('success', error)).find('[data-testid="workflow-error"]').exists()).toBe(false);
+  });
+});

@@ -129,8 +129,15 @@ interface AgentListOptions extends PaginationOptions {
 
 export default class CrowClient extends ApiClient {
   // Returns the user's active repositories with last pipeline info populated.
-  async getActiveRepos(opts?: RequestOptions): Promise<Repo[]> {
-    return this._get(`/api/v1/user/repos/active`, opts) as Promise<Repo[]>;
+  // Repos the user removed from their list are left out unless includeHidden is set.
+  async getActiveRepos(opts?: RequestOptions & { includeHidden?: boolean }): Promise<Repo[]> {
+    const query = opts?.includeHidden ? '?include_hidden=true' : '';
+    return this._get(`/api/v1/user/repos/active${query}`, opts) as Promise<Repo[]>;
+  }
+
+  // Removes a repository from the user's repository list, or shows it again.
+  async setRepoHidden(repoId: number, hidden: boolean): Promise<unknown> {
+    return this._put(`/api/v1/user/repos/${repoId}/hidden`, { hidden });
   }
 
   // Returns repositories visible from linked forges. Already-enabled repos are
@@ -239,6 +246,10 @@ export default class CrowClient extends ApiClient {
 
   async repairRepo(repoId: number): Promise<unknown> {
     return this._post(`/api/v1/repos/${repoId}/repair`);
+  }
+
+  async rotateRepoWebhookSecret(repoId: number): Promise<unknown> {
+    return this._post(`/api/v1/repos/${repoId}/rotate-webhook-secret`);
   }
 
   // Get repos the user can import from
@@ -464,10 +475,21 @@ export default class CrowClient extends ApiClient {
     return this._delete(`/api/v1/repos/${repoId}/registries/${encodeURIComponent(registryAddress)}`);
   }
 
+  // Requests the artifacts page by page, since the server returns at most 50 per page.
   async getPipelineArtifacts(repoId: number, pipelineId: number): Promise<RepoArtifacts> {
-    return this._get(
-      `/api/v1/repos/${repoId}/artifacts?pipeline_id=${pipelineId}&perPage=100`,
-    ) as Promise<RepoArtifacts>;
+    const perPage = 50;
+    const all: RepoArtifacts = { enabled: false, entries: [] };
+    for (let page = 1; ; page++) {
+      const result = (await this._get(
+        `/api/v1/repos/${repoId}/artifacts?pipeline_id=${pipelineId}&page=${page}&perPage=${perPage}`,
+      )) as RepoArtifacts;
+      const entries = result.entries ?? [];
+      all.enabled = result.enabled;
+      all.entries.push(...entries);
+      if (entries.length < perPage) {
+        return all;
+      }
+    }
   }
 
   async deleteRepoArtifact(repoId: number, artifactId: number): Promise<unknown> {
@@ -729,6 +751,11 @@ export default class CrowClient extends ApiClient {
 
   async deleteAccessTokenBatch(ids: number[]): Promise<void> {
     await this._delete('/api/v1/user/access-tokens/batch', { ids });
+  }
+
+  // createAppLoginCode returns a one-time code the mobile app exchanges for an access token.
+  async createAppLoginCode(data: { code_challenge: string; device: string }): Promise<{ code: string }> {
+    return this._post('/api/v1/user/app-login', data) as Promise<{ code: string }>;
   }
 
   async getAvailableScopes(): Promise<AvailableScopesResponse> {

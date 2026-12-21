@@ -99,6 +99,29 @@ describe('stepSkipReasons', () => {
     expect(reasons.get(1)).toEqual({ kind: 'workflow_stopped' });
   });
 
+  it('reports the error a workflow stopped with', () => {
+    const error = 'CI quota denied (linux): the CI time quota "CI quota (all)" is used up';
+    const reasons = stepSkipReasons(
+      { ...workflow('failure', [step(1, 'clone', 'skipped'), step(2, 'build', 'skipped', ['clone'])]), error },
+      'failure',
+    );
+
+    expect(reasons.get(1)).toEqual({ kind: 'workflow_error', message: error });
+    expect(reasons.get(2)).toEqual({ kind: 'workflow_error', message: error });
+  });
+
+  it('prefers a failed dependency over the workflow error', () => {
+    const reasons = stepSkipReasons(
+      {
+        ...workflow('failure', [step(1, 'clone', 'failure'), step(2, 'build', 'skipped', ['clone'])]),
+        error: 'exit code 1',
+      },
+      'failure',
+    );
+
+    expect(reasons.get(2)).toEqual({ kind: 'dependency_failed', dependency: 'clone' });
+  });
+
   it('terminates on a dependency cycle', () => {
     const reasons = stepSkipReasons(
       workflow('success', [step(1, 'a', 'skipped', ['b']), step(2, 'b', 'skipped', ['a'])]),

@@ -63,6 +63,10 @@ func (c *CompositeEncryptedStore) NotifyWebhookSetDelivery(id, at int64, status 
 	return c.baseStore.NotifyWebhookSetDelivery(id, at, status, errMsg)
 }
 
+func (c *CompositeEncryptedStore) NotifyWebhookClaimSend(id int64, key string) (bool, error) {
+	return c.baseStore.NotifyWebhookClaimSend(id, key)
+}
+
 func (c *CompositeEncryptedStore) NotifyWebhookDelete(id int64) error {
 	return c.baseStore.NotifyWebhookDelete(id)
 }
@@ -130,6 +134,35 @@ func decryptNotifyWebhook(service types.EncryptionService, w *model.NotifyWebhoo
 		}
 		*value = decrypted
 	}
+	return nil
+}
+
+// enableNotifyWebhooks encrypts the webhook URLs and secrets that are still in
+// plaintext.
+func (c *CompositeEncryptedStore) enableNotifyWebhooks() error {
+	hooks, err := c.baseStore.NotifyWebhookListAll()
+	if err != nil {
+		return fmt.Errorf("failed to list notification webhooks: %w", err)
+	}
+	changed := 0
+	for _, w := range hooks {
+		url, err := encryptIfPlaintext(c.encryption, &w.URL, notifyWebhookAssociatedData(w, "url"))
+		if err != nil {
+			return fmt.Errorf("failed to encrypt the url of notification webhook %d: %w", w.ID, err)
+		}
+		secret, err := encryptIfPlaintext(c.encryption, &w.Secret, notifyWebhookAssociatedData(w, "secret"))
+		if err != nil {
+			return fmt.Errorf("failed to encrypt the secret of notification webhook %d: %w", w.ID, err)
+		}
+		if !url && !secret {
+			continue
+		}
+		if err := c.baseStore.NotifyWebhookUpdate(w); err != nil {
+			return err
+		}
+		changed++
+	}
+	logEncryptedOnEnable("notification webhook", changed, len(hooks))
 	return nil
 }
 

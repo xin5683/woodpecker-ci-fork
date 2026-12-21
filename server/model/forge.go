@@ -48,12 +48,15 @@ func (Forge) TableName() string {
 }
 
 // PublicCopy returns a copy of the forge without sensitive information and technical details.
+// It keeps OAuthHost, the forge's public URL when URL is an internal address,
+// so clients can match git remotes to the forge.
 func (f *Forge) PublicCopy() *Forge {
 	forge := &Forge{
-		ID:   f.ID,
-		Type: f.Type,
-		URL:  f.URL,
-		Icon: f.Icon,
+		ID:        f.ID,
+		Type:      f.Type,
+		URL:       f.URL,
+		OAuthHost: f.OAuthHost,
+		Icon:      f.Icon,
 	}
 
 	return forge

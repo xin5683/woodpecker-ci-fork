@@ -144,6 +144,11 @@ func Migrate(_ context.Context, db *sql.DB, driver string, _ bool) error {
 		{ID: "crow-add-agent-retired", Migrate: addAgentRetired},
 		{ID: "crow-add-notify-webhooks", Migrate: addNotifyWebhooks(driver)},
 		{ID: "crow-add-repo-skipped-pr-status", Migrate: addRepoSkippedPRStatus},
+		{ID: "crow-notify-webhooks-trigger-events", Migrate: notifyWebhookTriggerEvents(driver)},
+		{ID: "crow-add-perm-member-hidden", Migrate: addPermMemberHidden},
+		{ID: "crow-add-agent-workflow-budget", Migrate: addAgentWorkflowBudget},
+		{ID: "crow-add-app-login-codes", Migrate: addAppLoginCodes(driver)},
+		{ID: "crow-add-push-devices", Migrate: addPushDevices(driver)},
 	}
 
 	if len(newMigrations) > 0 {
@@ -1158,6 +1163,51 @@ func addRepoSkippedPRStatus(tx *sql.Tx) error {
 		return nil
 	}
 	return addColumnIfNotExists("repos", "skipped_pr_status", "BOOLEAN NOT NULL DEFAULT FALSE")(tx)
+}
+
+// addPermMemberHidden adds perms.member, which marks the repos a user has
+// access to on the forge in their own right, and perms.hidden, which marks the
+// repos a user removed from their repo list. Existing rows cannot tell how the
+// access came about, so member is backfilled from what the row says: write
+// access, or read access to a private repo. Instance admins get write access
+// to every repo they visit, so for them only the repos they enabled count. The
+// next login replaces the backfill with the forge's own list.
+func addPermMemberHidden(tx *sql.Tx) error {
+	if !tableExists(tx, "perms") {
+		return nil
+	}
+	if err := addColumnIfNotExists("perms", "member", "BOOLEAN NOT NULL DEFAULT FALSE")(tx); err != nil {
+		return err
+	}
+	if err := addColumnIfNotExists("perms", "hidden", "BOOLEAN NOT NULL DEFAULT FALSE")(tx); err != nil {
+		return err
+	}
+	if !tableExists(tx, "users") || !tableExists(tx, "repos") {
+		return nil
+	}
+	if _, err := tx.Exec(`UPDATE perms SET member = TRUE
+		WHERE (push = TRUE OR admin = TRUE
+			OR (pull = TRUE AND repo_id IN (SELECT id FROM repos WHERE visibility = 'private')))
+		AND user_id NOT IN (SELECT id FROM users WHERE admin = TRUE)`); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`UPDATE perms SET member = TRUE
+		WHERE user_id IN (SELECT id FROM users WHERE admin = TRUE)
+		AND EXISTS (SELECT 1 FROM repos WHERE repos.id = perms.repo_id AND repos.user_id = perms.user_id)`)
+	return err
+}
+
+// addAgentWorkflowBudget adds agents.max_lifetime_workflows, the number of
+// workflows the server hands an agent token over its lifetime (0 is
+// unlimited), and agents.workflows_claimed, how many it has handed out.
+func addAgentWorkflowBudget(tx *sql.Tx) error {
+	if !tableExists(tx, "agents") {
+		return nil
+	}
+	if err := addColumnIfNotExists("agents", "max_lifetime_workflows", "INTEGER NOT NULL DEFAULT 0")(tx); err != nil {
+		return err
+	}
+	return addColumnIfNotExists("agents", "workflows_claimed", "INTEGER NOT NULL DEFAULT 0")(tx)
 }
 
 func addAgentRetired(tx *sql.Tx) error {

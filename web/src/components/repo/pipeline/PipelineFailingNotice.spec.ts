@@ -31,6 +31,7 @@ function mountNotice(props: { filtered?: boolean; pipelines?: Pipeline[] } = {})
 describe('pipelineFailingNotice', () => {
   beforeEach(() => {
     getPipelineList.mockReset().mockResolvedValue([]);
+    localStorage.clear();
   });
 
   it('links to what is failing', () => {
@@ -94,5 +95,21 @@ describe('pipelineFailingNotice', () => {
   it('stays silent about failures while a filter narrows the list', () => {
     wrapper = mountNotice({ filtered: true });
     expect(wrapper.find('[data-link]').exists()).toBe(false);
+  });
+
+  it('hides a dismissed failure, also after mounting again', async () => {
+    wrapper = mountNotice();
+    await wrapper.find('[data-dismiss]').trigger('click');
+    expect(wrapper.find('[data-link]').exists()).toBe(false);
+    wrapper.unmount();
+    wrapper = mountNotice();
+    expect(wrapper.find('[data-link]').exists()).toBe(false);
+  });
+
+  it('shows the notice again when another run fails', async () => {
+    wrapper = mountNotice();
+    await wrapper.find('[data-dismiss]').trigger('click');
+    await wrapper.setProps({ pipelines: [{ ...failed, id: 10, number: 10 }] });
+    expect(wrapper.find('[data-link]').exists()).toBe(true);
   });
 });

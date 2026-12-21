@@ -206,6 +206,22 @@ type Registry struct {
 
 	mu      sync.Mutex
 	clients map[string]crow.Client
+
+	// setupErr is why no instance could be configured; see NewUnconfiguredRegistry.
+	setupErr error
+}
+
+// NewUnconfiguredRegistry returns a registry without instances whose
+// lookups all fail with err. It lets the server start and report a setup
+// problem through its tools instead of exiting before an MCP client can
+// show why.
+func NewUnconfiguredRegistry(err error) *Registry {
+	return &Registry{clients: map[string]crow.Client{}, setupErr: err}
+}
+
+// SetupErr returns why the registry has no instances, or nil.
+func (r *Registry) SetupErr() error {
+	return r.setupErr
 }
 
 // NewRegistry validates cfg and returns a registry.
@@ -276,6 +292,9 @@ func (r *Registry) ForgeHosts() []string {
 
 // Client returns the API client for the named instance.
 func (r *Registry) Client(name string) (crow.Client, error) {
+	if r.setupErr != nil {
+		return nil, r.setupErr
+	}
 	inst, ok := r.ByName(name)
 	if !ok {
 		return nil, fmt.Errorf("unknown instance %q", name)

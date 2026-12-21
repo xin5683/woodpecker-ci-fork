@@ -918,6 +918,57 @@ func (_c *MockStore_AgentQueueRestart_Call) RunAndReturn(run func(agentID int64)
 	return _c
 }
 
+// AgentReleaseWorkflow provides a mock function for the type MockStore
+func (_mock *MockStore) AgentReleaseWorkflow(agentID int64) error {
+	ret := _mock.Called(agentID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AgentReleaseWorkflow")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(int64) error); ok {
+		r0 = returnFunc(agentID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_AgentReleaseWorkflow_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AgentReleaseWorkflow'
+type MockStore_AgentReleaseWorkflow_Call struct {
+	*mock.Call
+}
+
+// AgentReleaseWorkflow is a helper method to define mock.On call
+//   - agentID int64
+func (_e *MockStore_Expecter) AgentReleaseWorkflow(agentID any) *MockStore_AgentReleaseWorkflow_Call {
+	return &MockStore_AgentReleaseWorkflow_Call{Call: _e.mock.On("AgentReleaseWorkflow", agentID)}
+}
+
+func (_c *MockStore_AgentReleaseWorkflow_Call) Run(run func(agentID int64)) *MockStore_AgentReleaseWorkflow_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 int64
+		if args[0] != nil {
+			arg0 = args[0].(int64)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_AgentReleaseWorkflow_Call) Return(err error) *MockStore_AgentReleaseWorkflow_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_AgentReleaseWorkflow_Call) RunAndReturn(run func(agentID int64) error) *MockStore_AgentReleaseWorkflow_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // AgentRequestAutoRestart provides a mock function for the type MockStore
 func (_mock *MockStore) AgentRequestAutoRestart(agentID int64, serverVersion string) error {
 	ret := _mock.Called(agentID, serverVersion)
@@ -971,6 +1022,66 @@ func (_c *MockStore_AgentRequestAutoRestart_Call) Return(err error) *MockStore_A
 }
 
 func (_c *MockStore_AgentRequestAutoRestart_Call) RunAndReturn(run func(agentID int64, serverVersion string) error) *MockStore_AgentRequestAutoRestart_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// AgentReserveWorkflow provides a mock function for the type MockStore
+func (_mock *MockStore) AgentReserveWorkflow(agentID int64) (bool, error) {
+	ret := _mock.Called(agentID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AgentReserveWorkflow")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(int64) (bool, error)); ok {
+		return returnFunc(agentID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(int64) bool); ok {
+		r0 = returnFunc(agentID)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(int64) error); ok {
+		r1 = returnFunc(agentID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStore_AgentReserveWorkflow_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AgentReserveWorkflow'
+type MockStore_AgentReserveWorkflow_Call struct {
+	*mock.Call
+}
+
+// AgentReserveWorkflow is a helper method to define mock.On call
+//   - agentID int64
+func (_e *MockStore_Expecter) AgentReserveWorkflow(agentID any) *MockStore_AgentReserveWorkflow_Call {
+	return &MockStore_AgentReserveWorkflow_Call{Call: _e.mock.On("AgentReserveWorkflow", agentID)}
+}
+
+func (_c *MockStore_AgentReserveWorkflow_Call) Run(run func(agentID int64)) *MockStore_AgentReserveWorkflow_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 int64
+		if args[0] != nil {
+			arg0 = args[0].(int64)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_AgentReserveWorkflow_Call) Return(b bool, err error) *MockStore_AgentReserveWorkflow_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockStore_AgentReserveWorkflow_Call) RunAndReturn(run func(agentID int64) (bool, error)) *MockStore_AgentReserveWorkflow_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1130,6 +1241,248 @@ func (_c *MockStore_AgentUpdate_Call) Return(err error) *MockStore_AgentUpdate_C
 }
 
 func (_c *MockStore_AgentUpdate_Call) RunAndReturn(run func(agent *model.Agent) error) *MockStore_AgentUpdate_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// AppLoginCodeConsume provides a mock function for the type MockStore
+func (_mock *MockStore) AppLoginCodeConsume(codeHash string, now int64) (*model.AppLoginCode, error) {
+	ret := _mock.Called(codeHash, now)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AppLoginCodeConsume")
+	}
+
+	var r0 *model.AppLoginCode
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string, int64) (*model.AppLoginCode, error)); ok {
+		return returnFunc(codeHash, now)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string, int64) *model.AppLoginCode); ok {
+		r0 = returnFunc(codeHash, now)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.AppLoginCode)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(string, int64) error); ok {
+		r1 = returnFunc(codeHash, now)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStore_AppLoginCodeConsume_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AppLoginCodeConsume'
+type MockStore_AppLoginCodeConsume_Call struct {
+	*mock.Call
+}
+
+// AppLoginCodeConsume is a helper method to define mock.On call
+//   - codeHash string
+//   - now int64
+func (_e *MockStore_Expecter) AppLoginCodeConsume(codeHash any, now any) *MockStore_AppLoginCodeConsume_Call {
+	return &MockStore_AppLoginCodeConsume_Call{Call: _e.mock.On("AppLoginCodeConsume", codeHash, now)}
+}
+
+func (_c *MockStore_AppLoginCodeConsume_Call) Run(run func(codeHash string, now int64)) *MockStore_AppLoginCodeConsume_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		var arg1 int64
+		if args[1] != nil {
+			arg1 = args[1].(int64)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_AppLoginCodeConsume_Call) Return(appLoginCode *model.AppLoginCode, err error) *MockStore_AppLoginCodeConsume_Call {
+	_c.Call.Return(appLoginCode, err)
+	return _c
+}
+
+func (_c *MockStore_AppLoginCodeConsume_Call) RunAndReturn(run func(codeHash string, now int64) (*model.AppLoginCode, error)) *MockStore_AppLoginCodeConsume_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// AppLoginCodeCount provides a mock function for the type MockStore
+func (_mock *MockStore) AppLoginCodeCount(userID int64, now int64) (int64, int64, error) {
+	ret := _mock.Called(userID, now)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AppLoginCodeCount")
+	}
+
+	var r0 int64
+	var r1 int64
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(int64, int64) (int64, int64, error)); ok {
+		return returnFunc(userID, now)
+	}
+	if returnFunc, ok := ret.Get(0).(func(int64, int64) int64); ok {
+		r0 = returnFunc(userID, now)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(int64, int64) int64); ok {
+		r1 = returnFunc(userID, now)
+	} else {
+		r1 = ret.Get(1).(int64)
+	}
+	if returnFunc, ok := ret.Get(2).(func(int64, int64) error); ok {
+		r2 = returnFunc(userID, now)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockStore_AppLoginCodeCount_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AppLoginCodeCount'
+type MockStore_AppLoginCodeCount_Call struct {
+	*mock.Call
+}
+
+// AppLoginCodeCount is a helper method to define mock.On call
+//   - userID int64
+//   - now int64
+func (_e *MockStore_Expecter) AppLoginCodeCount(userID any, now any) *MockStore_AppLoginCodeCount_Call {
+	return &MockStore_AppLoginCodeCount_Call{Call: _e.mock.On("AppLoginCodeCount", userID, now)}
+}
+
+func (_c *MockStore_AppLoginCodeCount_Call) Run(run func(userID int64, now int64)) *MockStore_AppLoginCodeCount_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 int64
+		if args[0] != nil {
+			arg0 = args[0].(int64)
+		}
+		var arg1 int64
+		if args[1] != nil {
+			arg1 = args[1].(int64)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_AppLoginCodeCount_Call) Return(all int64, ofUser int64, err error) *MockStore_AppLoginCodeCount_Call {
+	_c.Call.Return(all, ofUser, err)
+	return _c
+}
+
+func (_c *MockStore_AppLoginCodeCount_Call) RunAndReturn(run func(userID int64, now int64) (int64, int64, error)) *MockStore_AppLoginCodeCount_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// AppLoginCodeCreate provides a mock function for the type MockStore
+func (_mock *MockStore) AppLoginCodeCreate(appLoginCode *model.AppLoginCode) error {
+	ret := _mock.Called(appLoginCode)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AppLoginCodeCreate")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*model.AppLoginCode) error); ok {
+		r0 = returnFunc(appLoginCode)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_AppLoginCodeCreate_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AppLoginCodeCreate'
+type MockStore_AppLoginCodeCreate_Call struct {
+	*mock.Call
+}
+
+// AppLoginCodeCreate is a helper method to define mock.On call
+//   - appLoginCode *model.AppLoginCode
+func (_e *MockStore_Expecter) AppLoginCodeCreate(appLoginCode any) *MockStore_AppLoginCodeCreate_Call {
+	return &MockStore_AppLoginCodeCreate_Call{Call: _e.mock.On("AppLoginCodeCreate", appLoginCode)}
+}
+
+func (_c *MockStore_AppLoginCodeCreate_Call) Run(run func(appLoginCode *model.AppLoginCode)) *MockStore_AppLoginCodeCreate_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *model.AppLoginCode
+		if args[0] != nil {
+			arg0 = args[0].(*model.AppLoginCode)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_AppLoginCodeCreate_Call) Return(err error) *MockStore_AppLoginCodeCreate_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_AppLoginCodeCreate_Call) RunAndReturn(run func(appLoginCode *model.AppLoginCode) error) *MockStore_AppLoginCodeCreate_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// AppLoginCodeDeleteExpired provides a mock function for the type MockStore
+func (_mock *MockStore) AppLoginCodeDeleteExpired(now int64) error {
+	ret := _mock.Called(now)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AppLoginCodeDeleteExpired")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(int64) error); ok {
+		r0 = returnFunc(now)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_AppLoginCodeDeleteExpired_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AppLoginCodeDeleteExpired'
+type MockStore_AppLoginCodeDeleteExpired_Call struct {
+	*mock.Call
+}
+
+// AppLoginCodeDeleteExpired is a helper method to define mock.On call
+//   - now int64
+func (_e *MockStore_Expecter) AppLoginCodeDeleteExpired(now any) *MockStore_AppLoginCodeDeleteExpired_Call {
+	return &MockStore_AppLoginCodeDeleteExpired_Call{Call: _e.mock.On("AppLoginCodeDeleteExpired", now)}
+}
+
+func (_c *MockStore_AppLoginCodeDeleteExpired_Call) Run(run func(now int64)) *MockStore_AppLoginCodeDeleteExpired_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 int64
+		if args[0] != nil {
+			arg0 = args[0].(int64)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_AppLoginCodeDeleteExpired_Call) Return(err error) *MockStore_AppLoginCodeDeleteExpired_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_AppLoginCodeDeleteExpired_Call) RunAndReturn(run func(now int64) error) *MockStore_AppLoginCodeDeleteExpired_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -9632,6 +9985,63 @@ func (_c *MockStore_IntegrationUpdate_Call) RunAndReturn(run func(integration *m
 	return _c
 }
 
+// IntegrationUpdateConfig provides a mock function for the type MockStore
+func (_mock *MockStore) IntegrationUpdateConfig(id int64, config string) error {
+	ret := _mock.Called(id, config)
+
+	if len(ret) == 0 {
+		panic("no return value specified for IntegrationUpdateConfig")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(int64, string) error); ok {
+		r0 = returnFunc(id, config)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_IntegrationUpdateConfig_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IntegrationUpdateConfig'
+type MockStore_IntegrationUpdateConfig_Call struct {
+	*mock.Call
+}
+
+// IntegrationUpdateConfig is a helper method to define mock.On call
+//   - id int64
+//   - config string
+func (_e *MockStore_Expecter) IntegrationUpdateConfig(id any, config any) *MockStore_IntegrationUpdateConfig_Call {
+	return &MockStore_IntegrationUpdateConfig_Call{Call: _e.mock.On("IntegrationUpdateConfig", id, config)}
+}
+
+func (_c *MockStore_IntegrationUpdateConfig_Call) Run(run func(id int64, config string)) *MockStore_IntegrationUpdateConfig_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 int64
+		if args[0] != nil {
+			arg0 = args[0].(int64)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_IntegrationUpdateConfig_Call) Return(err error) *MockStore_IntegrationUpdateConfig_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_IntegrationUpdateConfig_Call) RunAndReturn(run func(id int64, config string) error) *MockStore_IntegrationUpdateConfig_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // LogAppend provides a mock function for the type MockStore
 func (_mock *MockStore) LogAppend(step *model.Step, logEntrys []*model.LogEntry) error {
 	ret := _mock.Called(step, logEntrys)
@@ -10418,6 +10828,72 @@ func (_c *MockStore_Migrate_Call) Return(err error) *MockStore_Migrate_Call {
 }
 
 func (_c *MockStore_Migrate_Call) RunAndReturn(run func(context1 context.Context, b bool) error) *MockStore_Migrate_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// NotifyWebhookClaimSend provides a mock function for the type MockStore
+func (_mock *MockStore) NotifyWebhookClaimSend(id int64, key string) (bool, error) {
+	ret := _mock.Called(id, key)
+
+	if len(ret) == 0 {
+		panic("no return value specified for NotifyWebhookClaimSend")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(int64, string) (bool, error)); ok {
+		return returnFunc(id, key)
+	}
+	if returnFunc, ok := ret.Get(0).(func(int64, string) bool); ok {
+		r0 = returnFunc(id, key)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(int64, string) error); ok {
+		r1 = returnFunc(id, key)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStore_NotifyWebhookClaimSend_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'NotifyWebhookClaimSend'
+type MockStore_NotifyWebhookClaimSend_Call struct {
+	*mock.Call
+}
+
+// NotifyWebhookClaimSend is a helper method to define mock.On call
+//   - id int64
+//   - key string
+func (_e *MockStore_Expecter) NotifyWebhookClaimSend(id any, key any) *MockStore_NotifyWebhookClaimSend_Call {
+	return &MockStore_NotifyWebhookClaimSend_Call{Call: _e.mock.On("NotifyWebhookClaimSend", id, key)}
+}
+
+func (_c *MockStore_NotifyWebhookClaimSend_Call) Run(run func(id int64, key string)) *MockStore_NotifyWebhookClaimSend_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 int64
+		if args[0] != nil {
+			arg0 = args[0].(int64)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_NotifyWebhookClaimSend_Call) Return(b bool, err error) *MockStore_NotifyWebhookClaimSend_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockStore_NotifyWebhookClaimSend_Call) RunAndReturn(run func(id int64, key string) (bool, error)) *MockStore_NotifyWebhookClaimSend_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -11762,6 +12238,132 @@ func (_c *MockStore_PermFind_Call) RunAndReturn(run func(user *model.User, repo 
 	return _c
 }
 
+// PermResetMembership provides a mock function for the type MockStore
+func (_mock *MockStore) PermResetMembership(userID int64, forgeID int64, memberRepoIDs []int64) error {
+	ret := _mock.Called(userID, forgeID, memberRepoIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PermResetMembership")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(int64, int64, []int64) error); ok {
+		r0 = returnFunc(userID, forgeID, memberRepoIDs)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_PermResetMembership_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PermResetMembership'
+type MockStore_PermResetMembership_Call struct {
+	*mock.Call
+}
+
+// PermResetMembership is a helper method to define mock.On call
+//   - userID int64
+//   - forgeID int64
+//   - memberRepoIDs []int64
+func (_e *MockStore_Expecter) PermResetMembership(userID any, forgeID any, memberRepoIDs any) *MockStore_PermResetMembership_Call {
+	return &MockStore_PermResetMembership_Call{Call: _e.mock.On("PermResetMembership", userID, forgeID, memberRepoIDs)}
+}
+
+func (_c *MockStore_PermResetMembership_Call) Run(run func(userID int64, forgeID int64, memberRepoIDs []int64)) *MockStore_PermResetMembership_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 int64
+		if args[0] != nil {
+			arg0 = args[0].(int64)
+		}
+		var arg1 int64
+		if args[1] != nil {
+			arg1 = args[1].(int64)
+		}
+		var arg2 []int64
+		if args[2] != nil {
+			arg2 = args[2].([]int64)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_PermResetMembership_Call) Return(err error) *MockStore_PermResetMembership_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_PermResetMembership_Call) RunAndReturn(run func(userID int64, forgeID int64, memberRepoIDs []int64) error) *MockStore_PermResetMembership_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// PermSetHidden provides a mock function for the type MockStore
+func (_mock *MockStore) PermSetHidden(userID int64, repoID int64, hidden bool) error {
+	ret := _mock.Called(userID, repoID, hidden)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PermSetHidden")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(int64, int64, bool) error); ok {
+		r0 = returnFunc(userID, repoID, hidden)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_PermSetHidden_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PermSetHidden'
+type MockStore_PermSetHidden_Call struct {
+	*mock.Call
+}
+
+// PermSetHidden is a helper method to define mock.On call
+//   - userID int64
+//   - repoID int64
+//   - hidden bool
+func (_e *MockStore_Expecter) PermSetHidden(userID any, repoID any, hidden any) *MockStore_PermSetHidden_Call {
+	return &MockStore_PermSetHidden_Call{Call: _e.mock.On("PermSetHidden", userID, repoID, hidden)}
+}
+
+func (_c *MockStore_PermSetHidden_Call) Run(run func(userID int64, repoID int64, hidden bool)) *MockStore_PermSetHidden_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 int64
+		if args[0] != nil {
+			arg0 = args[0].(int64)
+		}
+		var arg1 int64
+		if args[1] != nil {
+			arg1 = args[1].(int64)
+		}
+		var arg2 bool
+		if args[2] != nil {
+			arg2 = args[2].(bool)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_PermSetHidden_Call) Return(err error) *MockStore_PermSetHidden_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_PermSetHidden_Call) RunAndReturn(run func(userID int64, repoID int64, hidden bool) error) *MockStore_PermSetHidden_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // PermUpsert provides a mock function for the type MockStore
 func (_mock *MockStore) PermUpsert(perm *model.Perm) error {
 	ret := _mock.Called(perm)
@@ -12422,6 +13024,282 @@ func (_c *MockStore_PubSubMessageListSince_Call) Return(distributedMessages []*m
 }
 
 func (_c *MockStore_PubSubMessageListSince_Call) RunAndReturn(run func(timestamp int64) ([]*model.DistributedMessage, error)) *MockStore_PubSubMessageListSince_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// PushDeviceDelete provides a mock function for the type MockStore
+func (_mock *MockStore) PushDeviceDelete(userID int64, token string) error {
+	ret := _mock.Called(userID, token)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PushDeviceDelete")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(int64, string) error); ok {
+		r0 = returnFunc(userID, token)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_PushDeviceDelete_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PushDeviceDelete'
+type MockStore_PushDeviceDelete_Call struct {
+	*mock.Call
+}
+
+// PushDeviceDelete is a helper method to define mock.On call
+//   - userID int64
+//   - token string
+func (_e *MockStore_Expecter) PushDeviceDelete(userID any, token any) *MockStore_PushDeviceDelete_Call {
+	return &MockStore_PushDeviceDelete_Call{Call: _e.mock.On("PushDeviceDelete", userID, token)}
+}
+
+func (_c *MockStore_PushDeviceDelete_Call) Run(run func(userID int64, token string)) *MockStore_PushDeviceDelete_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 int64
+		if args[0] != nil {
+			arg0 = args[0].(int64)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_PushDeviceDelete_Call) Return(err error) *MockStore_PushDeviceDelete_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_PushDeviceDelete_Call) RunAndReturn(run func(userID int64, token string) error) *MockStore_PushDeviceDelete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// PushDeviceDeleteToken provides a mock function for the type MockStore
+func (_mock *MockStore) PushDeviceDeleteToken(token string) error {
+	ret := _mock.Called(token)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PushDeviceDeleteToken")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(string) error); ok {
+		r0 = returnFunc(token)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_PushDeviceDeleteToken_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PushDeviceDeleteToken'
+type MockStore_PushDeviceDeleteToken_Call struct {
+	*mock.Call
+}
+
+// PushDeviceDeleteToken is a helper method to define mock.On call
+//   - token string
+func (_e *MockStore_Expecter) PushDeviceDeleteToken(token any) *MockStore_PushDeviceDeleteToken_Call {
+	return &MockStore_PushDeviceDeleteToken_Call{Call: _e.mock.On("PushDeviceDeleteToken", token)}
+}
+
+func (_c *MockStore_PushDeviceDeleteToken_Call) Run(run func(token string)) *MockStore_PushDeviceDeleteToken_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_PushDeviceDeleteToken_Call) Return(err error) *MockStore_PushDeviceDeleteToken_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_PushDeviceDeleteToken_Call) RunAndReturn(run func(token string) error) *MockStore_PushDeviceDeleteToken_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// PushDeviceListByUser provides a mock function for the type MockStore
+func (_mock *MockStore) PushDeviceListByUser(userID int64) ([]*model.PushDevice, error) {
+	ret := _mock.Called(userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PushDeviceListByUser")
+	}
+
+	var r0 []*model.PushDevice
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(int64) ([]*model.PushDevice, error)); ok {
+		return returnFunc(userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(int64) []*model.PushDevice); ok {
+		r0 = returnFunc(userID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*model.PushDevice)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(int64) error); ok {
+		r1 = returnFunc(userID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStore_PushDeviceListByUser_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PushDeviceListByUser'
+type MockStore_PushDeviceListByUser_Call struct {
+	*mock.Call
+}
+
+// PushDeviceListByUser is a helper method to define mock.On call
+//   - userID int64
+func (_e *MockStore_Expecter) PushDeviceListByUser(userID any) *MockStore_PushDeviceListByUser_Call {
+	return &MockStore_PushDeviceListByUser_Call{Call: _e.mock.On("PushDeviceListByUser", userID)}
+}
+
+func (_c *MockStore_PushDeviceListByUser_Call) Run(run func(userID int64)) *MockStore_PushDeviceListByUser_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 int64
+		if args[0] != nil {
+			arg0 = args[0].(int64)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_PushDeviceListByUser_Call) Return(pushDevices []*model.PushDevice, err error) *MockStore_PushDeviceListByUser_Call {
+	_c.Call.Return(pushDevices, err)
+	return _c
+}
+
+func (_c *MockStore_PushDeviceListByUser_Call) RunAndReturn(run func(userID int64) ([]*model.PushDevice, error)) *MockStore_PushDeviceListByUser_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// PushDeviceRegister provides a mock function for the type MockStore
+func (_mock *MockStore) PushDeviceRegister(d *model.PushDevice) error {
+	ret := _mock.Called(d)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PushDeviceRegister")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*model.PushDevice) error); ok {
+		r0 = returnFunc(d)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_PushDeviceRegister_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PushDeviceRegister'
+type MockStore_PushDeviceRegister_Call struct {
+	*mock.Call
+}
+
+// PushDeviceRegister is a helper method to define mock.On call
+//   - d *model.PushDevice
+func (_e *MockStore_Expecter) PushDeviceRegister(d any) *MockStore_PushDeviceRegister_Call {
+	return &MockStore_PushDeviceRegister_Call{Call: _e.mock.On("PushDeviceRegister", d)}
+}
+
+func (_c *MockStore_PushDeviceRegister_Call) Run(run func(d *model.PushDevice)) *MockStore_PushDeviceRegister_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *model.PushDevice
+		if args[0] != nil {
+			arg0 = args[0].(*model.PushDevice)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_PushDeviceRegister_Call) Return(err error) *MockStore_PushDeviceRegister_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_PushDeviceRegister_Call) RunAndReturn(run func(d *model.PushDevice) error) *MockStore_PushDeviceRegister_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// PushDeviceUserIDs provides a mock function for the type MockStore
+func (_mock *MockStore) PushDeviceUserIDs() ([]int64, error) {
+	ret := _mock.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for PushDeviceUserIDs")
+	}
+
+	var r0 []int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func() ([]int64, error)); ok {
+		return returnFunc()
+	}
+	if returnFunc, ok := ret.Get(0).(func() []int64); ok {
+		r0 = returnFunc()
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]int64)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func() error); ok {
+		r1 = returnFunc()
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStore_PushDeviceUserIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PushDeviceUserIDs'
+type MockStore_PushDeviceUserIDs_Call struct {
+	*mock.Call
+}
+
+// PushDeviceUserIDs is a helper method to define mock.On call
+func (_e *MockStore_Expecter) PushDeviceUserIDs() *MockStore_PushDeviceUserIDs_Call {
+	return &MockStore_PushDeviceUserIDs_Call{Call: _e.mock.On("PushDeviceUserIDs")}
+}
+
+func (_c *MockStore_PushDeviceUserIDs_Call) Run(run func()) *MockStore_PushDeviceUserIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
+	return _c
+}
+
+func (_c *MockStore_PushDeviceUserIDs_Call) Return(int64s []int64, err error) *MockStore_PushDeviceUserIDs_Call {
+	_c.Call.Return(int64s, err)
+	return _c
+}
+
+func (_c *MockStore_PushDeviceUserIDs_Call) RunAndReturn(run func() ([]int64, error)) *MockStore_PushDeviceUserIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -13270,6 +14148,74 @@ func (_c *MockStore_RepoListLatest_Call) Return(feeds []*model.Feed, err error) 
 }
 
 func (_c *MockStore_RepoListLatest_Call) RunAndReturn(run func(user *model.User) ([]*model.Feed, error)) *MockStore_RepoListLatest_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RepoListMember provides a mock function for the type MockStore
+func (_mock *MockStore) RepoListMember(user *model.User, hidden bool) ([]*model.Repo, error) {
+	ret := _mock.Called(user, hidden)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RepoListMember")
+	}
+
+	var r0 []*model.Repo
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(*model.User, bool) ([]*model.Repo, error)); ok {
+		return returnFunc(user, hidden)
+	}
+	if returnFunc, ok := ret.Get(0).(func(*model.User, bool) []*model.Repo); ok {
+		r0 = returnFunc(user, hidden)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*model.Repo)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(*model.User, bool) error); ok {
+		r1 = returnFunc(user, hidden)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStore_RepoListMember_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RepoListMember'
+type MockStore_RepoListMember_Call struct {
+	*mock.Call
+}
+
+// RepoListMember is a helper method to define mock.On call
+//   - user *model.User
+//   - hidden bool
+func (_e *MockStore_Expecter) RepoListMember(user any, hidden any) *MockStore_RepoListMember_Call {
+	return &MockStore_RepoListMember_Call{Call: _e.mock.On("RepoListMember", user, hidden)}
+}
+
+func (_c *MockStore_RepoListMember_Call) Run(run func(user *model.User, hidden bool)) *MockStore_RepoListMember_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *model.User
+		if args[0] != nil {
+			arg0 = args[0].(*model.User)
+		}
+		var arg1 bool
+		if args[1] != nil {
+			arg1 = args[1].(bool)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_RepoListMember_Call) Return(repos []*model.Repo, err error) *MockStore_RepoListMember_Call {
+	_c.Call.Return(repos, err)
+	return _c
+}
+
+func (_c *MockStore_RepoListMember_Call) RunAndReturn(run func(user *model.User, hidden bool) ([]*model.Repo, error)) *MockStore_RepoListMember_Call {
 	_c.Call.Return(run)
 	return _c
 }

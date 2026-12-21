@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package docker
+package common
 
 import (
 	"bytes"
@@ -25,53 +25,76 @@ func TestTaggedWriter(t *testing.T) {
 	tests := []struct {
 		name   string
 		writes []string
-		want   []byte
+		want   string
 	}{
 		{
 			name:   "single terminated line",
 			writes: []string{"hello\n"},
-			want:   []byte{0x01, 'h', 'e', 'l', 'l', 'o', '\n'},
+			want:   "\x01hello\n",
 		},
 		{
 			name:   "unterminated line is flushed on close",
 			writes: []string{"no newline"},
-			want:   []byte{0x01, 'n', 'o', ' ', 'n', 'e', 'w', 'l', 'i', 'n', 'e'},
+			want:   "\x01no newline\n",
 		},
 		{
 			name:   "trailing partial after terminated line",
 			writes: []string{"first\nsecond"},
-			want: []byte{
-				0x01, 'f', 'i', 'r', 's', 't', '\n',
-				0x01, 's', 'e', 'c', 'o', 'n', 'd',
-			},
+			want:   "\x01first\n\x01second\n",
 		},
 		{
 			name:   "partial across multiple writes",
 			writes: []string{"par", "tial"},
-			want:   []byte{0x01, 'p', 'a', 'r', 't', 'i', 'a', 'l'},
+			want:   "\x01partial\n",
 		},
 		{
-			name:   "no trailing data",
-			writes: []string{"line\n"},
-			want:   []byte{0x01, 'l', 'i', 'n', 'e', '\n'},
+			name:   "line completed by a later write",
+			writes: []string{"par", "tial\n"},
+			want:   "\x01partial\n",
+		},
+		{
+			name:   "several lines in one write",
+			writes: []string{"a\nb\n"},
+			want:   "\x01a\n\x01b\n",
+		},
+		{
+			name:   "empty line keeps its tag",
+			writes: []string{"\n"},
+			want:   "\x01\n",
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var buf bytes.Buffer
-			tw := &taggedWriter{w: &buf, tag: 0x01}
+			tw := NewTaggedWriter(&buf, StdoutTag)
 			for _, w := range tc.writes {
 				n, err := tw.Write([]byte(w))
 				assert.NoError(t, err)
 				assert.Equal(t, len(w), n)
 			}
 			assert.NoError(t, tw.Flush())
-			assert.Equal(t, tc.want, buf.Bytes())
+			assert.Equal(t, tc.want, buf.String())
 
 			// Flush must be idempotent and not re-emit buffered data
 			assert.NoError(t, tw.Flush())
-			assert.Equal(t, tc.want, buf.Bytes())
+			assert.Equal(t, tc.want, buf.String())
 		})
 	}
+}
+
+// TestTaggedWriterFlushKeepsStreamsApart checks that an unterminated line
+// flushed by one stream does not swallow the next line of the other stream
+// sharing the same writer.
+func TestTaggedWriterFlushKeepsStreamsApart(t *testing.T) {
+	var buf bytes.Buffer
+	stdout := NewTaggedWriter(&buf, StdoutTag)
+	stderr := NewTaggedWriter(&buf, StderrTag)
+
+	_, _ = stdout.Write([]byte("out"))
+	_, _ = stderr.Write([]byte("err"))
+	assert.NoError(t, stdout.Flush())
+	assert.NoError(t, stderr.Flush())
+
+	assert.Equal(t, "\x01out\n\x02err\n", buf.String())
 }

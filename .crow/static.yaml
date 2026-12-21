@@ -26,7 +26,7 @@ steps:
   # Only the current docs pages a pull request touches are checked, so older
   # pages are brought in line as they are edited.
   - name: vale
-    image: reg.devxy.io/docker.io/jdkato/vale:v3.26.0
+    image: reg.devxy.io/docker.io/jdkato/vale:v3.29.0
     depends_on: []
     when:
       - event: pull_request

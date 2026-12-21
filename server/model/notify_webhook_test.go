@@ -40,16 +40,25 @@ func TestNotifyWebhookValidate(t *testing.T) {
 		change func(*NotifyWebhook)
 		err    error
 	}{
-		"empty name":         {func(w *NotifyWebhook) { w.Name = " " }, ErrNotifyWebhookName},
-		"relative url":       {func(w *NotifyWebhook) { w.URL = "/hook" }, ErrNotifyWebhookURL},
-		"other scheme":       {func(w *NotifyWebhook) { w.URL = "file:///etc/passwd" }, ErrNotifyWebhookURL},
-		"user info":          {func(w *NotifyWebhook) { w.URL = "https://a:b@example.com" }, ErrNotifyWebhookURL},
-		"unknown format":     {func(w *NotifyWebhook) { w.Format = "teams" }, ErrNotifyWebhookFormat},
-		"no events":          {func(w *NotifyWebhook) { w.Events = nil }, ErrNotifyWebhookEvents},
-		"unknown event":      {func(w *NotifyWebhook) { w.Events = JSONSliceNotificationEvent{"started"} }, ErrNotifyWebhookEvents},
-		"pull request":       {func(w *NotifyWebhook) { w.TriggerEvent = EventPull }, ErrNotifyWebhookTrigger},
+		"empty name":          {func(w *NotifyWebhook) { w.Name = " " }, ErrNotifyWebhookName},
+		"relative url":        {func(w *NotifyWebhook) { w.URL = "/hook" }, ErrNotifyWebhookURL},
+		"other scheme":        {func(w *NotifyWebhook) { w.URL = "file:///etc/passwd" }, ErrNotifyWebhookURL},
+		"user info":           {func(w *NotifyWebhook) { w.URL = "https://a:b@example.com" }, ErrNotifyWebhookURL},
+		"unknown format":      {func(w *NotifyWebhook) { w.Format = "teams" }, ErrNotifyWebhookFormat},
+		"no events":           {func(w *NotifyWebhook) { w.Events = nil }, ErrNotifyWebhookEvents},
+		"unknown event":       {func(w *NotifyWebhook) { w.Events = JSONSliceNotificationEvent{"started"} }, ErrNotifyWebhookEvents},
+		"closed pull request": {func(w *NotifyWebhook) { w.TriggerEvents = JSONSliceWebhookEvent{EventPush, EventPullClosed} }, ErrNotifyWebhookTrigger},
+		"pull request change": {func(w *NotifyWebhook) {
+			w.TriggerEvents, w.Events = JSONSliceWebhookEvent{EventPull, EventPull}, JSONSliceNotificationEvent{NotificationEventFailure, NotificationEventStatusChange}
+		}, ErrNotifyWebhookPull},
 		"target without one": {func(w *NotifyWebhook) { w.Target = "main" }, ErrNotifyWebhookTarget},
-		"target on tag":      {func(w *NotifyWebhook) { w.TriggerEvent, w.Target = EventTag, "v1" }, ErrNotifyWebhookTarget},
+		"target on tag":      {func(w *NotifyWebhook) { w.TriggerEvents, w.Target = JSONSliceWebhookEvent{EventTag}, "v1" }, ErrNotifyWebhookTarget},
+		"branch and tag": {func(w *NotifyWebhook) {
+			w.TriggerEvents, w.Target = JSONSliceWebhookEvent{EventPush, EventTag}, "main"
+		}, ErrNotifyWebhookTarget},
+		"cron with push": {func(w *NotifyWebhook) {
+			w.TriggerEvents, w.Target = JSONSliceWebhookEvent{EventCron, EventPush}, "nightly"
+		}, ErrNotifyWebhookTarget},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := validNotifyWebhook()
@@ -59,7 +68,19 @@ func TestNotifyWebhookValidate(t *testing.T) {
 	}
 
 	w = validNotifyWebhook()
-	w.TriggerEvent, w.Target = EventDeploy, "production"
+	w.TriggerEvents, w.Target = JSONSliceWebhookEvent{EventDeploy}, "production"
+	assert.NoError(t, w.Validate())
+
+	w = validNotifyWebhook()
+	w.TriggerEvents, w.Target = JSONSliceWebhookEvent{EventPush, EventPull, EventManual, EventPull}, "main"
+	w.Events = JSONSliceNotificationEvent{NotificationEventFailure, NotificationEventSuccess}
+	assert.NoError(t, w.Validate())
+	assert.Equal(t, JSONSliceWebhookEvent{EventPush, EventPull, EventManual}, w.TriggerEvents, "duplicates are removed")
+
+	// status changes of a mixed webhook cover its other events
+	w = validNotifyWebhook()
+	w.TriggerEvents = JSONSliceWebhookEvent{EventPush, EventTag, EventPull}
+	w.Events = JSONSliceNotificationEvent{NotificationEventStatusChange}
 	assert.NoError(t, w.Validate())
 }
 
@@ -68,7 +89,7 @@ func TestNotifyWebhookMatches(t *testing.T) {
 	assert.True(t, w.Matches(EventPush, "main"))
 	assert.True(t, w.Matches(EventTag, ""))
 
-	w.TriggerEvent = EventPush
+	w.TriggerEvents = JSONSliceWebhookEvent{EventPush}
 	assert.True(t, w.Matches(EventPush, "dev"))
 	assert.False(t, w.Matches(EventCron, "nightly"))
 
@@ -78,6 +99,24 @@ func TestNotifyWebhookMatches(t *testing.T) {
 
 	w.Enabled = false
 	assert.False(t, w.Matches(EventPush, "main"))
+}
+
+func TestNotifyWebhookMatchesPullRequests(t *testing.T) {
+	w := &NotifyWebhook{Enabled: true}
+	assert.False(t, w.Matches(EventPull, "main"), "a webhook for all events leaves out pull requests")
+
+	w.TriggerEvents = JSONSliceWebhookEvent{EventPull}
+	assert.True(t, w.Matches(EventPull, "dev"))
+	assert.False(t, w.Matches(EventPush, "dev"))
+
+	w.Target = "main"
+	assert.True(t, w.Matches(EventPull, "main"))
+	assert.False(t, w.Matches(EventPull, "dev"))
+	w.TriggerEvents, w.Target = JSONSliceWebhookEvent{EventPush, EventTag, EventPull}, ""
+	assert.True(t, w.Matches(EventPush, "dev"))
+	assert.True(t, w.Matches(EventTag, ""))
+	assert.True(t, w.Matches(EventPull, "dev"))
+	assert.False(t, w.Matches(EventCron, "nightly"))
 }
 
 func TestNotifyWebhookRedacted(t *testing.T) {

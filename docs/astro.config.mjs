@@ -7,7 +7,7 @@ import starlightLinksValidator from 'starlight-links-validator';
 import starlightScrollToTop from 'starlight-scroll-to-top';
 import starlightVersions from 'starlight-versions';
 import starlightImageZoom from 'starlight-image-zoom';
-import rehypeMermaid from 'rehype-mermaid';
+import rehypePreMermaid from './plugins/rehype-pre-mermaid.mjs';
 import rehypeFigure from '@microflash/rehype-figure';
 // Astro 7 defaults to its native Sätteri Markdown pipeline; opt back into the
 // remark/rehype (unified) processor so the rehype plugins below keep working.
@@ -104,8 +104,9 @@ export default defineConfig({
           ],
         }),
         starlightVersions({
-          current: { label: 'v7.2 (latest)', redirect: 'root' },
+          current: { label: 'v7.3 (latest)', redirect: 'root' },
           versions: [
+            { slug: 'v7-3', label: 'v7.3' },
             { slug: 'v7-2', label: 'v7.2' },
             { slug: 'v7-1', label: 'v7.1' },
             { slug: 'v7-0', label: 'v7.0' },
@@ -130,7 +131,7 @@ export default defineConfig({
     // Astro 6.4.2 regressed the default for `gfm` from true to false;
     // see https://github.com/withastro/astro/issues/16971
     gfm: true,
-    rehypePlugins: [[rehypeMermaid, { strategy: 'pre-mermaid' }], rehypeFigure],
+    rehypePlugins: [rehypePreMermaid, rehypeFigure],
   },
 
 });

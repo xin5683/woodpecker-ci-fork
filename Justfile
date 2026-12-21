@@ -29,13 +29,13 @@ GCI_VERSION := "v0.14.0"
 
 # renovate: datasource=go depName=github.com/vektra/mockery/v3
 
-MOCKERY_VERSION := "v3.9.1"
+MOCKERY_VERSION := "v3.9.2"
 
 # mockery is built against a newer x/tools than it pins, so it can read the
 # export data of the current Go toolchain.
 # renovate: datasource=go depName=golang.org/x/tools
 
-MOCKERY_XTOOLS_VERSION := "v0.52.0"
+MOCKERY_XTOOLS_VERSION := "v0.53.0"
 
 # renovate: datasource=go depName=github.com/google/addlicense
 

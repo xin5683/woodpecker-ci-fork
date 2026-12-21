@@ -19,6 +19,8 @@ export interface ThemeColorVariables {
   statusRunning?: string;
   statusNeutral?: string;
   statusDeclined?: string;
+  /** Small brand marks, such as the square before a group label; never a state */
+  mark?: string;
 
   // Core backgrounds
   background: string;
@@ -76,6 +78,29 @@ export interface ThemeColorVariables {
 }
 
 /**
+ * Typography and shape of a theme, shared by its light and dark variants.
+ * Every field is optional; a theme without one keeps the app's defaults.
+ */
+export interface ThemeStyle {
+  /** Font stack for running text, headings and tables (`--font-sans`) */
+  fontSans?: string;
+  /** Font stack for buttons, tabs, group labels and table headers (`--font-label`) */
+  fontLabel?: string;
+  /** Case of those labels (`--label-case`) */
+  labelCase?: 'uppercase' | 'none';
+  /** Letter spacing of those labels, in em (`--label-tracking`) */
+  labelTracking?: string;
+  /** Base corner radius; smaller and larger radii scale from it (`--radius`) */
+  radius?: string;
+  /** Weight of `font-medium` text, for faces that run light (`--font-weight-medium`) */
+  weightMedium?: string;
+  /** Weight of `font-semibold` text and headings (`--font-weight-semibold`) */
+  weightSemibold?: string;
+  /** Show the small square `mark` before sidebar group labels (`--mark-display`) */
+  marks?: boolean;
+}
+
+/**
  * A complete theme definition with both light and dark variants.
  */
 export interface ThemeDefinition {
@@ -96,6 +121,9 @@ export interface ThemeDefinition {
 
   /** Dark mode color variables */
   dark: ThemeColorVariables;
+
+  /** Typography and shape; the app's defaults apply where it is left out */
+  style?: ThemeStyle;
 
   /** Whether the theme was provided by the instance admin */
   custom?: boolean;

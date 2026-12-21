@@ -21,6 +21,8 @@ export function useGraphStepText() {
         return t('repo.pipeline.skip_reason.workflow_declined');
       case 'workflow_stopped':
         return t('repo.pipeline.skip_reason.workflow_stopped');
+      case 'workflow_error':
+        return t('repo.pipeline.skip_reason.workflow_error', { error: reason.message });
       case 'only_on_failure':
         return t('repo.pipeline.skip_reason.only_on_failure');
       case undefined:
@@ -71,6 +73,8 @@ export function useGraphStepText() {
         return t('repo.pipeline.skip_note.workflow_declined', { steps });
       case 'workflow_stopped':
         return t('repo.pipeline.skip_note.workflow_stopped', { steps });
+      case 'workflow_error':
+        return t('repo.pipeline.skip_note.workflow_error', { steps, error: reason.message });
       case 'only_on_failure':
         return t('repo.pipeline.skip_note.only_on_failure', { steps });
       case undefined:

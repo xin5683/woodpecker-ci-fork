@@ -7,8 +7,10 @@ import en from '~/assets/locales/en.json';
 
 import CronsCalendar from './CronsCalendar.vue';
 
+const getPipelineList = vi.hoisted(() => vi.fn());
+
 vi.mock('~/compositions/useApiClient', () => ({
-  default: () => ({ getPipelineList: vi.fn().mockResolvedValue([]) }),
+  default: () => ({ getPipelineList }),
 }));
 
 vi.mock('vue-router', () => ({
@@ -35,10 +37,26 @@ describe('cronsCalendar', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date(2026, 10, 5, 12), toFake: ['Date'] });
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US');
+    getPipelineList.mockReset().mockResolvedValue([]);
     return () => {
       vi.useRealTimers();
       vi.restoreAllMocks();
     };
+  });
+
+  it('asks the server for the cron runs of the month, at most 50 per page', async () => {
+    const full = Array.from({ length: 50 }, (_, i) => ({ id: i + 1, event: 'cron', created: 1793000000 }));
+    getPipelineList.mockResolvedValueOnce(full).mockResolvedValueOnce([]);
+    mountCalendar();
+    await flushPromises();
+
+    expect(getPipelineList).toHaveBeenCalledTimes(2);
+    const [repoId, opts] = getPipelineList.mock.calls[0] as [number, { after: string; before: string }];
+    expect(repoId).toBe(1);
+    expect(opts).toMatchObject({ event: 'cron', page: 1, perPage: 50 });
+    expect(new Date(opts.after).getTime()).toBeLessThan(new Date(2026, 10, 1).getTime());
+    expect(new Date(opts.before).getTime()).toBeGreaterThan(new Date(2026, 10, 30, 23, 59, 59).getTime());
+    expect(getPipelineList.mock.calls[1][1]).toMatchObject({ page: 2, perPage: 50 });
   });
 
   it('labels every weekday column', async () => {

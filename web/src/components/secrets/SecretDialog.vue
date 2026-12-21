@@ -792,7 +792,7 @@ function restrictionsSummary(events: string[] = [], images: string[] = []): stri
   const plugins = images.length
     ? t('secrets.restrictions.image_count', { count: images.length })
     : t('secrets.restrictions.any_image');
-  return [names.join(', '), plugins].filter(Boolean).join(' · ');
+  return [names.join(', '), plugins].filter(Boolean).join(', ');
 }
 
 function isPullRequestEvent(event: string): boolean {

@@ -17,9 +17,9 @@
     >
       {{ $t('skip_to_content') }}
     </a>
-    <main v-if="blank" id="main-content" tabindex="-1" class="flex h-full w-full flex-col outline-none">
+    <main v-if="blank" id="main-content" tabindex="-1" class="relative flex h-full w-full flex-col outline-none">
       <router-view v-slot="{ Component }" :key="$route.matched[0]?.path">
-        <Transition name="fade" mode="out-in">
+        <Transition name="fade" mode="out-in" :css="!viewTransitions">
           <component :is="Component" />
         </Transition>
       </router-view>
@@ -45,7 +45,7 @@
               >
                 <img :src="logoSrc" alt="" class="h-7 w-7" />
                 <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
-                <span class="heading-section">crow</span>
+                <span class="heading-section font-label">crow</span>
               </router-link>
               <div class="flex-1" />
 
@@ -68,7 +68,7 @@
           <!-- Main content area with PipelineFeedSidebar -->
           <main id="main-content" tabindex="-1" class="relative flex flex-1 min-h-0 overflow-hidden outline-none">
             <router-view v-slot="{ Component }" :key="$route.matched[0]?.path">
-              <Transition name="fade" mode="out-in">
+              <Transition name="fade" mode="out-in" :css="!viewTransitions">
                 <component :is="Component" />
               </Transition>
             </router-view>
@@ -144,6 +144,7 @@ import { announcement } from '~/lib/announce';
 import { apiErrorTitle, cleanErrorMessage, failedWriteTitle, parseErrorMessage } from '~/lib/api/error-title';
 import { chunkLoadFailure } from '~/lib/chunk-load';
 import { installOpenStepListener } from '~/lib/pipeline-graph-window';
+import { supportsViewTransitions } from '~/lib/route-view-transitions';
 import { dismissAllToasts, notifyReadFailure } from '~/lib/toast-stack';
 import { useMediaQuery } from '@vueuse/core';
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
@@ -151,6 +152,8 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 const route = useRoute();
+// The router cross-fades pages itself where the browser can, so the CSS fade is only a fallback
+const viewTransitions = supportsViewTransitions();
 const apiClient = useApiClient();
 const { notify } = useNotifications();
 const i18n = useI18n();
@@ -358,15 +361,23 @@ watch(
   -moz-osx-font-smoothing: grayscale;
 }
 
+/*
+ * Each top-level route remounts its router-view (see the key above), so the old page leaves
+ * while the new one enters. The leaving page is taken out of the layout and fades out on top,
+ * so the two never sit side by side and the new page does not jump when the old one goes.
+ */
 .fade-enter-active {
   transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
+    opacity 0.18s ease-out,
+    transform 0.18s ease-out;
 }
 .fade-leave-active {
-  transition:
-    opacity 0.15s ease,
-    transform 0.15s ease;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-color: var(--background);
+  transition: opacity 0.12s ease-in;
 }
 .fade-enter-from {
   opacity: 0;
@@ -374,7 +385,16 @@ watch(
 }
 .fade-leave-to {
   opacity: 0;
-  transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-enter-active,
+  .fade-leave-active {
+    transition: none;
+  }
+  .fade-enter-from {
+    transform: none;
+  }
 }
 
 @keyframes loading-bar {

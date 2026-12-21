@@ -17,10 +17,15 @@ package rpc
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	backend "codefloe.com/crowci/crow/v7/pipeline/backend/types"
 )
+
+// ErrNotAssigned reports that the server no longer counts a workflow as
+// assigned to the calling agent.
+var ErrNotAssigned = errors.New("workflow is not assigned to this agent")
 
 // RemoteUpdateRestart is the remote update mode in which the agent drains and
 // exits when the server asks it to restart.
@@ -185,7 +190,9 @@ type Peer interface {
 	// Done signals the workflow is complete
 	Done(c context.Context, workflowID string, state WorkflowState) error
 
-	// Extend extends the workflow deadline
+	// Extend extends the workflow deadline. It returns an error wrapping
+	// ErrNotAssigned when the server no longer counts the workflow as this
+	// agent's, for example because it gave the workflow to another agent.
 	Extend(c context.Context, workflowID string) error
 
 	// Update updates the step state

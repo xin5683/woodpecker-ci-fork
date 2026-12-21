@@ -358,35 +358,56 @@ func (e *podman) TailStep(ctx context.Context, step *backend.Step, taskUUID stri
 
 	// Merge stdout and stderr into the pipe with tags
 	go func() {
-		defer wc.Close()
-
-		for {
-			select {
-			case line, ok := <-stdoutChan:
-				if !ok {
-					stdoutChan = nil
-				} else {
-					// Tag stdout with 0x01
-					tagged := append([]byte{'\x01'}, []byte(line+"\n")...)
-					_, _ = wc.Write(tagged)
-				}
-			case line, ok := <-stderrChan:
-				if !ok {
-					stderrChan = nil
-				} else {
-					// Tag stderr with 0x02
-					tagged := append([]byte{'\x02'}, []byte(line+"\n")...)
-					_, _ = wc.Write(tagged)
-				}
-			}
-
-			if stdoutChan == nil && stderrChan == nil {
-				return
-			}
-		}
+		mergeTaggedStreams(wc, stdoutChan, stderrChan)
+		_ = wc.Close()
 	}()
 
 	return rc, nil
+}
+
+// mergeTaggedStreams writes the log frames of both streams to w, each line
+// prefixed with its stream tag, until both channels are closed.
+// Podman ends each complete line with a newline and sends a long line in
+// several frames, only the last of which carries the newline. A tagged writer
+// per stream holds such partial frames back until the line is complete, so
+// that frames of the other stream never land in the middle of it.
+func mergeTaggedStreams(w io.Writer, stdoutChan, stderrChan <-chan string) {
+	stdoutWriter := common.NewTaggedWriter(w, common.StdoutTag)
+	stderrWriter := common.NewTaggedWriter(w, common.StderrTag)
+
+	// Once the reader is gone, keep draining both channels so the log stream
+	// does not block, but stop buffering frames nobody will read.
+	var writeErr error
+	write := func(tw *common.TaggedWriter, frame string) {
+		if writeErr == nil {
+			_, writeErr = tw.Write([]byte(frame))
+		}
+	}
+	flush := func(tw *common.TaggedWriter) {
+		if writeErr == nil {
+			// Emit a final line that did not end in a newline.
+			writeErr = tw.Flush()
+		}
+	}
+
+	for stdoutChan != nil || stderrChan != nil {
+		select {
+		case frame, ok := <-stdoutChan:
+			if !ok {
+				stdoutChan = nil
+				flush(stdoutWriter)
+				continue
+			}
+			write(stdoutWriter, frame)
+		case frame, ok := <-stderrChan:
+			if !ok {
+				stderrChan = nil
+				flush(stderrWriter)
+				continue
+			}
+			write(stderrWriter, frame)
+		}
+	}
 }
 
 // DestroyStep stops and removes the container.

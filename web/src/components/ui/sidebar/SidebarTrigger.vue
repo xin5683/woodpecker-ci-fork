@@ -11,7 +11,7 @@
         @click="toggleSidebar"
       >
         <PhSidebarSimple />
-        <span class="sr-only" aria-hidden="true">Toggle Sidebar</span>
+        <span class="sr-only">Toggle Sidebar</span>
       </Button>
     </TooltipTrigger>
     <TooltipContent side="right" align="center">
@@ -30,7 +30,7 @@
     @click="toggleSidebar"
   >
     <PhSidebarSimple />
-    <span class="sr-only" aria-hidden="true">Toggle Sidebar</span>
+    <span class="sr-only">Toggle Sidebar</span>
   </Button>
 </template>
 

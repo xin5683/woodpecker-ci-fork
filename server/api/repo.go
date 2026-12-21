@@ -457,9 +457,7 @@ func PostRepo(ctx context.Context, input *PostRepoInput) (*PostRepoOutput, error
 	repo.LogsDurationKeep = server.Config.Pipeline.LogsDurationKeep
 
 	if repo.Hash == "" {
-		repo.Hash = base32.StdEncoding.EncodeToString(
-			random.GetRandomBytes(32),
-		)
+		repo.Hash = newRepoHash()
 	}
 
 	// find org of repo, creating it if it doesn't exist yet
@@ -508,6 +506,8 @@ func PostRepo(ctx context.Context, input *PostRepoInput) (*PostRepoOutput, error
 	repo.Perm.UserID = user.ID
 	repo.Perm.RepoID = repo.ID
 	repo.Perm.Repo = repo
+	// The user enabled the repo, so it belongs in their list.
+	repo.Perm.Member = true
 	err = _store.PermUpsert(repo.Perm)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to update permissions")
@@ -1045,6 +1045,33 @@ func RepairRepo(ctx context.Context, input *RepairRepoInput) (*struct{}, error) 
 		return nil, err
 	}
 	return nil, nil
+}
+
+type RotateRepoWebhookSecretInput struct {
+	RepoID int64 `path:"repo_id" doc:"the repository id"`
+}
+
+// RotateRepoWebhookSecret replaces the repository hash and registers the
+// forge webhook again. The hash signs the access token in the webhook URL and
+// is the webhook secret on the forges that support one, so every webhook URL
+// and signature issued before stops being accepted (issue #1830).
+//
+// The new hash is stored before the webhook is registered again: when the
+// forge refuses the new webhook, a repair registers it with the stored hash,
+// and the leaked one stays revoked.
+func RotateRepoWebhookSecret(ctx context.Context, input *RotateRepoWebhookSecretInput) (*struct{}, error) {
+	c := ginCtx(ctx)
+	repo := session.Repo(c)
+	repo.Hash = newRepoHash()
+	if err := repairRepo(c, repo, true, false); err != nil {
+		return nil, err
+	}
+	return nil, nil
+}
+
+// newRepoHash returns a random secret for model.Repo.Hash.
+func newRepoHash() string {
+	return base32.StdEncoding.EncodeToString(random.GetRandomBytes(32))
 }
 
 type MoveRepoInput struct {

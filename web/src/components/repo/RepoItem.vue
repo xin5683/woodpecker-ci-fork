@@ -16,7 +16,7 @@
       <Icon name="ph:dots-six-vertical" class="size-5" />
     </div>
     <ListItem
-      class="repo-row group relative overflow-visible! flex-1 min-w-0 pl-0! pr-2! py-2.5! border-l-0! shadow-none! rounded-none! border-r-0! border-t-0! hover:bg-foreground/5!"
+      class="repo-row group relative overflow-visible! flex-1 min-w-0 pl-0! pr-2! py-2.5! border-l-0! shadow-none! rounded-none! border-r-0! border-t-0! dark:bg-transparent! hover:bg-foreground/5!"
     >
       <div role="gridcell" aria-colindex="1" class="repo-status-cell flex justify-center">
         <HoverCard v-if="lastPipeline" :open-delay="150" :close-delay="100">
@@ -36,7 +36,7 @@
         </HoverCard>
         <Icon v-else name="repo" size="1rem" class="shrink-0 text-muted-foreground" />
       </div>
-      <div role="gridcell" aria-colindex="2" class="repo-title min-w-0">
+      <div role="gridcell" aria-colindex="2" class="repo-title flex min-w-0 items-center gap-2">
         <RouterLink
           :to="repoRoute"
           class="repo-name block font-medium leading-5 focus-visible:outline-2 focus-visible:outline-ring"
@@ -49,6 +49,9 @@
           >
           <span class="repo-identity">{{ repo.name }}</span>
         </RouterLink>
+        <Badge v-if="repo.hidden" variant="secondary" class="shrink-0 rounded-sm px-1 font-normal">{{
+          $t('repositories.hidden_badge')
+        }}</Badge>
       </div>
       <div class="repo-run min-w-0 text-sm text-muted-foreground tabular-nums">
         <template v-if="lastPipeline">
@@ -163,6 +166,13 @@
                 isPinned ? $t('repo.unpin') : $t('repo.pin')
               }}
             </DropdownMenuItem>
+            <DropdownMenuItem v-if="canHide" :disabled="isHiding" @select="toggleHidden">
+              <Icon
+                :name="isHiding ? 'spinner' : repo.hidden ? 'ph:eye' : 'ph:eye-slash'"
+                :class="{ 'animate-spin': isHiding }"
+                class="size-4"
+              />{{ repo.hidden ? $t('repo.show_in_list') : $t('repo.hide_from_list') }}
+            </DropdownMenuItem>
             <DropdownMenuItem v-if="forge && repo.forge_url" as-child
               ><a :href="repo.forge_url" target="_blank" rel="noopener noreferrer">
                 <Icon :name="getForgeIconName(forge)" class="size-4" />{{ $t('repo.open_in_forge') }}
@@ -218,6 +228,7 @@ import Icon from '~/components/atomic/Icon.vue';
 import ListItem from '~/components/atomic/ListItem.vue';
 import PipelineCancelDialog from '~/components/repo/pipeline/PipelineCancelDialog.vue';
 import PipelineStatusIcon from '~/components/repo/pipeline/PipelineStatusIcon.vue';
+import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '~/components/ui/hover-card';
 import {
@@ -258,6 +269,8 @@ const props = defineProps<{
   canPin?: boolean;
   showDragHandle?: boolean;
   hideOwner?: boolean;
+  // Set for repos on the user's own list, which the user can remove from it.
+  canHide?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -276,6 +289,7 @@ const repoPermissions = ref<RepoPermissions | null>(null);
 const isRerunning = ref(false);
 const isCanceling = ref(false);
 const showCancelDialog = ref(false);
+const isHiding = ref(false);
 
 // Use global forge data
 const { getForgeById } = useForges();
@@ -315,6 +329,25 @@ async function toggleRepoActive(checked: boolean) {
     notifications.notify({ title: t('notify_title_error'), type: 'error' });
   } finally {
     isUpdating.value = false;
+  }
+}
+
+async function toggleHidden() {
+  if (isHiding.value) return;
+  const hidden = !props.repo.hidden;
+  isHiding.value = true;
+  try {
+    await repoStore.setRepoHidden(props.repo, hidden);
+    notifications.notify({
+      title: hidden
+        ? t('repositories.hidden_notify', { repo: props.repo.full_name })
+        : t('repositories.shown_notify', { repo: props.repo.full_name }),
+      type: 'success',
+    });
+  } catch {
+    notifications.notify({ title: t('notify_title_error'), type: 'error' });
+  } finally {
+    isHiding.value = false;
   }
 }
 

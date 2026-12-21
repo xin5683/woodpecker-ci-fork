@@ -83,7 +83,7 @@ func cleanupTestTables(db *sql.DB) {
 		"approved_pull_requests", "distributed_locks", "pubsub_messages",
 		"cache_entries", "maintenance_config", "maintenance_operation_config",
 		"maintenance_stats", "maintenance_logs",
-		"user_forges", "user_identities", "redirections", "build_caches",
+		"user_forges", "user_identities", "redirections", "build_caches", "app_login_codes",
 		"pipeline_watches", "watch_workflow_states",
 		"build_cache_settings", "build_cache_buckets", "build_cache_usage",
 		"table_exists_probe",

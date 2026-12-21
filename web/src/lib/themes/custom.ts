@@ -43,6 +43,10 @@ function toColorVariables(
   return colors;
 }
 
+function withMark(colors: Partial<ThemeColorVariables>): Partial<ThemeColorVariables> {
+  return colors.primary === undefined ? {} : { mark: colors.primary };
+}
+
 /**
  * Merge admin-provided themes into the bundled ones.
  *
@@ -70,12 +74,18 @@ export function mergeCustomThemes(
       continue;
     }
 
+    const light = toColorVariables(config.id, config.light, validColor);
+    const dark = toColorVariables(config.id, config.dark, validColor);
     const theme: ThemeDefinition = {
       id: config.id,
       name: config.name ?? replaced?.name ?? config.id,
       description: config.description ?? replaced?.description,
-      light: { ...base.light, ...toColorVariables(config.id, config.light, validColor) },
-      dark: { ...base.dark, ...toColorVariables(config.id, config.dark, validColor) },
+      // A theme that brings its own primary gets marks in that colour, not the base theme's
+      light: { ...base.light, ...withMark(light), ...light },
+      dark: { ...base.dark, ...withMark(dark), ...dark },
+      // Fonts, shape and marks come only from a base the theme names or replaces, so a theme
+      // written before the default had a style keeps the stock look
+      style: config.base !== undefined || replaced ? base.style : undefined,
       custom: true,
     };
 

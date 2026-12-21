@@ -48,6 +48,7 @@ func configureSQL(sqldb *sql.DB, opts *store.Opts) error {
 		sqldb.SetMaxOpenConns(1)
 		sqldb.SetMaxIdleConns(1)
 		sqldb.SetConnMaxLifetime(0)
+		sqldb.SetConnMaxIdleTime(0)
 
 		if err := applySQLitePragmas(sqldb); err != nil {
 			return err
@@ -56,6 +57,7 @@ func configureSQL(sqldb *sql.DB, opts *store.Opts) error {
 		sqldb.SetMaxOpenConns(opts.DB.MaxOpenConns)
 		sqldb.SetMaxIdleConns(opts.DB.MaxIdleConns)
 		sqldb.SetConnMaxLifetime(opts.DB.ConnMaxLifetime)
+		sqldb.SetConnMaxIdleTime(opts.DB.ConnMaxIdleTime)
 	}
 
 	return nil

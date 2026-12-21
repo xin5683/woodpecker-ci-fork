@@ -5,7 +5,7 @@
     :aria-sort="ariaSort"
     :class="
       cn(
-        'text-muted-foreground h-10 px-3 text-left align-middle font-medium whitespace-nowrap [&:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-[2px]',
+        'ui-label text-muted-foreground h-10 px-3 text-xs text-left align-middle font-medium whitespace-nowrap [&:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-[2px]',
         props.class,
       )
     "

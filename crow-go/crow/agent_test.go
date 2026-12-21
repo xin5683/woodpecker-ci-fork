@@ -515,3 +515,34 @@ func TestClient_AgentTasksList(t *testing.T) {
 		})
 	}
 }
+
+func TestClient_OrgAgentList(t *testing.T) {
+	tests := []struct {
+		name      string
+		opt       ListOptions
+		wantQuery string
+	}{
+		{name: "no options leaves the query empty", opt: ListOptions{}, wantQuery: ""},
+		{name: "options are sent", opt: ListOptions{Page: 2, PerPage: 10}, wantQuery: "page=2&perPage=10"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotPath, gotQuery string
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotPath, gotQuery = r.URL.Path, r.URL.RawQuery
+				_, err := fmt.Fprint(w, `[{"id": 1, "name": "agent-1"}]`)
+				assert.NoError(t, err)
+			}))
+			defer ts.Close()
+
+			client := NewClient(ts.URL, http.DefaultClient)
+			agents, err := client.OrgAgentList(7, tt.opt)
+
+			assert.NoError(t, err)
+			assert.Equal(t, []*Agent{{ID: 1, Name: "agent-1"}}, agents)
+			assert.Equal(t, "/api/v1/orgs/7/agents", gotPath)
+			assert.Equal(t, tt.wantQuery, gotQuery)
+		})
+	}
+}

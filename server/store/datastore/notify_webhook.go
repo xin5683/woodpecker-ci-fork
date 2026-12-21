@@ -45,6 +45,19 @@ func (s storage) NotifyWebhookSetDelivery(id, at int64, status int, errMsg strin
 	return err
 }
 
+func (s storage) NotifyWebhookClaimSend(id int64, key string) (bool, error) {
+	res, err := s.db.NewUpdate().Model((*model.NotifyWebhook)(nil)).
+		Set("last_sent = ?", key).
+		Where("id = ?", id).
+		Where("last_sent <> ?", key).
+		Exec(context.Background())
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
 func (s storage) NotifyWebhookDelete(id int64) error {
 	return wrapDelete(s.db.NewDelete().Model((*model.NotifyWebhook)(nil)).Where("id = ?", id).Exec(context.Background()))
 }

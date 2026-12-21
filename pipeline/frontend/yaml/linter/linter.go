@@ -140,6 +140,9 @@ func (l *Linter) lintFile(config *WorkflowConfig) error {
 	if err := l.lintArtifacts(config); err != nil {
 		linterErr = errors.Join(linterErr, err)
 	}
+	if err := l.lintVariables(config); err != nil {
+		linterErr = errors.Join(linterErr, err)
+	}
 
 	return linterErr
 }

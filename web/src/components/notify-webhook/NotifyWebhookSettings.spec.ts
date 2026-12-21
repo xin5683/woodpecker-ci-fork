@@ -37,7 +37,7 @@ const hook: NotifyWebhook = {
   has_secret: false,
   format: 'discord',
   events: ['failure', 'status_change'],
-  trigger_event: 'push',
+  trigger_events: ['push', 'pull_request'],
   target: 'main',
   enabled: true,
   last_delivery: Math.floor(Date.now() / 1000) - 60,
@@ -91,8 +91,8 @@ describe('notification webhook settings', () => {
     expect(getNotifyWebhooks).toHaveBeenCalledWith({ type: 'repo', id: 7 });
     const row = wrapper.get('[data-testid="notify-webhook-row"]');
     expect(row.text()).toContain('Team chat');
-    expect(row.text()).toContain('Discord · discord.com');
-    expect(row.text()).toContain('Push · main');
+    expect(row.text()).toContain('Discord, discord.com');
+    expect(row.text()).toContain('Push, Pull request on main');
     expect(row.text()).toContain('Status changes');
     expect(row.get('[data-testid="notify-webhook-delivery"]').text()).toContain('404 Not Found');
     wrapper.unmount();
@@ -152,12 +152,52 @@ describe('notification webhook settings', () => {
         secret: undefined,
         format: 'discord',
         events: ['failure'],
-        trigger_event: '',
+        trigger_events: [],
         target: '',
         enabled: true,
       },
     );
     expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'success' }));
+    wrapper.unmount();
+  });
+
+  it('covers several events with one webhook', async () => {
+    getNotifyWebhooks.mockResolvedValue([{ ...hook, trigger_events: ['push'], target: 'main' }]);
+    updateNotifyWebhook.mockResolvedValue(hook);
+    const wrapper = mountSettings();
+    await flushPromises();
+
+    await wrapper.get('[data-action="Edit"]').trigger('click');
+    await flushPromises();
+    const click = async (testid: string) => {
+      bodyEl<HTMLButtonElement>(`[data-testid="${testid}"]`).click();
+      await flushPromises();
+    };
+    const target = () => document.body.querySelector<HTMLInputElement>('[data-testid="notify-webhook-target"]');
+    const statusChange = () => document.body.querySelector('[data-testid="notify-webhook-event-status_change"]');
+
+    // push and pull requests share a branch
+    await click('notify-webhook-trigger-pull_request');
+    expect(target()?.value).toBe('main');
+    expect(statusChange()).not.toBeNull();
+    expect(bodyEl('[data-testid="notify-webhook-pull-hint"]').textContent).toContain('cover the other events');
+
+    // tags have no branch, so the target goes away
+    await click('notify-webhook-trigger-tag');
+    expect(target()).toBeNull();
+
+    // pull requests alone cannot send status changes
+    await click('notify-webhook-trigger-push');
+    await click('notify-webhook-trigger-tag');
+    expect(statusChange()).toBeNull();
+    expect(bodyEl('[data-testid="notify-webhook-pull-hint"]').textContent).toContain('not status changes');
+
+    await click('notify-webhook-save');
+    expect(updateNotifyWebhook).toHaveBeenCalledWith(
+      { type: 'repo', id: 7 },
+      3,
+      expect.objectContaining({ events: ['failure'], trigger_events: ['pull_request'], target: 'main' }),
+    );
     wrapper.unmount();
   });
 
@@ -178,7 +218,7 @@ describe('notification webhook settings', () => {
       name: 'Team chat',
       format: 'discord',
       events: ['failure', 'status_change'],
-      trigger_event: 'push',
+      trigger_events: ['push', 'pull_request'],
       target: 'main',
       enabled: true,
     });

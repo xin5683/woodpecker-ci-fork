@@ -17,15 +17,17 @@ package main
 
 import (
 	"os"
+	"slices"
 	"time"
 
 	"github.com/urfave/cli/v3"
 
+	"codefloe.com/crowci/crow/v7/server/applink"
 	"codefloe.com/crowci/crow/v7/shared/constant"
 	"codefloe.com/crowci/crow/v7/shared/logger"
 )
 
-var flags = append([]cli.Flag{
+var dbLogFlags = []cli.Flag{
 	&cli.BoolFlag{
 		Sources: cli.EnvVars("WOODPECKER_DATABASE_LOG", "WOODPECKER_LOG_XORM", "CROW_DATABASE_LOG", "CROW_LOG_XORM"),
 		Name:    "db-log",
@@ -38,24 +40,9 @@ var flags = append([]cli.Flag{
 		Aliases: []string{"log-xorm-sql"}, // TODO: remove in v4.0.0
 		Usage:   "enable logging of sql commands",
 	},
-	&cli.Int64Flag{
-		Sources: cli.EnvVars("WOODPECKER_DATABASE_MAX_CONNECTIONS", "CROW_DATABASE_MAX_CONNECTIONS"),
-		Name:    "db-max-open-connections",
-		Usage:   "max connections xorm is allowed create",
-		Value:   100,
-	},
-	&cli.Int64Flag{
-		Sources: cli.EnvVars("WOODPECKER_DATABASE_IDLE_CONNECTIONS", "CROW_DATABASE_IDLE_CONNECTIONS"),
-		Name:    "db-max-idle-connections",
-		Usage:   "amount of connections xorm will hold open",
-		Value:   2,
-	},
-	&cli.DurationFlag{
-		Sources: cli.EnvVars("WOODPECKER_DATABASE_CONNECTION_TIMEOUT", "CROW_DATABASE_CONNECTION_TIMEOUT"),
-		Name:    "db-max-connection-timeout",
-		Usage:   "time an active connection is allowed to stay open",
-		Value:   3 * time.Second,
-	},
+}
+
+var flags = slices.Concat(dbLogFlags, databasePoolFlags(), []cli.Flag{
 	&cli.UintFlag{
 		Sources: cli.EnvVars("WOODPECKER_DATABASE_MAX_RETRIES"),
 		Name:    "db-max-retries",
@@ -66,6 +53,18 @@ var flags = append([]cli.Flag{
 		Sources: cli.EnvVars("WOODPECKER_HOST", "CROW_HOST"),
 		Name:    "server-host",
 		Usage:   "server fully qualified url. Format: <scheme>://<host>[/<prefix path>]",
+	},
+	&cli.BoolFlag{
+		Sources: cli.EnvVars("CROW_APP_LINKS"),
+		Name:    "app-links",
+		Usage:   "wrap the UI links in emails, notification webhooks and forge statuses in a forwarding page that opens them in the Crow mobile app",
+		Value:   false,
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CROW_APP_LINKS_URL"),
+		Name:    "app-links-url",
+		Usage:   "forwarding page for app links; the UI link is appended as #u=<link>",
+		Value:   applink.DefaultBase,
 	},
 	&cli.BoolFlag{
 		Sources: cli.EnvVars("CROW_ENABLE_HA"),
@@ -1001,6 +1000,11 @@ var flags = append([]cli.Flag{
 		Name:    "webhook-notify-allowed-hosts",
 		Usage:   "host names or IP addresses that notification webhooks may reach although they resolve to private, loopback or CGNAT addresses",
 	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CROW_PUSH_RELAY_URL"),
+		Name:    "push-relay-url",
+		Usage:   "base URL of the push relay that forwards approval and failure notifications to the Crow mobile app; empty turns push notifications off",
+	},
 	// OIDC sign-in flags
 	&cli.StringFlag{
 		Sources: cli.EnvVars("CROW_OIDC_ISSUER"),
@@ -1221,7 +1225,7 @@ var flags = append([]cli.Flag{
 		Usage:   "SSE handler poll cadence for new process-log rows",
 		Value:   100 * time.Millisecond,
 	},
-}, logger.GlobalLoggerFlags...)
+}, logger.GlobalLoggerFlags)
 
 // datasourceDefaultValue returns the default datasource path, checking for
 // existing crow or woodpecker sqlite files in the current directory and
@@ -1252,4 +1256,40 @@ func getFirstNonEmptyEnvVar(envVars ...string) string {
 		}
 	}
 	return ""
+}
+
+// databasePoolFlags returns new instances of the database connection pool
+// flags, so tests can parse them without state left by an earlier run.
+func databasePoolFlags() []cli.Flag {
+	return []cli.Flag{
+		&cli.Int64Flag{
+			Sources: cli.EnvVars("WOODPECKER_DATABASE_MAX_CONNECTIONS", "CROW_DATABASE_MAX_CONNECTIONS"),
+			Name:    "db-max-open-connections",
+			Usage:   "maximum number of open connections to the database",
+			Value:   100,
+		},
+		&cli.Int64Flag{
+			Sources: cli.EnvVars("WOODPECKER_DATABASE_IDLE_CONNECTIONS", "CROW_DATABASE_IDLE_CONNECTIONS"),
+			Name:    "db-max-idle-connections",
+			Usage:   "maximum number of idle connections kept in the pool (default: the value of --db-max-open-connections)",
+		},
+		&cli.DurationFlag{
+			Sources: cli.EnvVars(
+				"CROW_DATABASE_CONNECTION_MAX_LIFETIME",
+				// Deprecated: the old names, kept as aliases.
+				"WOODPECKER_DATABASE_CONNECTION_TIMEOUT",
+				"CROW_DATABASE_CONNECTION_TIMEOUT",
+			),
+			Name:    "db-connection-max-lifetime",
+			Aliases: []string{"db-max-connection-timeout"},
+			Usage:   "maximum time a database connection may be reused, busy or idle (0 keeps connections forever)",
+			Value:   30 * time.Minute,
+		},
+		&cli.DurationFlag{
+			Sources: cli.EnvVars("CROW_DATABASE_CONNECTION_MAX_IDLE_TIME"),
+			Name:    "db-connection-max-idle-time",
+			Usage:   "maximum time a database connection may stay idle before it is closed (0 keeps idle connections forever)",
+			Value:   5 * time.Minute,
+		},
+	}
 }

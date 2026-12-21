@@ -50,14 +50,26 @@ func (wrapper *EncryptedUserStore) EnableEncryption() error {
 	if err != nil {
 		return fmt.Errorf(errMessageTemplateFailedToEnableUser, err)
 	}
+	changed := 0
 	for _, user := range users {
-		if err := wrapper.encrypt(user); err != nil {
-			return err
+		associatedData := strconv.FormatInt(user.ID, 10)
+		access, err := encryptIfPlaintext(wrapper.encryption, &user.AccessToken, associatedData+":access")
+		if err != nil {
+			return fmt.Errorf(errMessageTemplateFailedToEncryptUser, user.ID, err)
+		}
+		refresh, err := encryptIfPlaintext(wrapper.encryption, &user.RefreshToken, associatedData+":refresh")
+		if err != nil {
+			return fmt.Errorf(errMessageTemplateFailedToEncryptUser, user.ID, err)
+		}
+		if !access && !refresh {
+			continue
 		}
 		if err := wrapper._save(user); err != nil {
 			return err
 		}
+		changed++
 	}
+	logEncryptedOnEnable("user", changed, len(users))
 	log.Info().Msg(logMessageEnablingUsersEncryptionSuccess)
 	return nil
 }

@@ -27,17 +27,25 @@
       :id="`var-${variable.name}`"
       :model-value="modelValue"
       :placeholder="$t('repo.manual_pipeline.variables.value')"
+      :aria-invalid="mismatch !== undefined || undefined"
+      :aria-describedby="mismatch !== undefined ? `var-${variable.name}-error` : undefined"
       @update:model-value="(val) => $emit('update:modelValue', String(val))"
     />
+    <p v-if="mismatch !== undefined" :id="`var-${variable.name}-error`" class="text-xs text-destructive">
+      {{ $t('repo.manual_pipeline.variables.pattern_mismatch', { pattern: mismatch }) }}
+    </p>
   </div>
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue';
+
+import { mismatchedPattern } from '~/components/layout/popups/manualVariableGroups';
 import type { ManualVariable } from '~/lib/api/types';
 import { Input } from '~/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select';
 
-defineProps<{
+const props = defineProps<{
   variable: ManualVariable;
   modelValue: string;
   sources?: string[];
@@ -46,4 +54,6 @@ defineProps<{
 defineEmits<{
   (e: 'update:modelValue', value: string): void;
 }>();
+
+const mismatch = computed(() => mismatchedPattern(props.variable, props.modelValue));
 </script>

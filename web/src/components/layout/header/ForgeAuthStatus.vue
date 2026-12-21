@@ -31,9 +31,20 @@
               <span class="text-sm truncate">{{ forge.forge_login }}</span>
             </div>
             <Button as-child variant="outline" size="sm" class="shrink-0 h-7 text-xs">
-              <a :href="getReconnectUrl(forge.forge_id)">
-                <Icon name="ph:arrow-clockwise" class="size-3 mr-1" />
-                {{ $t('user.settings.forges.reconnect') }}
+              <a
+                :href="getReconnectUrl(forge.forge_id)"
+                :aria-disabled="reconnecting !== null"
+                :aria-busy="reconnecting === forge.forge_id"
+                :class="{ 'pointer-events-none opacity-60': reconnecting !== null && reconnecting !== forge.forge_id }"
+                @click="onReconnect($event, forge.forge_id)"
+              >
+                <Icon v-if="reconnecting === forge.forge_id" name="spinner" class="size-3 mr-1 animate-spin" />
+                <Icon v-else name="ph:arrow-clockwise" class="size-3 mr-1" />
+                {{
+                  reconnecting === forge.forge_id
+                    ? $t('user.settings.forges.reconnecting')
+                    : $t('user.settings.forges.reconnect')
+                }}
               </a>
             </Button>
           </div>
@@ -67,6 +78,7 @@ import {
 } from '~/components/ui/dropdown-menu';
 import useApiClient from '~/compositions/useApiClient';
 import useConfig from '~/compositions/useConfig';
+import usePendingNavigation from '~/compositions/usePendingNavigation';
 import type { UserForge } from '~/lib/api/types';
 
 const { t } = useI18n();
@@ -75,6 +87,7 @@ const apiClient = useApiClient();
 const config = useConfig();
 
 const userForges = ref<UserForge[]>([]);
+const { pending: reconnecting, onClick: onReconnect } = usePendingNavigation();
 
 const expiredForges = computed(() => userForges.value.filter((uf) => uf.status === 'expired'));
 

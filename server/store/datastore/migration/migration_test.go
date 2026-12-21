@@ -89,7 +89,7 @@ func freshDatabaseTables() []string {
 		"registries", "perms", "agents", "autoscalers", "crons", "orgs", "forges",
 		"server_configs", "access_tokens", "integrations",
 		"approved_pull_requests", "distributed_locks", "pubsub_messages",
-		"cache_entries", "maintenance_config", "user_forges", "user_identities", "redirections", "build_caches",
+		"cache_entries", "maintenance_config", "user_forges", "user_identities", "redirections", "build_caches", "app_login_codes",
 		"pipeline_watches", "watch_workflow_states",
 		"build_cache_settings", "build_cache_buckets", "build_cache_usage", "artifacts",
 		"maintenance_operation_config",
@@ -737,4 +737,79 @@ func TestRetiredColumnUpgradesExistingDatabase(t *testing.T) {
 	require.NoError(t, Migrate(t.Context(), db, driver, true))
 	require.NoError(t, db.QueryRow("SELECT retired FROM agents WHERE name = 'existing-worker'").Scan(&retired))
 	assert.True(t, retired)
+}
+
+func TestNotifyWebhookTriggerEventsUpgradesExistingDatabase(t *testing.T) {
+	db, driver := testDB(t)
+	require.NoError(t, Migrate(t.Context(), db, driver, true))
+
+	// recreate the table as v7.3 created it
+	_, err := db.Exec("DROP TABLE notify_webhooks")
+	require.NoError(t, err)
+	tx, err := db.Begin()
+	require.NoError(t, err)
+	require.NoError(t, addNotifyWebhooks(driver)(tx))
+	require.NoError(t, tx.Commit())
+	_, err = db.Exec("DELETE FROM migrations WHERE id = 'crow-notify-webhooks-trigger-events'")
+	require.NoError(t, err)
+	for _, trigger := range []string{"push", ""} {
+		_, err = db.Exec(fmt.Sprintf(`INSERT INTO notify_webhooks (name, url, host, format, trigger_event, target, enabled, last_error)
+			VALUES ('%s', 'https://example.com', 'example.com', 'crow', '%s', '', TRUE, '')`, "hook-"+trigger, trigger))
+		require.NoError(t, err)
+	}
+
+	require.NoError(t, Migrate(t.Context(), db, driver, true))
+	var triggers sql.NullString
+	require.NoError(t, db.QueryRow("SELECT trigger_events FROM notify_webhooks WHERE name = 'hook-push'").Scan(&triggers))
+	assert.JSONEq(t, `["push"]`, triggers.String)
+	require.NoError(t, db.QueryRow("SELECT trigger_events FROM notify_webhooks WHERE name = 'hook-'").Scan(&triggers))
+	assert.False(t, triggers.Valid, "no trigger keeps covering all events")
+	var lastSent string
+	require.NoError(t, db.QueryRow("SELECT last_sent FROM notify_webhooks WHERE name = 'hook-push'").Scan(&lastSent))
+	assert.Empty(t, lastSent)
+	_, err = db.Exec("SELECT trigger_event FROM notify_webhooks")
+	assert.Error(t, err, "the single trigger column is gone")
+}
+
+func TestAddPermMemberHidden_Backfill(t *testing.T) {
+	db, _ := testDB(t)
+
+	_, err := db.Exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, admin BOOLEAN)`)
+	require.NoError(t, err)
+	_, err = db.Exec(`CREATE TABLE repos (id INTEGER PRIMARY KEY, user_id INTEGER, visibility VARCHAR(10))`)
+	require.NoError(t, err)
+	// Pre-migration perms table: no member or hidden columns yet.
+	_, err = db.Exec(`CREATE TABLE perms (user_id INTEGER NOT NULL, repo_id INTEGER NOT NULL, pull BOOLEAN, push BOOLEAN, admin BOOLEAN)`)
+	require.NoError(t, err)
+
+	_, err = db.Exec(`INSERT INTO users (id, admin) VALUES (1, FALSE), (2, TRUE)`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO repos (id, user_id, visibility) VALUES (10, 3, 'public'), (11, 3, 'private'), (12, 2, 'public')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO perms (user_id, repo_id, pull, push, admin) VALUES
+		(1, 10, TRUE, FALSE, FALSE),
+		(1, 11, TRUE, FALSE, FALSE),
+		(1, 12, TRUE, TRUE, FALSE),
+		(2, 10, TRUE, TRUE, TRUE),
+		(2, 12, TRUE, TRUE, TRUE)`)
+	require.NoError(t, err)
+
+	tx, err := db.Begin()
+	require.NoError(t, err)
+	require.NoError(t, addPermMemberHidden(tx))
+	require.NoError(t, tx.Commit())
+
+	member := func(userID, repoID int) bool {
+		var m, h bool
+		require.NoError(t, db.QueryRow(fmt.Sprintf(`SELECT member, hidden FROM perms WHERE user_id = %d AND repo_id = %d`, userID, repoID)).Scan(&m, &h))
+		assert.False(t, h)
+		return m
+	}
+	// A visit to a public repo grants read access to anyone.
+	assert.False(t, member(1, 10))
+	assert.True(t, member(1, 11))
+	assert.True(t, member(1, 12))
+	// An instance admin keeps only the repos they enabled.
+	assert.False(t, member(2, 10))
+	assert.True(t, member(2, 12))
 }

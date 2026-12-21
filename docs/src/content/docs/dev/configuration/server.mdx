@@ -53,7 +53,8 @@ See [LDAP sign-in](/dev/configuration/ldap/) for the full guide.
 
 ### Registration
 
-Registration is closed by default (`CROW_OPEN=false`). When open, any forge user can register.
+Registration is closed by default (`CROW_OPEN=false`).
+When open, any forge user can register.
 With single sign-on, members of `CROW_OIDC_ALLOWED_GROUPS` or `CROW_LDAP_ALLOWED_GROUPS` can register even when registration is closed.
 
 :::caution
@@ -72,25 +73,27 @@ CROW_ADMIN=johnDoe,janeSmith
 ```
 
 Admins can also be promoted via UI: Settings → Users → Edit User.
-`CROW_ADMIN` applies to forge sign-in only; for single sign-on use `CROW_OIDC_ADMIN_GROUPS` or `CROW_LDAP_ADMIN_GROUPS`.
+`CROW_ADMIN` applies to forge sign-in only.
+For single sign-on use `CROW_OIDC_ADMIN_GROUPS` or `CROW_LDAP_ADMIN_GROUPS`.
 
 ### Admin Token Bootstrap
 
-For zero-touch automation (e.g. Terraform), seed a full-admin API token at startup with `CROW_ADMIN_TOKEN`.
-Provide an opaque secret of at least 32 characters, generated with e.g. `openssl rand -hex 32`:
+For zero-touch automation (for example, Terraform), seed a full-admin API token at startup with `CROW_ADMIN_TOKEN`.
+Provide an opaque secret of at least 32 characters, generated with `openssl rand -hex 32` for example:
 
 ```yaml
 CROW_ADMIN_TOKEN=<your-secret>
 ```
 
 The token is owned by a dedicated, non-interactive `crow-admin` system user and grants full admin scope.
-Use the same value directly as the API bearer token (e.g. `CROW_TOKEN` for the CLI).
-The bootstrap is idempotent; changing the value rotates the credential and revokes the previous one on the next boot.
-Keep the secret safe — anyone holding it has full admin access.
+Use the same value directly as the API bearer token (for example, `CROW_TOKEN` for the CLI).
+The bootstrap is idempotent.
+Changing the value rotates the credential and revokes the previous one on the next boot.
+Keep the secret safe: anyone holding it has full admin access.
 
 ## Multi-Forge Support
 
-Crow can connect to multiple Git forges simultaneously, allowing users to manage repositories from different sources (e.g., GitHub and Codeberg) under a single account.
+Crow can connect to multiple Git forges simultaneously, allowing users to manage repositories from different sources (for example, GitHub and Codeberg) under a single account.
 
 ### Configuration
 
@@ -115,9 +118,11 @@ See [Forge Integration](/dev/configuration/env-vars/forge/) for all available op
 
 ### How It Works
 
-1. **Initial Login**: Users authenticate with any configured forge. This creates their Crow account.
+1. **Initial Login**: Users authenticate with any configured forge.
+    This creates their Crow account.
 
-2. **Linking Forges**: From Settings → General, users can link additional forge accounts. OAuth tokens are stored separately for each forge.
+2. **Linking Forges**: From Settings → General, users can link additional forge accounts.
+    OAuth tokens are stored separately for each forge.
 
 3. **Repository Access**: The "Enable Repository" dialog shows repos from all linked forges with a forge indicator column.
 
@@ -167,7 +172,8 @@ To use a specific PostgreSQL schema instead of `public`:
 CROW_DATABASE_SCHEMA=crow_ci
 ```
 
-The schema must exist before starting Crow. Create it with:
+The schema must exist before starting Crow.
+Create it with:
 
 ```sql
 CREATE SCHEMA crow_ci;
@@ -182,7 +188,8 @@ CROW_DATABASE_DATASOURCE=user:pass@tcp(localhost:3306)/crow?parseTime=true
 ```
 
 :::note
-Migrations run automatically on startup. Downgrading after a migration is not supported.
+Migrations run automatically on startup.
+Downgrading after a migration is not supported.
 :::
 
 ## Encryption
@@ -193,6 +200,8 @@ Crow encrypts sensitive data at rest using [Google Tink](https://developers.goog
 - Registry credentials
 - User OAuth tokens
 - Forge client secrets
+- Notification webhook URLs and signing secrets
+- Integration configurations, including the credentials of external secret stores
 
 ### Setup
 
@@ -207,7 +216,16 @@ tinkey create-keyset --key-template AES256_GCM_SIV --out keyset.json --out-forma
 ```
 
 :::caution
-Back up your keyset file. Without it, encrypted data cannot be recovered.
+Back up your keyset file.
+Without it, encrypted data cannot be recovered.
+:::
+
+Integration configurations created before Crow encrypted them stay in plaintext until the next server start, which encrypts them.
+
+:::caution
+Encrypting integration configurations is one-way.
+A Crow server older than the release that added it reads the encrypted configurations as invalid, so every integration fails after a downgrade.
+To downgrade, first start the current release once with `CROW_ENCRYPTION_DISABLE=true`, which decrypts them.
 :::
 
 ### Key Rotation
@@ -272,7 +290,7 @@ Asking for `process` or `default` on an agent configured with `hyperv` fails the
 
 #### Housekeeping
 
-Crow doesn't auto-clean Docker images.
+Crow doesn't remove Docker images by itself.
 The following commands should be executed regularly:
 
 ```bash
@@ -299,7 +317,7 @@ CROW_BACKEND=podman
 
 #### Socket Configuration
 
-By default, the backend auto-detects the Podman socket:
+By default, the backend detects the Podman socket:
 - Rootful: `/run/podman/podman.sock`
 - Rootless: `$XDG_RUNTIME_DIR/podman/podman.sock`
 
@@ -322,7 +340,7 @@ steps:
 
 #### Housekeeping
 
-Crow doesn't auto-clean Podman images.
+Crow doesn't remove Podman images by itself.
 The following commands should be executed regularly:
 
 ```bash
@@ -420,7 +438,8 @@ Use only for development or in closed environments.
 CROW_BACKEND=local
 ```
 
-The `image` field specifies the shell (e.g., `bash`, `fish`). Plugins work as executables in `$PATH`.
+The `image` field specifies the shell (for example, `bash`, `fish`).
+Plugins work as executables in `$PATH`.
 
 ## Metrics
 
@@ -455,6 +474,23 @@ scrape_configs:
 | `crow_user_count`           | Total users                          |
 | `crow_worker_count`         | Connected agents                     |
 
+The per-agent gauges carry the labels `agent_id`, `name` and `system` (`true` for server-wide agents, `false` for agents registered by a user or organization).
+An agent that has never connected, or never run a workflow, is left out of the matching gauge.
+
+| Metric                                      | Description                                                              |
+| ------------------------------------------- | ------------------------------------------------------------------------ |
+| `crow_agent_last_contact_timestamp_seconds` | Unix time of the agent's last health report (sent every 10 seconds)      |
+| `crow_agent_last_work_timestamp_seconds`    | Unix time of the agent's latest workflow activity (at most once a minute) |
+
+Use the contact gauge to alert on an agent that stopped reporting, for example because its host hung.
+Every server replica reports the same values from the database, so aggregate across replicas:
+
+```yaml
+- alert: CrowAgentSilent
+  expr: time() - max by (agent_id, name) (crow_agent_last_contact_timestamp_seconds{system="true"}) > 300
+  for: 5m
+```
+
 ## SSL/TLS
 
 :::tip
@@ -485,13 +521,13 @@ CROW_SERVER_KEY=/path/to/server.key
 | `CROW_LOG_STORE_S3_PREFIX`    | `logs`     | Key prefix for S3 log objects |
 
 **`database`** is simplest but grows the DB quickly.
-**`file`** keeps logs on local disk — good for single-server setups.
-**`s3`** offloads logs to object storage — best for large or multi-server deployments.
+**`file`** keeps logs on local disk, which suits single-server setups.
+**`s3`** offloads logs to object storage, which suits large or multi-server deployments.
 See [Logging env vars](/dev/configuration/env-vars/logging/#choosing-a-pipeline-log-store) for a detailed comparison.
 
 ### Log Rotation (Alpine Images)
 
-Alpine images auto-rotate logs when `CROW_LOG_FILE` is set to a file path:
+Alpine images rotate logs when `CROW_LOG_FILE` is set to a file path:
 
 | Variable                     | Default     | Description   |
 | ---------------------------- | ----------- | ------------- |
@@ -509,11 +545,11 @@ A server-side hook that lets Crow admins dynamically generate or modify pipeline
 
 :::note
 This is an **admin-level feature** configured on the Crow server.
-Individual repository users cannot enable or configure it — it applies globally to all pipelines.
+Individual repository users cannot enable or configure it, since it applies globally to all pipelines.
 :::
 
 :::note
-We aim to add support for shared pipeline configs on the user-level and are aware that this implementation is somewhat complex.
+Support for shared pipeline configs on the user level is planned, and this implementation is somewhat complex.
 :::
 
 ```yaml
@@ -522,10 +558,10 @@ CROW_CONFIG_SERVICE_ENDPOINT=https://example.com/ciconfig
 
 ### Use Cases
 
-- **Centralized pipeline templates** — inject standard steps (security scanning, linting) across all repos
-- **Dynamic configuration** — generate pipelines based on changed files or branch patterns
-- **Policy enforcement** — validate or modify pipelines to meet organizational standards
-- **Monorepo support** — generate targeted pipelines based on which packages changed
+- **Centralized pipeline templates**: inject standard steps (security scanning, linting) across all repos
+- **Dynamic configuration**: generate pipelines based on changed files or branch patterns
+- **Policy enforcement**: validate or modify pipelines to meet organizational standards
+- **Monorepo support**: generate targeted pipelines based on which packages changed
 
 ### How It Works
 
@@ -557,11 +593,13 @@ sequenceDiagram
 
 </Steps>
 
-Requests are signed with `ed25519`. Get the public key for verification from `/api/signature/public-key`.
+Requests are signed with `ed25519`.
+Get the public key for verification from `/api/signature/public-key`.
 
 ### Deployment
 
-The config service is a separate application you deploy and maintain. It can run anywhere accessible to the Crow server:
+The config service is a separate application you deploy and maintain.
+It can run anywhere accessible to the Crow server:
 
 | Deployment Option | Notes |
 | ----------------- | ----- |
@@ -626,7 +664,7 @@ Return HTTP 200 with new configs:
 
 Return HTTP 204 (no body) to use the existing repository configs.
 
-### Example: Dynamic Config Service
+### Example Dynamic Config Service
 
 A simple Go service that injects security scanning for `main` branch pushes:
 
@@ -694,7 +732,8 @@ func main() {
 ```
 
 :::caution
-The config service receives repository credentials (`netrc`) and can execute arbitrary code via modified pipelines. Only deploy trusted, secured services.
+The config service receives repository credentials (`netrc`) and can execute arbitrary code via modified pipelines.
+Only deploy trusted, secured services.
 :::
 
 ## Scheduling
@@ -752,7 +791,7 @@ The server applies the following defaults and bounds.
 | Variable                             | Default | Description                                                       |
 | ------------------------------------ | ------- | ----------------------------------------------------------------- |
 | `CROW_APPROVAL_GATE_TIMEOUT_DEFAULT` | `24h`   | Default timeout when YAML omits `approval.timeout`.               |
-| `CROW_APPROVAL_GATE_TIMEOUT_MAX`     | `168h`  | Hard upper bound; YAML values above fail lint.                    |
+| `CROW_APPROVAL_GATE_TIMEOUT_MAX`     | `168h`  | Hard upper bound. YAML values above fail lint.                    |
 | `CROW_APPROVAL_GATE_SWEEP_INTERVAL`  | `30s`   | How often the timeout sweeper runs (min 5s).                      |
 
 See [Approval gates](/dev/usage/approvals/) for the feature overview.
@@ -777,7 +816,7 @@ For each pending task the page runs the scheduler's label matching against every
 | Only disabled agents can run this  | The matching agents are set to not accept new tasks.                                               |
 | All matching agents are busy       | The matching agents have no free slot, wait for a restart, or their host budget is used up.        |
 | Autoscaler can start an agent      | No agent can take the task yet, but an enabled autoscaler can provide one.                         |
-| Waiting for an agent to pick it up | A free agent matches, so the task should start with its next poll.                                 |
+| Waiting for an agent to take it | A free agent matches, so the task should start with its next poll.                                 |
 
 The page refreshes every five seconds and stops while its browser tab is hidden.
 
@@ -798,7 +837,8 @@ Users see their own stuck pipelines in the notification bell in the header, see 
 
 With `CROW_QUEUE_STUCK_NOTIFY=true` and [SMTP](#email-notifications) configured, the server emails the user who triggered a pipeline once one of its workflows crosses the threshold.
 The recipient is the Crow user whose login matches the pipeline's sender, or its commit author when the pipeline has no sender.
-The user must be connected to the repository's forge and have read access to the repository; the same applies to the bell entries.
+The user must be connected to the repository's forge and have read access to the repository.
+The same applies to the bell entries.
 Each pipeline is reported once, when its first workflow crosses the threshold.
 
 | Variable                     | Default | Description                                                                  |
@@ -822,7 +862,7 @@ CROW_CACHE_S3_PATH_STYLE=true
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `CROW_CACHE_BACKEND` | none | `local` or `s3`; empty disables caching |
+| `CROW_CACHE_BACKEND` | none | `local` or `s3`. Empty disables caching |
 | `CROW_CACHE_LOCAL_PATH` | `/var/lib/crow/cache` | Directory for the `local` backend |
 | `CROW_CACHE_MAX_REPO_SIZE` | `10GiB` | Size limit per repository, `0` for unlimited |
 | `CROW_CACHE_MAX_ORG_SIZE` | `0` | Default size limit per user or organization, `0` for unlimited |
@@ -862,12 +902,12 @@ CROW_SMTP_AUTH_TYPE=LOGIN
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `CROW_SMTP_HOST` | Yes | — | SMTP server hostname |
+| `CROW_SMTP_HOST` | Yes | none | SMTP server hostname |
 | `CROW_SMTP_PORT` | No | `587` | SMTP port (465=implicit TLS, 25=opportunistic TLS, other=mandatory TLS) |
-| `CROW_SMTP_FROM` | Yes | — | Sender email address |
-| `CROW_SMTP_USERNAME` | No | — | SMTP username (enables authentication) |
-| `CROW_SMTP_PASSWORD` | No | — | SMTP password |
-| `CROW_SMTP_AUTH_TYPE` | No | `LOGIN` | Auth mechanism: `LOGIN`, `PLAIN`, `CRAM-MD5`, `AUTO` (auto-discover), or `NONE` |
+| `CROW_SMTP_FROM` | Yes | none | Sender email address |
+| `CROW_SMTP_USERNAME` | No | none | SMTP username (enables authentication) |
+| `CROW_SMTP_PASSWORD` | No | none | SMTP password |
+| `CROW_SMTP_AUTH_TYPE` | No | `LOGIN` | Auth mechanism: `LOGIN`, `PLAIN`, `CRAM-MD5`, `AUTO` (discover from the server), or `NONE` |
 
 Once configured, each user enables email on the pipelines they watch: see [watching pipelines](/dev/usage/notifications/).
 The SMTP configuration can be verified in **Admin Settings > Notifications**, which includes a test email button.
@@ -885,11 +925,12 @@ CROW_CI_QUOTA_TOKEN=secret-reporter-token
 
 | Environment variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `CROW_CI_QUOTA_URL` | Yes | — | Base URL of the Forgejo instance that owns the quota ledger |
-| `CROW_CI_QUOTA_TOKEN` | Yes | — | Dedicated external CI reporter token configured in Forgejo |
+| `CROW_CI_QUOTA_URL` | Yes | none | Base URL of the Forgejo instance that keeps the quota ledger |
+| `CROW_CI_QUOTA_TOKEN` | Yes | none | Dedicated external CI reporter token configured in Forgejo |
 
 Quota denials fail the affected workflow before it starts, with the reason visible in its error.
-Failed quota checks are retried up to three attempts within 20 seconds; if the service remains unavailable, work does not start.
+Failed quota checks are retried up to three attempts within 20 seconds.
+If the service remains unavailable, work does not start.
 See [CI quota enforcement and accounting](/dev/configuration/env-vars/ci-quota/) for runner-class limits and retry behavior.
 
 Each workflow is reported separately after it finishes, excluding queue time.

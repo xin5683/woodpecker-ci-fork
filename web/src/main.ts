@@ -1,4 +1,8 @@
-// JetBrains Mono is bundled so the UI works without access to a font CDN
+// Fonts are bundled so the UI works without access to a font CDN
+import '@fontsource-variable/manrope/wght.css';
+import '@fontsource/chakra-petch/500.css';
+import '@fontsource/chakra-petch/600.css';
+import '@fontsource/chakra-petch/700.css';
 import '@fontsource/jetbrains-mono/400.css';
 import '~/compositions/useFavicon';
 import '~/tailwind.css';

@@ -68,6 +68,31 @@
       "enabled": false
     },
     {
+      "description": "Reviewed on 2026-12-01: these packages have no recent release because they are finished or move with an ecosystem, not because they are unmaintained, and none has a maintained drop-in replacement. clsx, class-variance-authority and vue-sonner back the shadcn-vue components; @vee-validate/zod is released with vee-validate; containerd/errdefs, distribution/reference and opencontainers/runtime-spec are the types the Docker and Podman APIs use; go-hclog is required by hashicorp/go-plugin. Remove a package from this list once a replacement is worth the switch.",
+      "matchPackageNames": [
+        "@microflash/rehype-figure",
+        "@phosphor-icons/vue",
+        "@vee-validate/zod",
+        "ansi_up",
+        "class-variance-authority",
+        "clsx",
+        "node-emoji",
+        "vue-sonner",
+        "github.com/6543/logfile-open",
+        "github.com/containerd/errdefs",
+        "github.com/containerd/errdefs/pkg",
+        "github.com/distribution/reference",
+        "github.com/google/addlicense",
+        "github.com/google/uuid",
+        "github.com/hashicorp/go-hclog",
+        "github.com/jimlambrt/gldap",
+        "github.com/kinbiko/jsonassert",
+        "github.com/neticdk/go-bitbucket",
+        "github.com/opencontainers/runtime-spec"
+      ],
+      "abandonmentThreshold": null
+    },
+    {
       "groupName": "golang-lang",
       "matchUpdateTypes": ["minor", "patch"],
       "matchPackageNames": ["/^golang$/", "/xgo/"]

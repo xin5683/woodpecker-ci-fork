@@ -1,4 +1,4 @@
-import type { ThemeColorVariables } from './types';
+import type { ThemeColorVariables, ThemeStyle } from './types';
 
 /**
  * Maps ThemeColorVariables keys to CSS custom property names
@@ -11,7 +11,20 @@ export const SEMANTIC_VAR_MAP = {
   statusRunning: '--status-running',
   statusNeutral: '--status-neutral',
   statusDeclined: '--status-declined',
+  mark: '--mark',
 } as const;
+
+/** Maps ThemeStyle keys to CSS custom property names */
+export const STYLE_VAR_MAP: Record<keyof ThemeStyle, string> = {
+  fontSans: '--font-sans',
+  fontLabel: '--font-label',
+  labelCase: '--label-case',
+  labelTracking: '--label-tracking',
+  radius: '--radius',
+  weightMedium: '--font-weight-medium',
+  weightSemibold: '--font-weight-semibold',
+  marks: '--mark-display',
+};
 
 export const CSS_VAR_MAP: Record<keyof ThemeColorVariables, string> = {
   ...SEMANTIC_VAR_MAP,

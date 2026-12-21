@@ -16,6 +16,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -26,6 +27,7 @@ import (
 	"codefloe.com/crowci/crow/v7/server"
 	"codefloe.com/crowci/crow/v7/server/model"
 	"codefloe.com/crowci/crow/v7/server/router/middleware/session"
+	store_types "codefloe.com/crowci/crow/v7/server/store/types"
 )
 
 type GetIntegrationListInput struct {
@@ -116,10 +118,9 @@ func GetIntegration(ctx context.Context, input *GetIntegrationInput) (*GetIntegr
 	c := ginCtx(ctx)
 	user := session.User(c)
 
-	integrationService := server.Config.Services.IntegrationService
-	integration, err := integrationService.IntegrationFind(user.ID, input.IntegrationID)
+	integration, err := findManagedIntegration(user, input.IntegrationID)
 	if err != nil {
-		return nil, dbErr(err)
+		return nil, err
 	}
 
 	return &GetIntegrationOutput{Body: integration.CopyWithRedactedConfig()}, nil
@@ -138,6 +139,7 @@ type PostIntegrationBody struct {
 }
 
 type PatchIntegrationBody struct {
+	UserID         *int64  `json:"user_id,omitempty" doc:"ID of the user to transfer the integration to; instance admins only"`
 	Name           string  `json:"name,omitempty" doc:"integration name"`
 	Description    string  `json:"description,omitempty" doc:"integration description"`
 	Config         string  `json:"config,omitempty" doc:"integration configuration"`
@@ -198,9 +200,23 @@ func PatchIntegration(ctx context.Context, input *PatchIntegrationInput) (*Patch
 	user := session.User(c)
 
 	integrationService := server.Config.Services.IntegrationService
-	integration, err := integrationService.IntegrationFind(user.ID, input.IntegrationID)
+	integration, err := findManagedIntegration(user, input.IntegrationID)
 	if err != nil {
-		return nil, dbErr(err)
+		return nil, err
+	}
+
+	if input.Body.UserID != nil && *input.Body.UserID != integration.UserID {
+		if !user.Admin {
+			return nil, huma.Error403Forbidden("only instance admins can transfer an integration to another user")
+		}
+		owner, err := server.Config.Services.Manager.Store().GetUser(*input.Body.UserID)
+		if err != nil {
+			if errors.Is(err, store_types.RecordNotExist) {
+				return nil, huma.Error400BadRequest(fmt.Sprintf("user %d does not exist", *input.Body.UserID))
+			}
+			return nil, dbErr(err)
+		}
+		integration.UserID = owner.ID
 	}
 
 	// Update fields
@@ -210,6 +226,9 @@ func PatchIntegration(ctx context.Context, input *PatchIntegrationInput) (*Patch
 	if input.Body.Description != "" {
 		integration.Description = input.Body.Description
 	}
+	if integration.ConfigUnreadable && input.Body.Config == "" {
+		return nil, huma.Error409Conflict("the stored config of this integration cannot be decrypted, send a complete config or delete the integration")
+	}
 	if input.Body.Config != "" {
 		// Merge config, preserving sensitive fields that weren't provided
 		log.Debug().
@@ -218,7 +237,13 @@ func PatchIntegration(ctx context.Context, input *PatchIntegrationInput) (*Patch
 			Str("new_config_length", strconv.Itoa(len(input.Body.Config))).
 			Msg("Merging integration config")
 
-		mergedConfig, err := mergeIntegrationConfig(integration.Type, integration.Config, input.Body.Config)
+		oldConfig := integration.Config
+		if integration.ConfigUnreadable {
+			// Nothing to preserve: a redacted placeholder becomes empty, so
+			// validation asks for the credential instead of storing the placeholder.
+			oldConfig = "{}"
+		}
+		mergedConfig, err := mergeIntegrationConfig(integration.Type, oldConfig, input.Body.Config)
 		if err != nil {
 			return nil, huma.Error400BadRequest(fmt.Sprintf("Error merging config. %s", err))
 		}
@@ -281,9 +306,14 @@ func DeleteIntegration(ctx context.Context, input *DeleteIntegrationInput) (*str
 	c := ginCtx(ctx)
 	user := session.User(c)
 
+	integration, err := findManagedIntegration(user, input.IntegrationID)
+	if err != nil {
+		return nil, err
+	}
+
 	integrationService := server.Config.Services.IntegrationService
-	if err := integrationService.IntegrationDelete(user.ID, input.IntegrationID); err != nil {
-		return nil, dbErr(err)
+	if err := integrationService.IntegrationDelete(integration.UserID, integration.ID); err != nil {
+		return nil, integrationErr(err)
 	}
 
 	return nil, nil
@@ -306,9 +336,9 @@ func TestIntegration(ctx context.Context, input *TestIntegrationInput) (*TestInt
 	user := session.User(c)
 
 	integrationService := server.Config.Services.IntegrationService
-	integration, err := integrationService.IntegrationFind(user.ID, input.IntegrationID)
+	integration, err := findManagedIntegration(user, input.IntegrationID)
 	if err != nil {
-		return nil, dbErr(err)
+		return nil, err
 	}
 
 	if err := integrationService.TestConnection(integration); err != nil {
@@ -335,6 +365,32 @@ func GetIntegrationTypes(ctx context.Context, _ *GetIntegrationTypesInput) (*Get
 		// Future types will be added here
 	}
 	return &GetIntegrationTypesOutput{Body: types}, nil
+}
+
+// findManagedIntegration returns the integration the user may view and change:
+// one they own, or any integration for an instance admin. An integration of
+// another user is reported as not found, so its existence is not revealed.
+func findManagedIntegration(user *model.User, integrationID int64) (*model.Integration, error) {
+	integrationService := server.Config.Services.IntegrationService
+	var integration *model.Integration
+	var err error
+	if user.Admin {
+		integration, err = integrationService.IntegrationFindByID(integrationID)
+	} else {
+		integration, err = integrationService.IntegrationFind(user.ID, integrationID)
+	}
+	if err != nil {
+		return nil, integrationErr(err)
+	}
+	return integration, nil
+}
+
+// integrationErr maps an error of the integration service to an API error.
+func integrationErr(err error) error {
+	if errors.Is(err, model.ErrIntegrationNotFound) {
+		return huma.Error404NotFound("not found")
+	}
+	return dbErr(err)
 }
 
 // getUserOrgIDs returns the IDs of organizations the user belongs to.

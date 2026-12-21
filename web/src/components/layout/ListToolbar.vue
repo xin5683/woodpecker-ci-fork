@@ -5,7 +5,7 @@
         v-if="search !== undefined"
         :model-value="search"
         :placeholder="searchPlaceholder ?? $t('search')"
-        class="min-w-0 w-full flex-none basis-full md:w-72 md:flex-none md:basis-auto [&_input]:h-8"
+        class="min-w-0 w-full flex-1 basis-40 md:w-72 md:flex-none md:basis-auto [&_input]:h-8"
         @update:model-value="$emit('update:search', $event)"
       />
 
@@ -23,12 +23,13 @@
               <Badge
                 v-if="filterCount > 0"
                 variant="secondary"
-                class="mr-2 size-4 justify-center rounded-sm border-0 p-0 font-normal"
+                class="size-4 justify-center rounded-sm border-0 p-0 font-normal sm:mr-2"
               >
                 {{ filterCount }}
               </Badge>
-              <Icon v-else name="filter" class="mr-2 size-4" />
-              {{ $t('filter') }}
+              <Icon v-else name="filter" class="size-4 sm:mr-2" />
+              <!-- icon only on phones, so the search field keeps room for its prompt -->
+              <span class="max-sm:sr-only">{{ $t('filter') }}</span>
             </Button>
           </component>
           <component

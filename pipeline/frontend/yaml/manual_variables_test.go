@@ -108,6 +108,20 @@ steps:
 		assert.NotContains(t, vars[0].Options, "other")
 	})
 
+	t.Run("declared pattern is passed on", func(t *testing.T) {
+		vars, err := ExtractManualVariables([]byte(`
+variables:
+  VERSION:
+    pattern: 'v\d+\.\d+'
+steps:
+  build:
+    image: alpine
+`))
+		require.NoError(t, err)
+		require.Len(t, vars, 1)
+		assert.Equal(t, ManualVariable{Name: "VERSION", Pattern: `v\d+\.\d+`}, vars[0])
+	})
+
 	t.Run("extracted-only variable with inferred options", func(t *testing.T) {
 		vars, err := ExtractManualVariables([]byte(`
 when:

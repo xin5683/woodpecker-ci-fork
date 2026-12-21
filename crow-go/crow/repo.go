@@ -16,6 +16,7 @@ const (
 	pathRepoLookup            = "%s/api/v1/repos/lookup/%s"
 	pathRepoChown             = "%s/api/v1/repos/%d/chown"
 	pathRepoRepair            = "%s/api/v1/repos/%d/repair"
+	pathRepoRotateWebhook     = "%s/api/v1/repos/%d/rotate-webhook-secret"
 	pathRepoMove              = "%s/api/v1/repos/%d/move"
 	pathRepoSecrets           = "%s/api/v1/repos/%d/secrets"
 	pathRepoSecret            = "%s/api/v1/repos/%d/secrets/%s"
@@ -188,6 +189,14 @@ func (c *client) RepoChown(repoID int64) (*Repo, error) {
 // RepoRepair repairs the repository hooks.
 func (c *client) RepoRepair(repoID int64) error {
 	uri := fmt.Sprintf(pathRepoRepair, c.addr, repoID)
+	return c.post(uri, nil, nil)
+}
+
+// RepoRotateWebhookSecret replaces the webhook secret of the repository and
+// registers the forge webhook again, which revokes the webhook URL issued
+// before.
+func (c *client) RepoRotateWebhookSecret(repoID int64) error {
+	uri := fmt.Sprintf(pathRepoRotateWebhook, c.addr, repoID)
 	return c.post(uri, nil, nil)
 }
 

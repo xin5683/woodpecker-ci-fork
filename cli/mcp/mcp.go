@@ -147,12 +147,15 @@ func run(ctx context.Context, c *cli.Command) error {
 	if cfg == nil {
 		cfg, err = loadConfig(path, server, token, os.Stderr)
 	}
-	if err != nil {
-		return err
+	var reg *crowmcp.Registry
+	if err == nil {
+		reg, err = crowmcp.NewRegistry(cfg, crowmcp.DefaultHTTPClientFactory(c.Bool("skip-verify")))
 	}
-	reg, err := crowmcp.NewRegistry(cfg, crowmcp.DefaultHTTPClientFactory(c.Bool("skip-verify")))
 	if err != nil {
-		return err
+		// Exiting here only shows the agent a closed connection, so serve
+		// anyway and let every pipeline tool return the setup error.
+		fmt.Fprintf(os.Stderr, "crow mcp: %v\n", err)
+		reg = crowmcp.NewUnconfiguredRegistry(fmt.Errorf("crow mcp is not set up: %w", err))
 	}
 
 	wd, err := os.Getwd()

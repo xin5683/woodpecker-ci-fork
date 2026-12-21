@@ -27,7 +27,9 @@ Security and encryption configuration variables.
 ### ENCRYPTION_TINK_KEYSET_FILE
 
 - Name: `CROW_ENCRYPTION_TINK_KEYSET_FILE`
-- Description: Path to a Google Tink AEAD keyset file for encrypting secrets, registry passwords, OAuth tokens, and forge client secrets at rest. Supports key rotation. See [Encryption](/dev/configuration/server/#encryption) for setup instructions.
+- Description: Path to a Google Tink AEAD keyset file for encrypting secrets, registry passwords, OAuth tokens, forge client secrets, notification webhooks, and integration configurations at rest.
+  Supports key rotation.
+  See [Encryption](/dev/configuration/server/#encryption) for setup instructions.
 - Default: none
 
 ---
@@ -35,7 +37,8 @@ Security and encryption configuration variables.
 ### ENCRYPTION_DISABLE_FLAG
 
 - Name: `CROW_ENCRYPTION_DISABLE`
-- Description: When set to `true`, decrypts all encrypted data (secrets, registry passwords, OAuth tokens, forge client secrets) and disables encryption. Use only for migration or development purposes.
+- Description: When set to `true`, decrypts all encrypted data (secrets, registry passwords, OAuth tokens, forge client secrets, notification webhooks, integration configurations) and disables encryption.
+  Use only for migration or development purposes.
 - Default: `false`
 
 ---

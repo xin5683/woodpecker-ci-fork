@@ -191,6 +191,19 @@
                   {{ $t('repo.pipeline.actions.canceled_by_user') }}
                 </span>
               </div>
+              <!-- Workflow error, e.g. a denied CI quota that stopped it before any step ran -->
+              <div
+                v-else-if="
+                  group.workflows[0].error &&
+                  (group.workflows[0].state === 'failure' || group.workflows[0].state === 'error')
+                "
+                class="flex items-start gap-1 px-1 py-1.5"
+                data-testid="workflow-error"
+              >
+                <span class="shrink-0 w-4" />
+                <Icon name="alert" class="mt-0.5 size-3.5 shrink-0 text-destructive" />
+                <span class="min-w-0 break-words text-xs text-destructive">{{ group.workflows[0].error }}</span>
+              </div>
               <!-- Steps -->
               <div v-show="!workflowsCollapsed[group.workflows[0].id]" data-testid="workflow-steps">
                 <div
@@ -199,7 +212,7 @@
                   class="group/row flex items-center gap-1 h-8 px-1 transition-colors hover:bg-accent cursor-pointer border-b border-border last:border-b-0"
                   :class="{
                     'border-t border-border': nodeIdx === 0,
-                    'bg-accent': node.step.pid === selectedStepId,
+                    'bg-accent shadow-[inset_2px_0_0_var(--primary)]': node.step.pid === selectedStepId,
                   }"
                   @click="selectStep(node.step.pid)"
                 >

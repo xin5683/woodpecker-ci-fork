@@ -267,6 +267,11 @@ export interface ManualVariable {
   options?: string[];
   default?: string;
   required?: boolean;
+  // Regular expression (RE2 syntax) the whole value must match.
+  pattern?: string;
+  // Set by the manual trigger form when several workflows share the variable:
+  // the value has to match the pattern of each of them.
+  patterns?: string[];
 }
 
 // Workflow information returned from GET /repos/:id/configs

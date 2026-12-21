@@ -37,7 +37,7 @@ describe('watchLabel', () => {
   it.each([
     ['push', 'main', 'push → main'],
     ['manual', 'main', 'manual → main'],
-    ['cron', 'nightly', 'cron · nightly'],
+    ['cron', 'nightly', 'cron: nightly'],
     ['deployment', 'production', 'deploy → production'],
     ['tag', '', 'tag'],
     ['release', '', 'release'],

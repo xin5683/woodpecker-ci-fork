@@ -62,6 +62,28 @@ func TestList(t *testing.T) {
 	assert.Empty(t, errOut.String())
 }
 
+func TestListPaginates(t *testing.T) {
+	client := crow_mocks.NewMockClient(t)
+	full := make([]*crow.Artifact, perPage)
+	for i := range full {
+		full[i] = &crow.Artifact{ID: int64(i + 1), Name: "part"}
+	}
+	onPage := func(page int) any {
+		return mock.MatchedBy(func(opt crow.ListOptions) bool { return opt.Page == page && opt.PerPage == perPage })
+	}
+	client.On("RepoArtifactList", int64(1), int64(0), onPage(1)).Return(&crow.RepoArtifacts{Enabled: true, Entries: full}, nil)
+	client.On("RepoArtifactList", int64(1), int64(0), onPage(2)).Return(&crow.RepoArtifacts{
+		Enabled: true,
+		Entries: []*crow.Artifact{{ID: perPage + 1, Name: "last"}},
+	}, nil)
+
+	var out, errOut bytes.Buffer
+	_, err := run(t, func(c *cli.Command) error { return listWithClient(c, client, &out, &errOut) }, common.OutputFlags("table"),
+		"--output", "go-template={{len .Entries}} {{.Enabled}}", "1")
+	require.NoError(t, err)
+	assert.Equal(t, "51 true\n", out.String())
+}
+
 func TestListDisabled(t *testing.T) {
 	client := crow_mocks.NewMockClient(t)
 	client.On("RepoArtifactList", int64(1), int64(0), mock.Anything).Return(&crow.RepoArtifacts{}, nil)

@@ -10,10 +10,11 @@ import ActionsButtons from './ActionsButtons.vue';
 
 const activateRepo = vi.fn();
 const deleteRepo = vi.fn();
+const rotateRepoWebhookSecret = vi.fn();
 const replace = vi.fn();
 
 vi.mock('~/compositions/useApiClient', () => ({
-  default: () => ({ activateRepo, deleteRepo }),
+  default: () => ({ activateRepo, deleteRepo, rotateRepoWebhookSecret }),
 }));
 
 vi.mock('~/compositions/useNotifications', () => ({
@@ -48,7 +49,7 @@ function mountButtons() {
         'i18n-t': { template: '<span><slot name="name" /></span>' },
         AlertDialog: { props: ['open'], template: '<div><slot /></div>' },
         AlertDialogTrigger: { template: '<div @click="$emit(\'open\')"><slot /></div>' },
-        AlertDialogContent: { template: '<div data-testid="repo-delete-dialog"><slot /></div>' },
+        AlertDialogContent: { template: '<div><slot /></div>' },
         AlertDialogHeader: { template: '<div><slot /></div>' },
         AlertDialogTitle: { template: '<div><slot /></div>' },
         AlertDialogDescription: { template: '<div><slot /></div>' },
@@ -135,5 +136,21 @@ describe('repo actions', () => {
     await flushPromises();
 
     expect(deleteRepo).toHaveBeenCalledWith(5);
+  });
+
+  it('rotates the webhook secret once confirmed', async () => {
+    rotateRepoWebhookSecret.mockResolvedValue(undefined);
+    const wrapper = mountButtons();
+    const dialog = wrapper.find('[data-testid="repo-rotate-webhook-dialog"]');
+
+    expect(dialog.text()).toContain(
+      'repo.settings.actions.rotate_webhook_secret.confirm_title {"name":"acme/gateway"}',
+    );
+    expect(rotateRepoWebhookSecret).not.toHaveBeenCalled();
+
+    await wrapper.find('[data-testid="repo-rotate-webhook-confirm"]').trigger('click');
+    await flushPromises();
+
+    expect(rotateRepoWebhookSecret).toHaveBeenCalledWith(5);
   });
 });

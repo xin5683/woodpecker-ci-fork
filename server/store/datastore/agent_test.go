@@ -381,3 +381,47 @@ func TestAgentRetirementSurvivesUpdatesAndRestart(t *testing.T) {
 	assert.EqualValues(t, 42, got.LastContact)
 	assert.Equal(t, "worker", got.Name)
 }
+
+func TestAgentWorkflowBudget(t *testing.T) {
+	store, closer := newTestStore(t, new(model.Agent))
+	defer closer()
+
+	limited := &model.Agent{ID: 1, Name: "limited", Token: "token-1", MaxLifetimeWorkflows: 2}
+	unlimited := &model.Agent{ID: 2, Name: "unlimited", Token: "token-2"}
+	assert.NoError(t, store.AgentCreate(limited))
+	assert.NoError(t, store.AgentCreate(unlimited))
+
+	for range 2 {
+		ok, err := store.AgentReserveWorkflow(limited.ID)
+		assert.NoError(t, err)
+		assert.True(t, ok)
+	}
+	ok, err := store.AgentReserveWorkflow(limited.ID)
+	assert.NoError(t, err)
+	assert.False(t, ok, "a spent budget refuses further reservations")
+
+	// a returned reservation can be taken again
+	assert.NoError(t, store.AgentReleaseWorkflow(limited.ID))
+	ok, err = store.AgentReserveWorkflow(limited.ID)
+	assert.NoError(t, err)
+	assert.True(t, ok)
+
+	ok, err = store.AgentReserveWorkflow(unlimited.ID)
+	assert.NoError(t, err)
+	assert.True(t, ok, "an agent without a budget is never refused")
+
+	// ordinary updates from a stale copy cannot reset or raise the budget
+	stale := &model.Agent{ID: limited.ID, Name: "limited", Token: "token-1", MaxLifetimeWorkflows: 100}
+	assert.NoError(t, store.AgentUpdate(stale))
+	got, err := store.AgentFind(limited.ID)
+	assert.NoError(t, err)
+	assert.EqualValues(t, 2, got.MaxLifetimeWorkflows)
+	assert.EqualValues(t, 2, got.WorkflowsClaimed)
+
+	// releasing never drives the counter below zero
+	assert.NoError(t, store.AgentReleaseWorkflow(unlimited.ID))
+	assert.NoError(t, store.AgentReleaseWorkflow(unlimited.ID))
+	got, err = store.AgentFind(unlimited.ID)
+	assert.NoError(t, err)
+	assert.EqualValues(t, 0, got.WorkflowsClaimed)
+}

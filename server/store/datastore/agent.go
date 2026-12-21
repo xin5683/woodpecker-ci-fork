@@ -144,7 +144,8 @@ func (s storage) AgentCreate(agent *model.Agent) error {
 
 func (s storage) AgentUpdate(agent *model.Agent) error {
 	_, err := s.db.NewUpdate().Model(agent).WherePK().
-		ExcludeColumn("restart_requested", "restart_queued", "auto_restart_version", "retired", "retire_on_exit").
+		ExcludeColumn("restart_requested", "restart_queued", "auto_restart_version", "retired", "retire_on_exit",
+			"max_lifetime_workflows", "workflows_claimed").
 		Exec(context.Background())
 	return err
 }
@@ -153,6 +154,31 @@ func (s storage) AgentRetire(agentID int64) error {
 	_, err := s.db.NewUpdate().Model((*model.Agent)(nil)).
 		Set("retired = ?", true).
 		Where("id = ?", agentID).
+		Exec(context.Background())
+	return err
+}
+
+func (s storage) AgentReserveWorkflow(agentID int64) (bool, error) {
+	res, err := s.db.NewUpdate().Model((*model.Agent)(nil)).
+		Set("workflows_claimed = workflows_claimed + 1").
+		Where("id = ?", agentID).
+		Where("max_lifetime_workflows = 0 OR workflows_claimed < max_lifetime_workflows").
+		Exec(context.Background())
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return n == 1, nil
+}
+
+func (s storage) AgentReleaseWorkflow(agentID int64) error {
+	_, err := s.db.NewUpdate().Model((*model.Agent)(nil)).
+		Set("workflows_claimed = workflows_claimed - 1").
+		Where("id = ?", agentID).
+		Where("workflows_claimed > 0").
 		Exec(context.Background())
 	return err
 }

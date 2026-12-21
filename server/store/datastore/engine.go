@@ -17,8 +17,12 @@ package datastore
 import (
 	"context"
 	"database/sql"
+	"errors"
 
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/extra/bundebug"
 
@@ -47,6 +51,10 @@ func NewEngine(opts *store.Opts) (store.Store, error) {
 		return nil, err
 	}
 
+	if opts.DB.Metrics {
+		registerDBStats(prometheus.DefaultRegisterer, sqldb)
+	}
+
 	// Select Bun dialect based on driver (build-tag aware)
 	db := newBunDB(sqldb, opts.Driver)
 
@@ -70,6 +78,17 @@ func NewEngine(opts *store.Opts) (store.Store, error) {
 		driver:                 opts.Driver,
 		metricsPreserveDeleted: opts.MetricsPreserveDeleted,
 	}, nil
+}
+
+// registerDBStats exposes the pool statistics as go_sql_* metrics, among them
+// go_sql_wait_count_total and go_sql_wait_duration_seconds_total.
+// A second engine in the same process keeps the first one's collector.
+func registerDBStats(reg prometheus.Registerer, sqldb *sql.DB) {
+	err := reg.Register(collectors.NewDBStatsCollector(sqldb, "crow"))
+	var already prometheus.AlreadyRegisteredError
+	if err != nil && !errors.As(err, &already) {
+		log.Warn().Err(err).Msg("could not register database pool metrics")
+	}
 }
 
 func (s storage) Ping() error {

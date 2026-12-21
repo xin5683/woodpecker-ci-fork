@@ -92,7 +92,7 @@ func TestRepoNotifyWebhookLifecycle(t *testing.T) {
 
 	created, err := PostRepoNotifyWebhook(ctx, &PostRepoNotifyWebhookInput{Body: NotifyWebhookBody{
 		Name: "chat", URL: f.url, Secret: "s", Format: model.NotifyWebhookFormatCrow,
-		Events: []model.NotificationEvent{model.NotificationEventFailure}, TriggerEvent: model.EventPush, Target: "main",
+		Events: []model.NotificationEvent{model.NotificationEventFailure}, TriggerEvents: []model.WebhookEvent{model.EventPush, model.EventPull}, Target: "main",
 	}})
 	require.NoError(t, err)
 	w := created.Body
@@ -137,6 +137,14 @@ func TestRepoNotifyWebhookLifecycle(t *testing.T) {
 	assert.False(t, patched.Body.Enabled)
 	assert.Zero(t, patched.Body.LastStatus, "a new URL resets the delivery status")
 	assert.Equal(t, "main", patched.Body.Target, "omitted fields are kept")
+	assert.Equal(t, model.JSONSliceWebhookEvent{model.EventPush, model.EventPull}, patched.Body.TriggerEvents, "omitted triggers are kept")
+
+	all := []model.WebhookEvent{}
+	cleared, err := PatchRepoNotifyWebhook(ctx, &PatchRepoNotifyWebhookInput{WebhookID: w.ID, Body: NotifyWebhookPatchBody{
+		TriggerEvents: &all, Target: &empty,
+	}})
+	require.NoError(t, err)
+	assert.Empty(t, cleared.Body.TriggerEvents, "an empty list covers all events")
 	stored, err = f.store.NotifyWebhookGet(w.ID)
 	require.NoError(t, err)
 	assert.Equal(t, newURL, stored.URL)
@@ -158,10 +166,10 @@ func TestNotifyWebhookRejectsInvalidSettings(t *testing.T) {
 	}
 
 	for name, change := range map[string]func(*NotifyWebhookBody){
-		"private address": func(b *NotifyWebhookBody) { b.URL = "http://169.254.169.254/latest/meta-data" },
-		"no events":       func(b *NotifyWebhookBody) { b.Events = nil },
-		"pull requests":   func(b *NotifyWebhookBody) { b.TriggerEvent = model.EventPull },
-		"tag target":      func(b *NotifyWebhookBody) { b.TriggerEvent, b.Target = model.EventTag, "v1" },
+		"private address":             func(b *NotifyWebhookBody) { b.URL = "http://169.254.169.254/latest/meta-data" },
+		"no events":                   func(b *NotifyWebhookBody) { b.Events = nil },
+		"pull request status changes": func(b *NotifyWebhookBody) { b.TriggerEvents = []model.WebhookEvent{model.EventPull} },
+		"tag target":                  func(b *NotifyWebhookBody) { b.TriggerEvents, b.Target = []model.WebhookEvent{model.EventTag}, "v1" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			body := valid()

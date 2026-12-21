@@ -37,6 +37,15 @@ export function getSecretEventQuickFix(error: PipelineError): SecretEventQuickFi
   };
 }
 
+// Returns the name of the secret a compiler error is about, so the error can link to it.
+export function getErrorSecretName(error: PipelineError): string | null {
+  if (error.type !== 'compiler') {
+    return null;
+  }
+  const secretName = (error.data as CompilerErrorData | undefined)?.secret_name;
+  return secretName == null || secretName === '' ? null : secretName;
+}
+
 export function resolveScopedSecretForQuickFix(
   secrets: SecretWithOrg[],
   secretName: string,

@@ -92,7 +92,7 @@ func migrateFilterLabels(filter rpc.Filter) rpc.Filter {
 }
 
 // Next blocks until it provides the next workflow to execute.
-func (s *RPC) Next(c context.Context, agentFilter rpc.Filter) (*rpc.Workflow, error) {
+func (s *RPC) Next(c context.Context, agentFilter rpc.Filter) (delivered *rpc.Workflow, _ error) {
 	if hostname, err := s.getHostnameFromContext(c); err == nil {
 		log.Debug().Msgf("agent connected: %s: polling", hostname)
 	}
@@ -169,6 +169,30 @@ func (s *RPC) Next(c context.Context, agentFilter rpc.Filter) (*rpc.Workflow, er
 		Msg("agent polling for tasks")
 
 	filterFn := createFilterFuncWithPriority(agentFilter, agent.CustomLabels, agent.Priority)
+
+	// An agent record created with a lifetime budget receives at most that
+	// many workflows, however many processes poll with its token. The
+	// reservation is taken before polling, so concurrent polls cannot overrun
+	// the budget, and returned unless a workflow reaches the agent.
+	if agent.MaxLifetimeWorkflows > 0 {
+		reserved, err := s.store.AgentReserveWorkflow(agent.ID)
+		if err != nil {
+			return nil, err
+		}
+		if !reserved {
+			log.Warn().Int64("agent_id", agent.ID).Int64("max_lifetime_workflows", agent.MaxLifetimeWorkflows).
+				Msg("agent polled after its workflow budget was spent")
+			return nil, status.Error(codes.FailedPrecondition, "agent has used its workflow budget; provision a fresh worker")
+		}
+		defer func() {
+			if delivered != nil {
+				return
+			}
+			if err := s.store.AgentReleaseWorkflow(agent.ID); err != nil {
+				log.Error().Err(err).Int64("agent_id", agent.ID).Msg("could not return an unused workflow reservation")
+			}
+		}()
+	}
 
 	for {
 		// poll blocks until a task is available or the context is canceled / worker is kicked

@@ -163,7 +163,7 @@ steps:
 
 services:
   svc-postgres:
-    image: reg.devxy.io/docker.io/library/postgres:18
+    image: reg.devxy.io/docker.io/library/postgres:19
     ports: ['5432']
     tmpfs:
       - /var/lib/postgresql

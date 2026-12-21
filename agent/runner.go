@@ -27,6 +27,7 @@ import (
 	"github.com/rs/zerolog/log"
 	"google.golang.org/grpc/metadata"
 
+	agentrpc "codefloe.com/crowci/crow/v7/agent/rpc"
 	"codefloe.com/crowci/crow/v7/pipeline"
 	backend "codefloe.com/crowci/crow/v7/pipeline/backend/types"
 	"codefloe.com/crowci/crow/v7/pipeline/rpc"
@@ -61,32 +62,138 @@ func (r *Runner) SetHostGate(gate HostGate) {
 	r.hostGate = gate
 }
 
+var (
+	// The interval at which the agent renews a workflow's lease.
+	leaseRenewInterval = constant.TaskTimeout / 3
+	// The time the agent keeps running a workflow without a successful
+	// renewal, leaseCutoff, stays a renewal period short of the server's
+	// constant.LeaseTimeout, so the agent gives the workflow up before the
+	// server hands it to another agent.
+	leaseCutoff = constant.LeaseTimeout - constant.TaskTimeout
+)
+
+// errLeaseLost is the cause of a workflow context the agent ended because it
+// no longer holds the workflow's lease.
+var errLeaseLost = errors.New("lost the workflow's lease")
+
+// keepLease renews the workflow's lease until ctx ends. It calls lose when
+// the server reports the workflow is no longer this agent's, or when no
+// renewal succeeded for leaseCutoff: by then the server has given the
+// workflow, or is about to give it, to another agent, and running it on
+// would run it twice.
+func (r *Runner) keepLease(ctx context.Context, workflowID string, logger zerolog.Logger, lose context.CancelCauseFunc) {
+	renewed := time.Now()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(leaseRenewInterval):
+		}
+
+		// A renewal that only gets through after the cutoff is too late, and
+		// the client retries an unreachable server until its context ends.
+		extendCtx, cancel := context.WithDeadline(ctx, renewed.Add(leaseCutoff))
+		err := r.client.Extend(extendCtx, workflowID)
+		if err == nil {
+			err = extendCtx.Err()
+		}
+		cancel()
+		if ctx.Err() != nil {
+			return
+		}
+
+		switch {
+		case err == nil:
+			renewed = time.Now()
+			logger.Debug().Msg("pipeline lease renewed")
+			continue
+		case errors.Is(err, agentrpc.ErrAgentShuttingDown):
+			// Workflows are preserved for adoption when the agent stops; the
+			// next agent reclaims the lease.
+			return
+		case errors.Is(err, rpc.ErrNotAssigned):
+			logger.Error().Err(err).Msg("server no longer assigns the workflow to this agent, canceling it")
+			lose(fmt.Errorf("%w: %w", errLeaseLost, err))
+			return
+		}
+
+		if since := time.Since(renewed); since >= leaseCutoff {
+			logger.Error().Err(err).Dur("since_last_renewal", since).
+				Msg("could not renew the workflow's lease before the server gives it to another agent, canceling it")
+			lose(fmt.Errorf("%w: last renewed %s ago", errLeaseLost, since.Round(time.Second)))
+			return
+		}
+		logger.Error().Err(err).Msg("extending pipeline deadline failed")
+	}
+}
+
+// workflowLease is the agent's hold on a workflow it runs.
+type workflowLease struct {
+	// ctx ends when the lease is lost, or when the workflow is over.
+	ctx     context.Context
+	lose    context.CancelCauseFunc
+	stop    context.CancelCauseFunc
+	stopped chan struct{}
+}
+
+// holdLease keeps the workflow's lease until stopRenewing or release is
+// called.
+func (r *Runner) holdLease(parent context.Context, workflowID string, logger zerolog.Logger) *workflowLease {
+	ctx, lose := context.WithCancelCause(parent)
+	keepCtx, stop := context.WithCancelCause(ctx)
+	lease := &workflowLease{ctx: ctx, lose: lose, stop: stop, stopped: make(chan struct{})}
+	go func() {
+		defer close(lease.stopped)
+		r.keepLease(keepCtx, workflowID, logger, lose)
+	}()
+	return lease
+}
+
+// stopRenewing stops renewing the lease once the workflow has run, so a
+// failed renewal no longer counts, and waits until renewal has stopped.
+func (l *workflowLease) stopRenewing() {
+	l.stop(nil)
+	<-l.stopped
+}
+
+// release stops renewing the lease and ends its context.
+func (l *workflowLease) release() {
+	l.stopRenewing()
+	l.lose(nil)
+}
+
+// lost returns why the lease was lost, or nil while the agent holds it.
+func (l *workflowLease) lost() error {
+	if cause := context.Cause(l.ctx); errors.Is(cause, errLeaseLost) {
+		return cause
+	}
+	return nil
+}
+
+// bind returns a context that also ends when the lease is lost.
+func (l *workflowLease) bind(ctx context.Context) (context.Context, func()) {
+	bound, cancel := context.WithCancelCause(ctx)
+	stopAfter := context.AfterFunc(l.ctx, func() { cancel(context.Cause(l.ctx)) })
+	return bound, func() {
+		stopAfter()
+		cancel(nil)
+	}
+}
+
 // waitForHost holds the workflow until the host gate lets it through. While
-// it waits, the workflow's lease is renewed and a cancel ends the wait, so a
-// held workflow neither looks abandoned nor ignores its cancel button. The
+// it waits, a cancel ends the wait, so a held workflow does not ignore its
+// cancel button; the caller keeps the lease and ends ctx when it is lost. The
 // workflow's own timeout only starts afterwards.
-func (r *Runner) waitForHost(ctxMeta context.Context, workflowID string, logger zerolog.Logger) (release func()) {
+func (r *Runner) waitForHost(ctx context.Context, workflowID string, logger zerolog.Logger) (release func()) {
 	if r.hostGate == nil {
 		return func() {}
 	}
-	waitCtx, stop := context.WithCancelCause(ctxMeta)
+	waitCtx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
 
 	go func() {
 		if err := r.client.Wait(waitCtx, workflowID); err != nil && waitCtx.Err() == nil {
 			stop(err)
-		}
-	}()
-	go func() {
-		for {
-			select {
-			case <-waitCtx.Done():
-				return
-			case <-time.After(constant.TaskTimeout / 3):
-				if err := r.client.Extend(waitCtx, workflowID); err != nil && waitCtx.Err() == nil {
-					logger.Error().Err(err).Msg("extending pipeline deadline failed")
-				}
-			}
 		}
 	}()
 
@@ -153,11 +260,22 @@ func (r *Runner) Run(runnerCtx, shutdownCtx context.Context) (bool, error) { //n
 
 	logger.Debug().Msg("received execution")
 
+	// The lease is kept from here, so a workflow held back by the host gate
+	// does not look abandoned either, until the workflow has run.
+	//nolint:contextcheck // like the workflow, the lease is not tied to the poll's context
+	lease := r.holdLease(ctxMeta, workflow.ID, logger)
+	defer lease.release()
+
 	//nolint:contextcheck // like the workflow, the wait is not tied to the poll's context
-	releaseHost := r.waitForHost(ctxMeta, workflow.ID, logger)
+	releaseHost := r.waitForHost(lease.ctx, workflow.ID, logger)
 	defer releaseHost()
 
-	workflowCtx, cancel := context.WithTimeout(ctxMeta, timeout)
+	if err := lease.lost(); err != nil {
+		logger.Warn().Err(err).Msg("lost the workflow while waiting for room on the host, not running it")
+		return true, nil
+	}
+
+	workflowCtx, cancel := context.WithTimeout(lease.ctx, timeout)
 	defer cancel()
 
 	// Add sigterm support for internal context.
@@ -180,26 +298,13 @@ func (r *Runner) Run(runnerCtx, shutdownCtx context.Context) (bool, error) { //n
 		}
 	}()
 
-	go func() {
-		for {
-			select {
-			case <-workflowCtx.Done():
-				logger.Debug().Msg("pipeline done")
-				return
-
-			case <-time.After(constant.TaskTimeout / 3):
-				logger.Debug().Msg("pipeline lease renewed")
-				if err := r.client.Extend(workflowCtx, workflow.ID); err != nil {
-					log.Error().Err(err).Msg("extending pipeline deadline failed")
-				}
-			}
-		}
-	}()
-
 	state := rpc.WorkflowState{}
 	state.Started = time.Now().Unix()
 
-	err = r.client.Init(runnerCtx, workflow.ID, state)
+	// Init retries an unreachable server, so it also gives up with the lease.
+	initCtx, stopInit := lease.bind(runnerCtx)
+	err = r.client.Init(initCtx, workflow.ID, state)
+	stopInit()
 	if err != nil {
 		logger.Error().Err(err).Msg("workflow initialization failed")
 		// TODO: should we return here?
@@ -215,7 +320,7 @@ func (r *Runner) Run(runnerCtx, shutdownCtx context.Context) (bool, error) { //n
 		pipeline.WithTaskUUID(fmt.Sprint(workflow.ID)),
 		pipeline.WithLogger(r.createLogger(logger, workflow)),
 		pipeline.WithProgress(r.createProgressLogger(workflow)),
-		pipeline.WithTracer(r.createTracer(ctxMeta, logger, workflow)),
+		pipeline.WithTracer(r.createTracer(lease.ctx, logger, workflow)),
 		pipeline.WithBackend(*r.backend),
 		pipeline.WithDescription(map[string]string{
 			"workflow_id":     workflow.ID,
@@ -224,6 +329,7 @@ func (r *Runner) Run(runnerCtx, shutdownCtx context.Context) (bool, error) { //n
 		}),
 	).Run(runnerCtx)
 
+	lease.stopRenewing()
 	state.Finished = time.Now().Unix()
 
 	if errors.Is(err, pipeline.ErrCancel) {
@@ -245,6 +351,11 @@ func (r *Runner) Run(runnerCtx, shutdownCtx context.Context) (bool, error) { //n
 	// The workflow isn't actually done - it will be picked up by the restarted agent.
 	if pipeline.ShouldPreserveWorkflows() {
 		logger.Info().Msg("workflow preserved for adoption, skipping Done() call")
+		return true, nil
+	}
+
+	if err := lease.lost(); err != nil {
+		logger.Warn().Err(err).Msg("workflow belongs to another agent now, skipping Done() call")
 		return true, nil
 	}
 
@@ -324,7 +435,11 @@ func (r *Runner) RunAdopted(runnerCtx, shutdownCtx context.Context, workflow *rp
 	meta, _ := metadata.FromOutgoingContext(runnerCtx)
 	ctxMeta := metadata.NewOutgoingContext(context.Background(), meta)
 
-	workflowCtx, cancel := context.WithTimeout(ctxMeta, timeout)
+	//nolint:contextcheck // like the workflow, the lease is not tied to the runner's context
+	lease := r.holdLease(ctxMeta, workflow.ID, logger)
+	defer lease.release()
+
+	workflowCtx, cancel := context.WithTimeout(lease.ctx, timeout)
 	defer cancel()
 
 	// Add sigterm support for internal context.
@@ -345,22 +460,6 @@ func (r *Runner) RunAdopted(runnerCtx, shutdownCtx context.Context, workflow *rp
 		}
 	}()
 
-	go func() {
-		for {
-			select {
-			case <-workflowCtx.Done():
-				logger.Debug().Msg("pipeline done")
-				return
-
-			case <-time.After(constant.TaskTimeout / 3):
-				logger.Debug().Msg("pipeline lease renewed")
-				if err := r.client.Extend(workflowCtx, workflow.ID); err != nil {
-					log.Error().Err(err).Msg("extending pipeline deadline failed")
-				}
-			}
-		}
-	}()
-
 	state := rpc.WorkflowState{}
 	state.Started = time.Now().Unix()
 
@@ -375,7 +474,7 @@ func (r *Runner) RunAdopted(runnerCtx, shutdownCtx context.Context, workflow *rp
 		pipeline.WithTaskUUID(taskUUID),
 		pipeline.WithLogger(r.createLogger(logger, workflow)),
 		pipeline.WithProgress(r.createProgressLogger(workflow)),
-		pipeline.WithTracer(r.createTracer(ctxMeta, logger, workflow)),
+		pipeline.WithTracer(r.createTracer(lease.ctx, logger, workflow)),
 		pipeline.WithBackend(*r.backend),
 		pipeline.WithAdoptedSteps(adoptedSteps(workflow.AdoptedSteps)),
 		pipeline.WithDescription(map[string]string{
@@ -386,6 +485,7 @@ func (r *Runner) RunAdopted(runnerCtx, shutdownCtx context.Context, workflow *rp
 		}),
 	).RunAdopted(runnerCtx)
 
+	lease.stopRenewing()
 	state.Finished = time.Now().Unix()
 
 	if errors.Is(err, pipeline.ErrCancel) {
@@ -402,6 +502,11 @@ func (r *Runner) RunAdopted(runnerCtx, shutdownCtx context.Context, workflow *rp
 		Str("error", state.Error).
 		Bool("canceled", canceled.Load()).
 		Msg("adopted workflow finished")
+
+	if err := lease.lost(); err != nil {
+		logger.Warn().Err(err).Msg("workflow belongs to another agent now, skipping Done() call")
+		return nil
+	}
 
 	logger.Debug().
 		Str("error", state.Error).

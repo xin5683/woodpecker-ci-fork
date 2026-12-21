@@ -52,8 +52,9 @@ func setupSecretService(s store.Store) secret.Service {
 }
 
 // setupEncryptedStore wraps the base store with encryption wrappers for secrets, registries,
-// users, forges, and user forges. If encryption is configured (via CROW_ENCRYPTION_TINK_KEYSET_FILE or
-// CROW_ENCRYPTION_KEY), all sensitive data will be encrypted at rest.
+// users, forges, user forges, notification webhooks, and integrations. If encryption is
+// configured (via CROW_ENCRYPTION_TINK_KEYSET_FILE or CROW_ENCRYPTION_KEY), all sensitive
+// data will be encrypted at rest.
 func setupEncryptedStore(c *cli.Command, baseStore store.Store) (store.Store, error) {
 	// Create individual wrappers.
 	secretWrapper := encryptedStore.NewSecretStore(baseStore)
@@ -79,6 +80,12 @@ func setupEncryptedStore(c *cli.Command, baseStore store.Store) (store.Store, er
 		Build()
 	if err != nil {
 		return nil, fmt.Errorf("could not create encryption service: %w", err)
+	}
+
+	// Integration configs were stored in plaintext before they were encrypted,
+	// also on instances that had encryption enabled already.
+	if err := compositeStore.EncryptPlaintextIntegrations(); err != nil {
+		return nil, fmt.Errorf("could not encrypt integration configs: %w", err)
 	}
 
 	return compositeStore, nil

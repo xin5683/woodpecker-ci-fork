@@ -86,6 +86,11 @@ func (t *tools) register(s *mcp.Server) {
 		Annotations: readOnly(),
 	}, t.getStepLogs)
 	mcp.AddTool(s, &mcp.Tool{
+		Name:        "follow_step_logs",
+		Description: "Follow a step's log while it runs. Returns the lines after cursor as soon as there are any, or when the step finishes or the timeout passes, with the cursor for the next call. Defaults to the first running step.",
+		Annotations: readOnly(),
+	}, t.followStepLogs)
+	mcp.AddTool(s, &mcp.Tool{
 		Name:        "list_pipelines",
 		Description: "List recent pipelines of a repository.",
 		Annotations: readOnly(),
@@ -304,6 +309,9 @@ func sleepUntil(ctx context.Context, deadline time.Time, interval time.Duration)
 }
 
 func (t *tools) listInstances(context.Context, *mcp.CallToolRequest, any) (*mcp.CallToolResult, any, error) {
+	if err := t.reg.SetupErr(); err != nil {
+		return nil, nil, err
+	}
 	rows := make([]string, 0, len(t.reg.Instances()))
 	for _, inst := range t.reg.Instances() {
 		row := fmt.Sprintf("%s %s", inst.Name, inst.URL)

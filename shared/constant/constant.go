@@ -46,3 +46,9 @@ var TrustedClonePlugins = []string{
 
 // TaskTimeout is the time till a running task is counted as dead.
 var TaskTimeout = time.Minute
+
+// LeaseTimeout is how long a running task may go without its agent renewing
+// the lease before the server takes the task away and queues it again. Agents
+// cancel a workflow they could not renew for a little less than this, so the
+// workflow never runs on two agents at once.
+const LeaseTimeout = 5 * time.Minute

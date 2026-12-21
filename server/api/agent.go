@@ -391,12 +391,15 @@ func PatchAgent(ctx context.Context, input *PatchAgentInput) (*PatchAgentOutput,
 }
 
 type PostAgentBody struct {
-	RetireOnExit bool              `json:"retire_on_exit,omitempty" doc:"permanently retire this disposable worker when its workflow lifetime budget is exhausted"`
-	Name         string            `json:"name" minLength:"1" doc:"name of the agent"`
-	NoSchedule   bool              `json:"no_schedule,omitempty" doc:"disable scheduling for this agent"`
-	Priority     int32             `json:"priority,omitempty" doc:"agent priority"`
-	CustomLabels map[string]string `json:"custom_labels,omitempty" doc:"custom labels for the agent"`
-	OrgIDs       []int64           `json:"org_ids,omitempty" doc:"organizations this agent is scoped to; empty means global"`
+	RetireOnExit bool `json:"retire_on_exit,omitempty" doc:"permanently retire this disposable worker when its workflow lifetime budget is exhausted"`
+	// MaxLifetimeWorkflows is enforced by the server, unlike the agent's own
+	// CROW_AGENT_MAX_LIFETIME_WORKFLOWS, so it also binds a copied token.
+	MaxLifetimeWorkflows int64             `json:"max_lifetime_workflows,omitempty" minimum:"0" doc:"number of workflows the server hands this agent over its lifetime; 0 means no limit"`
+	Name                 string            `json:"name" minLength:"1" doc:"name of the agent"`
+	NoSchedule           bool              `json:"no_schedule,omitempty" doc:"disable scheduling for this agent"`
+	Priority             int32             `json:"priority,omitempty" doc:"agent priority"`
+	CustomLabels         map[string]string `json:"custom_labels,omitempty" doc:"custom labels for the agent"`
+	OrgIDs               []int64           `json:"org_ids,omitempty" doc:"organizations this agent is scoped to; empty means global"`
 }
 
 type PostAgentInput struct {
@@ -420,14 +423,15 @@ func PostAgent(ctx context.Context, input *PostAgentInput) (*PostAgentOutput, er
 	}
 
 	agent := &model.Agent{
-		Name:         input.Body.Name,
-		RetireOnExit: input.Body.RetireOnExit,
-		OwnerID:      user.ID,
-		OrgIDs:       input.Body.OrgIDs,
-		NoSchedule:   input.Body.NoSchedule,
-		Priority:     input.Body.Priority,
-		CustomLabels: input.Body.CustomLabels,
-		Token:        model.GenerateNewAgentToken(),
+		Name:                 input.Body.Name,
+		RetireOnExit:         input.Body.RetireOnExit,
+		MaxLifetimeWorkflows: input.Body.MaxLifetimeWorkflows,
+		OwnerID:              user.ID,
+		OrgIDs:               input.Body.OrgIDs,
+		NoSchedule:           input.Body.NoSchedule,
+		Priority:             input.Body.Priority,
+		CustomLabels:         input.Body.CustomLabels,
+		Token:                model.GenerateNewAgentToken(),
 	}
 	if err := _store.AgentCreate(agent); err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
@@ -562,14 +566,15 @@ func PostOrgAgent(ctx context.Context, input *PostOrgAgentInput) (*PostAgentOutp
 	user := session.User(c)
 
 	agent := &model.Agent{
-		Name:         input.Body.Name,
-		RetireOnExit: input.Body.RetireOnExit,
-		OwnerID:      user.ID,
-		OrgIDs:       model.JSONSliceInt64{input.OrgID},
-		NoSchedule:   input.Body.NoSchedule,
-		Priority:     input.Body.Priority,
-		CustomLabels: input.Body.CustomLabels,
-		Token:        model.GenerateNewAgentToken(),
+		Name:                 input.Body.Name,
+		RetireOnExit:         input.Body.RetireOnExit,
+		MaxLifetimeWorkflows: input.Body.MaxLifetimeWorkflows,
+		OwnerID:              user.ID,
+		OrgIDs:               model.JSONSliceInt64{input.OrgID},
+		NoSchedule:           input.Body.NoSchedule,
+		Priority:             input.Body.Priority,
+		CustomLabels:         input.Body.CustomLabels,
+		Token:                model.GenerateNewAgentToken(),
 	}
 
 	if err := store.FromContext(c).AgentCreate(agent); err != nil {

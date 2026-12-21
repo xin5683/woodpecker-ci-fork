@@ -82,6 +82,20 @@ describe('primary colour', () => {
   );
 });
 
+describe('brand mark', () => {
+  // A mark of its own colour sits beside labels, so it must never read as a failure.
+  it.each(THEMES.filter((theme) => theme.light.mark !== theme.light.primary))(
+    'stays apart from failure red in $id',
+    (theme) => {
+      for (const colors of [theme.light, theme.dark]) {
+        expect(hueDistance(toOklab(colors.mark!), toOklab(colors.statusFailure!))).toBeGreaterThanOrEqual(
+          MIN_HUE_SEPARATION,
+        );
+      }
+    },
+  );
+});
+
 describe('semantic colour roles', () => {
   it.each(THEMES)('keeps brand, navigation, and status separate in $id', (theme) => {
     for (const colors of [theme.light, theme.dark]) {

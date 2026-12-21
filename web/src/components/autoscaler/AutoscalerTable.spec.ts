@@ -31,7 +31,7 @@ describe('autoscalerTable', () => {
   it('sums up one autoscaler per row', () => {
     const row = mountTable().find('[data-testid="autoscaler-row"]');
     expect(row.text()).toContain('fleet');
-    expect(row.text()).toContain('hetzner · nbg1 · cax31');
+    expect(row.text()).toContain('hetzner, nbg1, cax31');
     expect(row.text()).toContain('1.4.0');
   });
 

@@ -46,6 +46,7 @@ var Command = &cli.Command{
 		registry.Command,
 		repoRemoveCmd,
 		repoRepairCmd,
+		repoRotateWebhookSecretCmd,
 		secret.Command,
 		repoShowCmd,
 		repoSyncCmd,

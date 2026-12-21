@@ -541,22 +541,24 @@ async function fetchPipelinesForMonth(): Promise<void> {
   }
 
   try {
-    // Fetch all cron pipelines for this repository
-    const pipelines = await apiClient.getPipelineList(
-      repoId.value,
-      {
-        page: 1,
-        perPage: 500, // Get a large number to cover the month
-      },
-      { silent: true },
-    );
-
-    // Filter to only cron events within the current month
-    const cronPipelines = pipelines.filter((p) => {
-      if (p.event !== 'cron') return false;
-      const pipelineDate = new Date(p.created * 1000);
-      return pipelineDate >= monthStart && pipelineDate <= monthEnd;
-    });
+    // Let the server filter cron runs of the month, and page through them,
+    // since it returns at most 50 pipelines per page.
+    const perPage = 50;
+    // Bounds how many pages of a month's cron runs the calendar loads.
+    const maxPipelinePages = 20;
+    const filter = {
+      event: 'cron',
+      after: new Date(monthStart.getTime() - 1000).toISOString(),
+      before: new Date(monthEnd.getTime() + 1).toISOString(),
+    };
+    const cronPipelines: Pipeline[] = [];
+    for (let page = 1; page <= maxPipelinePages; page++) {
+      const pipelines = await apiClient.getPipelineList(repoId.value, { ...filter, page, perPage }, { silent: true });
+      cronPipelines.push(...pipelines);
+      if (pipelines.length < perPage) {
+        break;
+      }
+    }
 
     pipelineCache.value.set(cacheKey, cronPipelines);
   } catch (error) {

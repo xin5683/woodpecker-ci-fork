@@ -48,6 +48,7 @@ var (
 	ErrAccessTokenExpired       = errors.New("access token expired")
 	ErrAccessTokenAdminScope    = errors.New("admin scopes require an instance role that grants them")
 	ErrAccessTokenOrgMember     = errors.New("an access token can only be limited to an organization you are a member of")
+	ErrAccessTokenRepoRead      = errors.New("an access token can only be limited to a repository you can read")
 )
 
 const maxAccessTokenNameLen = 100

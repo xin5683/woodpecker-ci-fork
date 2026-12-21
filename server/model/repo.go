@@ -178,4 +178,6 @@ type TrustedConfigurationPatch struct {
 type RepoLastPipeline struct {
 	Repo
 	LastPipeline *Pipeline `json:"last_pipeline,omitempty"`
+	// Hidden is set when the user removed the repo from their repo list.
+	Hidden bool `json:"hidden,omitempty"`
 } //	@name	RepoLastPipeline

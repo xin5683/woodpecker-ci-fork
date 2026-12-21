@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"codefloe.com/crowci/crow/v7/server/model"
@@ -106,11 +107,16 @@ type CrowPayloadRepo struct {
 
 // CrowPayloadPipeline describes the pipeline of a crow payload.
 type CrowPayloadPipeline struct {
-	Number   int64  `json:"number"`
-	Status   string `json:"status"`
-	Event    string `json:"event"`
-	Branch   string `json:"branch,omitempty"`
-	Ref      string `json:"ref,omitempty"`
+	Number int64  `json:"number"`
+	Status string `json:"status"`
+	Event  string `json:"event"`
+	// Branch is the target branch of a pull request.
+	Branch string `json:"branch,omitempty"`
+	Ref    string `json:"ref,omitempty"`
+	// PullRequest is the number of the pull request, 0 for other events.
+	PullRequest int64 `json:"pull_request,omitempty"`
+	// Title is the title of the pull request.
+	Title    string `json:"title,omitempty"`
 	DeployTo string `json:"deploy_to,omitempty"`
 	Commit   string `json:"commit,omitempty"`
 	Message  string `json:"message,omitempty"`
@@ -138,19 +144,21 @@ func renderCrow(msg *Message) (*request, error) {
 			ForgeURL: msg.Repo.ForgeURL,
 		},
 		Pipeline: CrowPayloadPipeline{
-			Number:   p.Number,
-			Status:   string(p.Status),
-			Event:    string(p.Event),
-			Branch:   p.Branch,
-			Ref:      p.Ref,
-			DeployTo: p.DeployTo,
-			Commit:   p.Commit,
-			Message:  p.Message,
-			Author:   p.Author,
-			ForgeURL: p.ForgeURL,
-			URL:      msg.Link,
-			Started:  p.Started,
-			Finished: p.Finished,
+			Number:      p.Number,
+			Status:      string(p.Status),
+			Event:       string(p.Event),
+			Branch:      p.Branch,
+			Ref:         p.Ref,
+			PullRequest: pullRequestNumber(p),
+			Title:       pullRequestTitle(p),
+			DeployTo:    p.DeployTo,
+			Commit:      p.Commit,
+			Message:     p.Message,
+			Author:      p.Author,
+			ForgeURL:    p.ForgeURL,
+			URL:         msg.Link,
+			Started:     p.Started,
+			Finished:    p.Finished,
 		},
 	})
 }
@@ -188,7 +196,7 @@ func renderDiscord(msg *Message) (*request, error) {
 		Embeds: []discordEmbed{{
 			Title:       summary(msg),
 			URL:         msg.Link,
-			Description: firstLine(msg.Pipeline.Message),
+			Description: headline(msg.Pipeline),
 			Color:       color(msg.Label),
 			Fields:      fields,
 		}},
@@ -220,7 +228,7 @@ func slackEscape(s string) string {
 
 func renderSlack(msg *Message) (*request, error) {
 	text := fmt.Sprintf("<%s|%s>", msg.Link, slackEscape(summary(msg)))
-	if line := firstLine(msg.Pipeline.Message); line != "" {
+	if line := headline(msg.Pipeline); line != "" {
 		text += "\n" + slackEscape(line)
 	}
 	if details := details(msg); details != "" {
@@ -235,7 +243,7 @@ func renderSlack(msg *Message) (*request, error) {
 }
 
 func renderNtfy(msg *Message) *request {
-	body := firstLine(msg.Pipeline.Message)
+	body := headline(msg.Pipeline)
 	if details := details(msg); details != "" {
 		body = strings.TrimSpace(body + "\n" + details)
 	}
@@ -261,7 +269,7 @@ type gotifyPayload struct {
 }
 
 func renderGotify(msg *Message) (*request, error) {
-	text := firstLine(msg.Pipeline.Message)
+	text := headline(msg.Pipeline)
 	if details := details(msg); details != "" {
 		text = strings.TrimSpace(text + "\n" + details)
 	}
@@ -311,9 +319,48 @@ func targetLabel(p *model.Pipeline) string {
 		return fmt.Sprintf("deploying to %s", p.DeployTo)
 	case model.EventTag, model.EventRelease:
 		return fmt.Sprintf("for %s %s", p.Event, strings.TrimPrefix(p.Ref, "refs/tags/"))
+	case model.EventPull:
+		if n := pullRequestNumber(p); n != 0 {
+			return fmt.Sprintf("for PR #%d into %s", n, p.Branch)
+		}
+		return fmt.Sprintf("for a pull request into %s", p.Branch)
 	default:
 		return fmt.Sprintf("on %s", p.Branch)
 	}
+}
+
+// headline is the first line of the message, or the title of a pull request.
+func headline(p *model.Pipeline) string {
+	if title := pullRequestTitle(p); title != "" {
+		return firstLine(title)
+	}
+	return firstLine(p.Message)
+}
+
+// pullRequestNumber reads the number of a pull request from its ref, such as
+// refs/pull/12/head or GitLab's refs/merge-requests/12/head.
+func pullRequestNumber(p *model.Pipeline) int64 {
+	if p.Event != model.EventPull {
+		return 0
+	}
+	for _, prefix := range []string{"refs/pull/", "refs/merge-requests/"} {
+		rest, ok := strings.CutPrefix(p.Ref, prefix)
+		if !ok {
+			continue
+		}
+		num, _, _ := strings.Cut(rest, "/")
+		if n, err := strconv.ParseInt(num, 10, 64); err == nil && n > 0 {
+			return n
+		}
+	}
+	return 0
+}
+
+func pullRequestTitle(p *model.Pipeline) string {
+	if p.Event != model.EventPull {
+		return ""
+	}
+	return p.Title
 }
 
 func details(msg *Message) string {

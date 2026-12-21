@@ -44,7 +44,7 @@
                   : `status-${status}`
         "
         :size="size"
-        :weight="failed && !service ? 'fill' : undefined"
+        :weight="failed && !service ? 'fill' : status === 'pending' ? 'bold' : undefined"
         class="transition-colors duration-300"
         :class="pipelineStatusClasses[status]"
       />
@@ -54,7 +54,12 @@
         class="flex items-center justify-center text-status-running"
         :style="{ width: size, height: size }"
       >
-        <Icon name="spinner" :size="size" :class="{ 'animate-spin motion-reduce:animate-none': !still }" />
+        <Icon
+          name="spinner"
+          weight="bold"
+          :size="size"
+          :class="{ 'animate-spin motion-reduce:animate-none': !still }"
+        />
       </div>
     </Transition>
   </div>

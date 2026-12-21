@@ -26,8 +26,8 @@ export interface NotifyWebhook {
   has_secret: boolean;
   format: NotifyWebhookFormat;
   events: NotificationEvent[];
-  /** Empty for every event that can be watched. */
-  trigger_event: string;
+  /** Empty for every event except pull requests. */
+  trigger_events: string[];
   /** Empty for any branch, cron name or environment. */
   target: string;
   enabled: boolean;
@@ -44,7 +44,7 @@ export interface NotifyWebhookInput {
   secret?: string;
   format: NotifyWebhookFormat;
   events: NotificationEvent[];
-  trigger_event: string;
+  trigger_events: string[];
   target: string;
   enabled: boolean;
 }

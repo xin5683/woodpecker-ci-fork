@@ -65,14 +65,6 @@ var repoUpdateCmd = &cli.Command{
 			Usage: "repository configuration path. Example: .woodpecker.yml",
 		},
 		&cli.Int64Flag{
-			Name:  "pipeline-counter",
-			Usage: "repository starting pipeline number",
-		},
-		&cli.BoolFlag{
-			Name:  "unsafe",
-			Usage: "allow unsafe operations",
-		},
-		&cli.Int64Flag{
 			Name:  "logs-pipelines-keep-min",
 			Usage: "minimum amount of pipelines to keep logs for",
 		},
@@ -101,8 +93,6 @@ func repoUpdate(ctx context.Context, c *cli.Command) error {
 		LogsPipelinesKeepMin = int(c.Int64("logs-pipelines-keep-min"))
 		LogsDurationKeep     = c.String("logs-duration-keep")
 		requireApproval      = c.String("require-approval")
-		pipelineCounter      = int(c.Int64("pipeline-counter"))
-		unsafe               = c.Bool("unsafe")
 	)
 
 	patch := new(crow.RepoPatch)
@@ -162,12 +152,6 @@ func repoUpdate(ctx context.Context, c *cli.Command) error {
 		case "public", "private", "internal":
 			patch.Visibility = &visibility
 		}
-	}
-	if c.IsSet("pipeline-counter") && !unsafe {
-		fmt.Printf("Setting the pipeline counter is an unsafe operation that could put your repository in an inconsistent state. Please use --unsafe to proceed")
-	}
-	if c.IsSet("pipeline-counter") && unsafe {
-		patch.PipelineCounter = &pipelineCounter
 	}
 
 	repo, err := client.RepoPatch(repoID, patch)

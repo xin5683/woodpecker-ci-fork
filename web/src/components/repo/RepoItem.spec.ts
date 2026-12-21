@@ -13,6 +13,7 @@ const deleteRepo = vi.fn();
 const restartPipeline = vi.fn();
 const cancelPipeline = vi.fn();
 const setRepoActive = vi.fn();
+const setRepoHidden = vi.fn();
 
 let triggerIntersection: () => Promise<void>;
 
@@ -36,7 +37,9 @@ vi.mock('~/compositions/useNotifications', () => ({ default: () => ({ notify: vi
 vi.mock('~/compositions/usePipeline', () => ({
   default: () => ({ prettyRef: ref('main'), shortMessage: ref(''), duration: ref(''), startDate: ref('') }),
 }));
-vi.mock('~/store/repos', () => ({ useRepoStore: () => ({ setRepo: vi.fn(), setRepoActive, loadRepoPermissions }) }));
+vi.mock('~/store/repos', () => ({
+  useRepoStore: () => ({ setRepo: vi.fn(), setRepoActive, setRepoHidden, loadRepoPermissions }),
+}));
 
 const repo = {
   id: 7,
@@ -58,9 +61,9 @@ function perms(overrides: Partial<RepoPermissions>): RepoPermissions {
   return { pull: true, push: false, admin: false, synced: 0, ...overrides };
 }
 
-async function mountCard(repository = repo) {
+async function mountCard(repository = repo, props: { canHide?: boolean } = {}) {
   const wrapper = mount(RepoItem, {
-    props: { repo: repository },
+    props: { repo: repository, ...props },
     global: {
       mocks: { $t: (key: string) => key },
       stubs: {
@@ -302,5 +305,42 @@ describe('repository cancel', () => {
 
     loadRepoPermissions.mockResolvedValue(perms({ push: true }));
     expect((await mountCard()).find('[data-testid="repo-cancel"]').exists()).toBe(false);
+  });
+});
+
+describe('repository list removal', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getPipelineList.mockResolvedValue([]);
+    loadRepoPermissions.mockResolvedValue(perms({}));
+  });
+
+  it('is offered only for repos on the user list', async () => {
+    const wrapper = await mountCard(repo);
+    expect(hasIcon(wrapper, 'ph:eye-slash')).toBe(false);
+  });
+
+  it('removes a listed repo and brings a removed one back', async () => {
+    let finish!: () => void;
+    setRepoHidden.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const wrapper = await mountCard(repo, { canHide: true });
+    expect(wrapper.text()).not.toContain('repositories.hidden_badge');
+
+    await menuItem(wrapper, 'ph:eye-slash').trigger('click');
+    expect(setRepoHidden).toHaveBeenCalledWith(repo, true);
+    expect(hasIcon(wrapper, 'spinner')).toBe(true);
+    finish();
+    await flushPromises();
+    expect(hasIcon(wrapper, 'spinner')).toBe(false);
+
+    setRepoHidden.mockResolvedValue(undefined);
+    const removed = await mountCard({ ...repo, hidden: true }, { canHide: true });
+    expect(removed.text()).toContain('repositories.hidden_badge');
+    await menuItem(removed, 'ph:eye').trigger('click');
+    expect(setRepoHidden).toHaveBeenLastCalledWith(expect.objectContaining({ id: repo.id }), false);
   });
 });

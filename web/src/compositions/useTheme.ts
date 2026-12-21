@@ -1,8 +1,15 @@
 import { useColorMode, useStorage } from '@vueuse/core';
 import { computed, watch } from 'vue';
 
-import type { ThemeColorVariables, ThemeOption } from '~/lib/themes';
-import { CSS_VAR_MAP, DEFAULT_THEME_ID, getTheme, parseThemeOverrides, THEME_OPTIONS } from '~/lib/themes';
+import type { ThemeColorVariables, ThemeMode, ThemeOption, ThemeStyle } from '~/lib/themes';
+import {
+  CSS_VAR_MAP,
+  DEFAULT_THEME_ID,
+  getTheme,
+  parseThemeOverrides,
+  STYLE_VAR_MAP,
+  THEME_OPTIONS,
+} from '~/lib/themes';
 
 // Color mode (light/dark/auto)
 const {
@@ -77,6 +84,29 @@ const themeOverrides = computed(() => parseThemeOverrides(themeOverridesCss.valu
 const availableThemes = computed<ThemeOption[]>(() => THEME_OPTIONS);
 
 /**
+ * Colors of the theme selected for a mode, with the user's overrides on top
+ */
+function themeColorsFor(mode: ThemeMode): ThemeColorVariables {
+  const theme = getTheme(mode === 'light' ? lightThemeName.value : darkThemeName.value);
+  return { ...theme[mode], ...themeOverrides.value[mode] };
+}
+
+/**
+ * CSS custom properties for a mode's colors, to scope a subtree to that mode
+ */
+function themeVariablesFor(mode: ThemeMode): Record<string, string> {
+  const colors = themeColorsFor(mode);
+  const vars: Record<string, string> = {};
+  for (const [key, cssVar] of Object.entries(CSS_VAR_MAP)) {
+    const value = colors[key as keyof ThemeColorVariables];
+    if (value !== undefined && value !== '') {
+      vars[cssVar] = value;
+    }
+  }
+  return vars;
+}
+
+/**
  * Apply theme CSS variables to document root
  */
 function applyThemeVariables(colors: ThemeColorVariables) {
@@ -85,6 +115,22 @@ function applyThemeVariables(colors: ThemeColorVariables) {
     const value = colors[key as keyof ThemeColorVariables];
     if (value !== undefined && value !== '') {
       root.style.setProperty(cssVar, value);
+    }
+  }
+}
+
+/**
+ * Apply a theme's typography and shape, falling back to the stylesheet's defaults for unset fields
+ */
+function applyThemeStyle(style: ThemeStyle | undefined) {
+  const root = document.documentElement;
+  for (const [key, cssVar] of Object.entries(STYLE_VAR_MAP)) {
+    const raw = style?.[key as keyof ThemeStyle];
+    const value = typeof raw === 'boolean' ? (raw ? 'inline-block' : 'none') : raw;
+    if (value !== undefined && value !== '') {
+      root.style.setProperty(cssVar, value);
+    } else {
+      root.style.removeProperty(cssVar);
     }
   }
 }
@@ -101,26 +147,23 @@ function applyFontSize(size: number) {
  */
 function updateTheme() {
   const mode = resolvedTheme.value;
-  const theme = currentTheme.value;
 
   // Update document classes and data-theme attribute
   if (mode === 'dark') {
     document.documentElement.classList.remove('light');
     document.documentElement.classList.add('dark');
     document.documentElement.setAttribute('data-theme', 'dark');
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#2A2E3A');
   } else {
     document.documentElement.classList.remove('dark');
     document.documentElement.classList.add('light');
     document.documentElement.setAttribute('data-theme', 'light');
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#369943');
   }
 
   // Apply theme-specific CSS variables, with the user's overrides on top
-  const isDark = mode === 'dark';
-  const colors = isDark ? theme.dark : theme.light;
-  const overrides = isDark ? themeOverrides.value.dark : themeOverrides.value.light;
-  applyThemeVariables({ ...colors, ...overrides });
+  const colors = themeColorsFor(mode);
+  applyThemeVariables(colors);
+  applyThemeStyle(currentTheme.value.style);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', colors.background);
 
   // Apply font size
   applyFontSize(fontSize.value);
@@ -160,5 +203,8 @@ export function useTheme() {
 
     /** Base font size in pixels */
     fontSize,
+
+    /** CSS custom properties of the theme selected for a mode, for a subtree shown in that mode */
+    themeVariablesFor,
   };
 }

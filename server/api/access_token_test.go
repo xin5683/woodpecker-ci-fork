@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/gin-gonic/gin"
@@ -172,6 +173,67 @@ func TestPostAccessTokenLimitedToOrg(t *testing.T) {
 			assert.NotContains(t, reason, "forge unreachable")
 			assert.NotContains(t, reason, "forge 3 is gone")
 			s.AssertNotCalled(t, "AccessTokenCreate", mock.Anything)
+		})
+	}
+}
+
+func TestPostAccessTokenLimitedToRepo(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	now := time.Now().Unix()
+	tests := []struct {
+		name      string
+		admin     bool
+		missing   bool
+		perm      *model.Perm
+		permError error
+		allowed   bool
+	}{
+		{name: "instance admin without cached forge permission", admin: true, permError: types.RecordNotExist, allowed: true},
+		{name: "instance admin with cached read permission", admin: true, perm: &model.Perm{Pull: true, Synced: now}, allowed: true},
+		{name: "repository writer", perm: &model.Perm{Pull: true, Push: true, Synced: now}, allowed: true},
+		{name: "repository reader", perm: &model.Perm{Pull: true, Synced: now}, allowed: true},
+		{name: "no cached permission", permError: types.RecordNotExist},
+		{name: "instance admin and missing repository", admin: true, missing: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			user := &model.User{ID: 1, Login: "issuer", Hash: "issuer-hash", Admin: tt.admin}
+			repo := &model.Repo{ID: 9}
+			s := new(store_mocks.MockStore)
+			if tt.missing {
+				s.On("GetRepo", repo.ID).Return(nil, types.RecordNotExist)
+			} else {
+				s.On("GetRepo", repo.ID).Return(repo, nil)
+				s.On("PermFind", user, repo).Return(tt.perm, tt.permError)
+				if tt.perm == nil {
+					s.On("UserForgeGet", user.ID, repo.ForgeID).Return(nil, types.RecordNotExist)
+				}
+			}
+			s.On("AccessTokenCreate", mock.Anything).Return(nil).Maybe()
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Set("store", s)
+			c.Set("user", user)
+
+			out, err := PostAccessToken(testCtx(c), &PostAccessTokenInput{Body: CreateAccessTokenRequest{
+				Name:   "repository automation",
+				Scopes: []string{string(model.ScopeRepoAdmin)},
+				RepoID: repo.ID,
+			}})
+
+			if tt.allowed {
+				require.NoError(t, err)
+				assert.Equal(t, repo.ID, out.Body.RepoID)
+				assert.Equal(t, model.JSONSliceString{string(model.ScopeRepoAdmin)}, out.Body.Scopes)
+				assert.NotEmpty(t, out.Body.Token)
+				s.AssertNumberOfCalls(t, "AccessTokenCreate", 1)
+			} else {
+				var status huma.StatusError
+				require.ErrorAs(t, err, &status)
+				assert.Equal(t, http.StatusForbidden, status.GetStatus())
+				s.AssertNotCalled(t, "AccessTokenCreate", mock.Anything)
+			}
 		})
 	}
 }

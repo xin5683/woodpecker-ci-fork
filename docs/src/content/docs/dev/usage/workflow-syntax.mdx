@@ -78,7 +78,7 @@ See [artifacts](/dev/usage/artifacts/) for all options, limits and how to downlo
 ## name
 
 The `name` field allows to set a custom name for a pipeline.
-By default, the workflow name is derived from the YAML file name (e.g., `build.yaml` → `build`).
+By default, the workflow name is derived from the YAML file name (for example, `build.yaml` → `build`).
 
 For matrix pipelines, a `NAME` (case-insensitive) key can be provided for each matrix entry:
 
@@ -91,7 +91,7 @@ matrix:
       VAR1: value2
 ```
 
-Both `name` and `NAME` support variable substitution (e.g., `${ENVIRONMENT}`).
+Both `name` and `NAME` support variable substitution (for example, `${ENVIRONMENT}`).
 If a matrix `NAME` is set, it takes priority over other options.
 Otherwise, the top-level `name` is used.
 If neither is set, the file name is used.
@@ -109,7 +109,7 @@ It is still parsed so that existing files keep working, and the linter reports a
 Watch the pipeline in the Crow UI instead, see [watching pipelines](/dev/usage/notifications/).
 :::
 
-## depends_on
+## `depends_on`
 
 Multiple workflows can be set up for a repository.
 Those will run independent of each other by default.
@@ -135,7 +135,7 @@ An optional name that matches no workflow of the repository is ignored with a wa
 ## approval
 
 Block a workflow from running until a human approves it.
-The approval gate sits on top of `depends_on`: upstream workflows still need to complete, AND an authorized user has to approve.
+The approval gate adds to `depends_on`: upstream workflows still need to complete, AND an authorized user has to approve.
 
 ```yaml
 depends_on:
@@ -153,7 +153,7 @@ approval:
 When the upstream `build` workflow finishes, this workflow enters the `blocked` state.
 An approver clicks **Approve** in the UI (or runs `crow pipeline workflow approve`).
 The deployment then proceeds.
-If the timeout elapses without approval, the gate is auto-declined.
+If the timeout elapses without approval, the gate is declined automatically.
 
 Approver names are resolved in the context of the repo's forge.
 If a Crow user is linked to multiple forges with different usernames, the match is against the username on the forge that hosts this repo.
@@ -163,7 +163,7 @@ YAML with a longer timeout fails lint.
 
 :::note
 Team approvers are resolved on forges with a team API: GitHub (via `Teams.ListUserTeams`), GitLab (via subgroup membership), and Gitea and Forgejo (via `/user/teams`, as `org/team`).
-Listed on Bitbucket or Bitbucket Datacenter repos, team approvers will not match — only user-list approvers are honored on those forges.
+Listed on Bitbucket or Bitbucket Datacenter repos, team approvers will not match: only user-list approvers are honored on those forges.
 Matching ignores case but is otherwise strict: YAML `parent/sub` does not match a user whose only membership is `parent`.
 On GitLab, the YAML path must equal the full group path including all intermediate subgroups (`parent/sub/leaf` matches the user only if they are an explicit member of `parent/sub/leaf`, not of an ancestor).
 :::
@@ -174,7 +174,7 @@ See [Approval gates](/dev/usage/approvals/) for the full feature overview, inclu
 
 Labels can be set for workflows.
 These are used by agents to filter their execution.
-An agent will pick up and run a workflow when **every label** assigned to it matches the agents labels.
+An agent will take and run a workflow when **every label** assigned to it matches the agents labels.
 
 Every workflow has the `repo=your-user/your-repo-name` label set.
 If the platform attribute of a workflow has been set, a label like `platform=your-os/your-arch` is set as well.
@@ -216,7 +216,7 @@ steps:
 ```
 
 The workflow still runs on exactly one agent.
-Whichever eligible agent is free first picks it up.
+Whichever eligible agent is free first takes it.
 This works for every label key, including the special `agent` and `hostname` labels below and any custom label.
 
 ### Special labels
@@ -225,7 +225,8 @@ Some labels have special meaning and are automatically matched against agent pro
 
 #### `agent`
 
-Target a specific agent by its registered name (as shown in the server's admin panel). The agent name defaults to its hostname if not explicitly configured:
+Target a specific agent by its registered name (as shown in the server's admin panel).
+The agent name defaults to its hostname if not explicitly configured:
 
 ```yaml
 labels:
@@ -285,8 +286,8 @@ The way images are matched is controlled by `CROW_PLUGINS_PRIVILEGED_MATCH_TYPE`
 #### Match types
 
 - **semver** (default):
-  - `<image>:6` matches all plugin versions with major version 6 (e.g., `<image>:6.1.2`).
-  - `<image>:6.3` matches all plugin versions with major version 6 and minor version 3 (e.g., `<image>:6.3.5`).
+  - `<image>:6` matches all plugin versions with major version 6 (for example, `<image>:6.1.2`).
+  - `<image>:6.3` matches all plugin versions with major version 6 and minor version 3 (for example, `<image>:6.3.5`).
   - `<image>:6.3.1` matches only the specific version 6.3.1.
 - **semver-range**: Uses semver constraint syntax for more flexible version matching:
   - `<image>:>=6` matches any version 6.0.0 or higher.
@@ -327,7 +328,7 @@ export CROW_PLUGINS_PRIVILEGED_MATCH_TYPE=semver-range
 
 - This will allow any `crow-plugins/docker-buildx` image with a version from 1.0.0 (inclusive) to 2.0.0 (exclusive) to run in privileged mode.
 
-## runs_on
+## `runs_on`
 
 Workflows that should run even if dependent workflows failed.
 
@@ -343,7 +344,7 @@ Service containers can be used to asynchronously run databases or cache containe
 
 For more details check the [services docs](/dev/usage/services/).
 
-## skip_clone
+## `skip_clone`
 
 The implicit clone step, which can be configured through the [`clone`](#clone) keyword, can be skipped entirely.
 
@@ -381,20 +382,23 @@ variables:
   VERSION:
     description: Release version tag
     default: ''
+    pattern: 'v\d+\.\d+\.\d+'
 
 when:
   - event: manual
     evaluate: 'DEPLOY_ENV in ["staging", "production"]'
 ```
 
-Each variable supports `description`, `options` (which render as a dropdown), `default`, and `required`.
+Each variable supports `description`, `options` (which render as a dropdown), `default`, `required`, and `pattern`.
+A `pattern` is a regular expression the whole value has to match.
+The UI, the server and the linter all check it.
 A plain scalar (`NAME: value`) is shorthand for a variable with only a default.
 
 Variables referenced in a [`when.evaluate`](#evaluate) expression are surfaced automatically even without a declaration.
 Their names are extracted, and simple `==` / `in` comparisons against string literals become dropdown options.
 Built-in `CI_*` variables and the deployment `task` selector are never offered.
 
-An explicit declaration always overrides what is auto-extracted.
+An explicit declaration always overrides what is extracted automatically.
 A variable used only via `$VAR` substitution in a command, and never in `evaluate`, must be declared here to be settable.
 
 See [Manual pipeline triggering](/dev/usage/pipelines/#manual-pipeline-triggering) for the field reference and how these variables appear in the UI and CLI.
@@ -472,7 +476,7 @@ The value of `path` must be relative and is combined with the `base` path.
 ## steps
 
 Step names must be unique within a workflow, since `depends_on` references steps by name.
-If two steps share the same name, the first keeps it and each later duplicate is given a numeric suffix (e.g. `deploy`, `deploy (2)`, `deploy (3)`).
+If two steps share the same name, the first keeps it and each later duplicate is given a numeric suffix, for example `deploy`, `deploy (2)`, `deploy (3)`.
 A `depends_on` on a shared name waits only for the first of these steps, so the linter warns about it.
 
 ### commands
@@ -498,7 +502,7 @@ go build
 go test
 ```
 
-Sometimes (e.g. to avoid issues with escaping quotes and double-colons) it can be easier to specify all commands as a block instead of a list in YAML:
+Sometimes (for example, to avoid issues with escaping quotes and double-colons) it can be easier to specify all commands as a block instead of a list in YAML:
 
 ```yaml
 steps:
@@ -509,7 +513,7 @@ steps:
       go test
 ```
 
-### depends_on
+### `depends_on`
 
 Normally, workflow steps are executed serially in the order in which they are defined.
 As soon as `depends_on` is set for one or more steps, a [directed acyclic graph](https://en.wikipedia.org/wiki/Directed_acyclic_graph) (DAG) will be created and all steps of the workflow will be executed in parallel.
@@ -615,7 +619,7 @@ The `directory` options allows setting a subdirectory inside the container in wh
 The container entrypoint.
 
 :::caution
-This must be a list of the command and its arguments, e.g., `["/bin/sh", "-c"]`.
+This must be a list of the command and its arguments, for example, `["/bin/sh", "-c"]`.
 :::
 
 The default entrypoint is
@@ -648,7 +652,7 @@ See ["step outputs"](/dev/usage/step-outputs/).
 
 ### failure
 
-Allow steps to fail without causing the whole workflow and the subsequent pipeline to fail (e.g., a step executing a linting check).
+Allow steps to fail without causing the whole workflow and the subsequent pipeline to fail (for example, a step executing a linting check).
 
 If an error is encountered while executing the step, the step will be reported as "failed" but the next steps of the workflow will continue to execute.
 
@@ -683,7 +687,8 @@ services:
 ### pull
 
 Set `pull: true` to pull the step's image before starting its container, even if the image is already available locally.
-On Docker and Podman agents, a failed pull stops the step; it does not fall back to a cached image.
+On Docker and Podman agents, a failed pull stops the step.
+It does not fall back to a cached image.
 Kubernetes agents use `imagePullPolicy: Always` and let Kubernetes handle the pull and its retries.
 
 ```yaml
@@ -699,7 +704,8 @@ Without a forced pull, these agents use the local image when available and attem
 
 Retries apply to every Docker image pull, including forced pulls, missing-image pulls and workspace initialization.
 Docker agents make up to three attempts for recognized network failures, rate limits (HTTP 429) and server errors.
-The retries wait 1 second and then 2 seconds; download time is additional.
+The retries wait 1 second and then 2 seconds.
+Download time is additional.
 These short delays are not intended to wait for Docker Hub's pull-rate limit to reset.
 Authentication failures, missing manifests, invalid references and unrecognized errors return without extra Crow attempts.
 Cancellation interrupts the retry delay and in-flight pull requests.
@@ -711,7 +717,8 @@ Previously, some failed forced pulls were ignored when no registry password was 
 A failed forced pull now stops the step regardless of credentials.
 
 Crow also forces pulls for generated artifact-upload and cache steps, and for the Windows Docker clone step.
-A failed artifact-plugin pull prevents the upload and fails the workflow; cache steps ignore their failure and skip that cache operation.
+A failed artifact-plugin pull prevents the upload and fails the workflow.
+Cache steps ignore their failure and skip that cache operation.
 A failed Windows clone-image pull stops the pipeline.
 These steps can fail during a registry outage even if their images are already cached.
 :::
@@ -726,7 +733,7 @@ For the `kubernetes` backend, an existing persistent volume claim (PVC) is used.
 
 More details can be found in the [volumes documentation](/dev/usage/volumes/).
 
-### temp_volumes
+### `temp_volumes`
 
 Temporary volumes are disk-backed volumes managed by Crow for a single workflow run.
 They can be mounted into multiple steps or services by using the same logical name.
@@ -735,7 +742,8 @@ Crow creates the real backend volume when the workflow starts and removes it whe
 Unlike `volumes`, the source is not a host path.
 It must be a logical name containing only letters, numbers, `_`, `.`, or `-`.
 
-`temp_volumes` is only supported by the `docker` and `podman` backends; the `kubernetes` and `local` backends reject workflows that use it.
+`temp_volumes` is only supported by the `docker` and `podman` backends.
+The `kubernetes` and `local` backends reject workflows that use it.
 A workflow may declare at most 10 distinct temp volumes.
 
 ```yaml
@@ -760,7 +768,7 @@ steps:
 Tmpfs mounts create in-memory filesystems inside the container.
 This is useful for speeding up I/O-heavy workloads like database tests, since data is stored in RAM instead of on disk.
 
-Unlike `volumes`, tmpfs does **not** require the "Volumes" privilege — it is safe for any user because it doesn't expose the host filesystem.
+Unlike `volumes`, tmpfs does **not** require the "Volumes" privilege: it is safe for any user because it doesn't expose the host filesystem.
 
 ```yaml
 steps:
@@ -930,8 +938,9 @@ A list of all available events:
 - `pull_request_edited`: triggered when the title, description, labels or target branch of a pull request change.
 - `tag`: triggered when a tag is pushed.
 - `release`: triggered when a release, pre-release or draft is created. (Further filters can be applied using [evaluate](#evaluate) in combination with environment variables.)
-- `deployment`: triggered when a "deployment" is created in the repository. (There are two ways to trigger this event: from the Crow UI directly or from a forge which supports "deployment" events (e.g., GitHub))
-- `cron`: triggered when a cron job is executed. Requires a cron job to be configured in the dashboard.
+- `deployment`: triggered when a "deployment" is created in the repository. (There are two ways to trigger this event: from the Crow UI directly or from a forge which supports "deployment" events (for example, GitHub))
+- `cron`: triggered when a cron job is executed.
+  Requires a cron job to be configured in the dashboard.
 - `manual`: triggered when a user manually triggers a pipeline in UI or via CLI.
 
 :::note
@@ -1003,7 +1012,7 @@ Passing a custom ignore-message like `[ALL]` inside the commit message will take
 
 :::caution
 This filter should not be used with the kubernetes backend.
-Instead, use affinity and nodeSelector options within the `backed_options`.
+Instead, use affinity and `nodeSelector` options within the `backed_options`.
 :::
 
 Execute a step for a specific platform:

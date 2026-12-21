@@ -34,26 +34,26 @@ const testWebhookTimeout = 30 * time.Second
 
 // NotifyWebhookBody creates a notification webhook.
 type NotifyWebhookBody struct {
-	Name         string                    `json:"name" minLength:"1" maxLength:"255" doc:"a name to recognize the webhook by"`
-	URL          string                    `json:"url" minLength:"1" maxLength:"2048" doc:"the http or https URL to post to; it is stored encrypted and never returned"`
-	Secret       string                    `json:"secret,omitempty" maxLength:"255" doc:"signs the body of the crow format with HMAC-SHA256; never returned"`
-	Format       model.NotifyWebhookFormat `json:"format" enum:"crow,discord,slack,ntfy,gotify" doc:"the body to send"`
-	Events       []model.NotificationEvent `json:"events" doc:"outcomes to send: success, failure, status_change"`
-	TriggerEvent model.WebhookEvent        `json:"trigger_event,omitempty" doc:"only pipelines of this event: push, manual, cron, deployment, tag or release; empty for all"`
-	Target       string                    `json:"target,omitempty" maxLength:"255" doc:"only this branch (push, manual), cron name (cron) or environment (deployment); empty for all"`
-	Enabled      *bool                     `json:"enabled,omitempty" doc:"defaults to true"`
+	Name          string                    `json:"name" minLength:"1" maxLength:"255" doc:"a name to recognize the webhook by"`
+	URL           string                    `json:"url" minLength:"1" maxLength:"2048" doc:"the http or https URL to post to; it is stored encrypted and never returned"`
+	Secret        string                    `json:"secret,omitempty" maxLength:"255" doc:"signs the body of the crow format with HMAC-SHA256; never returned"`
+	Format        model.NotifyWebhookFormat `json:"format" enum:"crow,discord,slack,ntfy,gotify" doc:"the body to send"`
+	Events        []model.NotificationEvent `json:"events" doc:"outcomes to send: success, failure, status_change"`
+	TriggerEvents []model.WebhookEvent      `json:"trigger_events,omitempty" doc:"only pipelines of these events: push, pull_request, manual, cron, deployment, tag or release; empty for all but pull_request"`
+	Target        string                    `json:"target,omitempty" maxLength:"255" doc:"only this branch (push, pull_request, manual), cron name (cron alone) or environment (deployment alone); empty for all"`
+	Enabled       *bool                     `json:"enabled,omitempty" doc:"defaults to true"`
 }
 
 // NotifyWebhookPatchBody updates a notification webhook; omitted fields are kept.
 type NotifyWebhookPatchBody struct {
-	Name         *string                    `json:"name,omitempty" maxLength:"255"`
-	URL          *string                    `json:"url,omitempty" maxLength:"2048" doc:"replaces the URL"`
-	Secret       *string                    `json:"secret,omitempty" maxLength:"255" doc:"replaces the signing secret; empty removes it"`
-	Format       *model.NotifyWebhookFormat `json:"format,omitempty" enum:"crow,discord,slack,ntfy,gotify"`
-	Events       []model.NotificationEvent  `json:"events,omitempty"`
-	TriggerEvent *model.WebhookEvent        `json:"trigger_event,omitempty" doc:"empty for all events"`
-	Target       *string                    `json:"target,omitempty" maxLength:"255" doc:"empty for all targets"`
-	Enabled      *bool                      `json:"enabled,omitempty"`
+	Name          *string                    `json:"name,omitempty" maxLength:"255"`
+	URL           *string                    `json:"url,omitempty" maxLength:"2048" doc:"replaces the URL"`
+	Secret        *string                    `json:"secret,omitempty" maxLength:"255" doc:"replaces the signing secret; empty removes it"`
+	Format        *model.NotifyWebhookFormat `json:"format,omitempty" enum:"crow,discord,slack,ntfy,gotify"`
+	Events        []model.NotificationEvent  `json:"events,omitempty"`
+	TriggerEvents *[]model.WebhookEvent      `json:"trigger_events,omitempty" doc:"an empty list covers all events but pull_request"`
+	Target        *string                    `json:"target,omitempty" maxLength:"255" doc:"empty for all targets"`
+	Enabled       *bool                      `json:"enabled,omitempty"`
 }
 
 // NotifyWebhookTestResult is the outcome of a test delivery.
@@ -164,16 +164,16 @@ func createNotifyWebhook(ctx context.Context, owner notifyWebhookOwner, body *No
 		return nil, err
 	}
 	w := &model.NotifyWebhook{
-		OrgID:        owner.orgID,
-		RepoID:       owner.repoID,
-		Name:         body.Name,
-		URL:          strings.TrimSpace(body.URL),
-		Secret:       body.Secret,
-		Format:       body.Format,
-		Events:       body.Events,
-		TriggerEvent: body.TriggerEvent,
-		Target:       body.Target,
-		Enabled:      body.Enabled == nil || *body.Enabled,
+		OrgID:         owner.orgID,
+		RepoID:        owner.repoID,
+		Name:          body.Name,
+		URL:           strings.TrimSpace(body.URL),
+		Secret:        body.Secret,
+		Format:        body.Format,
+		Events:        body.Events,
+		TriggerEvents: body.TriggerEvents,
+		Target:        body.Target,
+		Enabled:       body.Enabled == nil || *body.Enabled,
 	}
 	if err := checkNotifyWebhook(ctx, sender, w, true); err != nil {
 		return nil, err
@@ -211,8 +211,8 @@ func patchNotifyWebhook(ctx context.Context, owner notifyWebhookOwner, id int64,
 	if body.Events != nil {
 		w.Events = body.Events
 	}
-	if body.TriggerEvent != nil {
-		w.TriggerEvent = *body.TriggerEvent
+	if body.TriggerEvents != nil {
+		w.TriggerEvents = *body.TriggerEvents
 	}
 	if body.Target != nil {
 		w.Target = *body.Target

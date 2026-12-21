@@ -69,6 +69,13 @@ func apiRoutes(e *gin.RouterGroup, apiBase *gin.RouterGroup, humaAPI huma.API) {
 		Security: BearerSecurity, Middlewares: huma.Middlewares{hmMustUser},
 	}, api.GetActiveRepos)
 	huma.Register(humaAPI, huma.Operation{
+		OperationID: "put-user-repo-hidden", Method: http.MethodPut, Path: "/user/repos/{repo_id}/hidden",
+		Summary:     "Remove a repository from the user's repository list or show it again",
+		Description: "Only affects the list returned by GET /user/repos/active. The repository stays enabled.",
+		Tags:        []string{"User"},
+		Security:    BearerSecurity, Middlewares: huma.Middlewares{hmMustUser},
+	}, api.PutRepoHidden)
+	huma.Register(humaAPI, huma.Operation{
 		OperationID: "get-user-repos-available", Method: http.MethodGet, Path: "/user/repos/available",
 		Summary: "Get repositories visible from linked forges (enabled and enableable)",
 		Description: "Returns all repos the authenticated user can see across linked forges. " +
@@ -143,6 +150,20 @@ func apiRoutes(e *gin.RouterGroup, apiBase *gin.RouterGroup, humaAPI huma.API) {
 		Summary: "Delete a watch", Tags: []string{"Watches"},
 		Security: BearerSecurity, Middlewares: huma.Middlewares{hmMustUser},
 	}, api.DeleteUserWatch)
+	huma.Register(humaAPI, huma.Operation{
+		OperationID: "put-user-push-device", Method: http.MethodPut, Path: "/user/push-devices",
+		Summary: "Register a mobile device for push notifications of the current user", Tags: []string{"User"},
+		Description:   "Answers 404 when the server has no push relay configured.",
+		DefaultStatus: http.StatusNoContent,
+		Security:      BearerSecurity, Middlewares: huma.Middlewares{hmMustUser},
+	}, api.PutUserPushDevice)
+	huma.Register(humaAPI, huma.Operation{
+		OperationID: "delete-user-push-device", Method: http.MethodDelete, Path: "/user/push-devices/{token}",
+		Summary: "Remove a mobile device of the current user from push notifications", Tags: []string{"User"},
+		Description:   "Answers 204 also when the device is not registered, and 404 when the server has no push relay configured.",
+		DefaultStatus: http.StatusNoContent,
+		Security:      BearerSecurity, Middlewares: huma.Middlewares{hmMustUser},
+	}, api.DeleteUserPushDevice)
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "list-user-stuck-pipelines", Method: http.MethodGet, Path: "/user/stuck-pipelines",
 		Summary: "List the current user's pipelines with workflows stuck in the queue", Tags: []string{"Watches"},
@@ -267,6 +288,21 @@ func apiRoutes(e *gin.RouterGroup, apiBase *gin.RouterGroup, humaAPI huma.API) {
 		Summary: "Delete an access token", Tags: []string{"Access Tokens"},
 		Security: BearerSecurity, Middlewares: huma.Middlewares{hmMustUser},
 	}, api.DeleteAccessToken)
+
+	// Mobile app sign-in through the browser
+	huma.Register(humaAPI, huma.Operation{
+		OperationID: "post-app-login-code", Method: http.MethodPost, Path: "/user/app-login",
+		Summary:     "Create a one-time code for the mobile app",
+		Description: "Needs a browser session. The app exchanges the code with POST /app-login/token within five minutes.",
+		Tags:        []string{"Access Tokens"},
+		Security:    BearerSecurity, Middlewares: huma.Middlewares{hmMustUser},
+	}, api.PostAppLoginCode)
+	huma.Register(humaAPI, huma.Operation{
+		OperationID: "post-app-login-token", Method: http.MethodPost, Path: "/app-login/token",
+		Summary:     "Exchange a mobile app sign-in code for an access token",
+		Description: "Checks the code verifier against the code challenge and returns a personal access token with the scopes repo:read, repo:write and user:read. A code works once.",
+		Tags:        []string{"Access Tokens"},
+	}, api.PostAppLoginToken)
 
 	// Legacy token endpoints (deprecated - use access-tokens instead)
 	huma.Register(humaAPI, huma.Operation{
@@ -879,6 +915,13 @@ func apiRoutes(e *gin.RouterGroup, apiBase *gin.RouterGroup, humaAPI huma.API) {
 		Summary: "Repair a repository", Tags: []string{"Repositories"},
 		Security: BearerSecurity, Middlewares: repoAdminMW,
 	}, api.RepairRepo)
+	huma.Register(humaAPI, huma.Operation{
+		OperationID: "rotate-repo-webhook-secret", Method: http.MethodPost, Path: "/repos/{repo_id}/rotate-webhook-secret",
+		Summary:     "Rotate the webhook secret of a repository",
+		Description: "Replaces the secret that signs the webhook URL and payloads of the repository and registers the forge webhook again. Webhook URLs issued before stop being accepted.",
+		Tags:        []string{"Repositories"},
+		Security:    BearerSecurity, Middlewares: repoAdminMW,
+	}, api.RotateRepoWebhookSecret)
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "move-repo", Method: http.MethodPost, Path: "/repos/{repo_id}/move",
 		Summary: "Move a repository", Tags: []string{"Repositories"},

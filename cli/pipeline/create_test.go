@@ -137,3 +137,47 @@ func TestPipelineCreateCmd_DisableSliceFlagSeparatorIsSet(t *testing.T) {
 	assert.True(t, pipelineCreateCmd.DisableSliceFlagSeparator,
 		"DisableSliceFlagSeparator must be true to allow commas in --var values")
 }
+
+func TestPipelineCreateOptions_Workflows(t *testing.T) {
+	tests := []struct {
+		name     string
+		args     []string
+		expected []string
+	}{
+		{
+			name:     "no workflow runs every matching workflow",
+			args:     []string{"create", "--branch", "main"},
+			expected: []string{},
+		},
+		{
+			name:     "one workflow",
+			args:     []string{"create", "--branch", "main", "--workflow", "release"},
+			expected: []string{"release"},
+		},
+		{
+			name:     "repeated workflows",
+			args:     []string{"create", "--tag", "v1.0.0", "--workflow", "release", "--workflow", "docs"},
+			expected: []string{"release", "docs"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var captured []string
+			command := &cli.Command{
+				Writer:                    io.Discard,
+				Name:                      "create",
+				DisableSliceFlagSeparator: true,
+				Flags:                     pipelineCreateFlags(),
+				MutuallyExclusiveFlags:    pipelineCreateRefFlags(),
+				Action: func(_ context.Context, c *cli.Command) error {
+					captured = pipelineCreateOptions(c).Workflows
+					return nil
+				},
+			}
+
+			require.NoError(t, command.Run(t.Context(), tt.args))
+			assert.Equal(t, tt.expected, captured)
+		})
+	}
+}

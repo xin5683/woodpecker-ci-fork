@@ -16,6 +16,8 @@ export type SkipReason =
   | { kind: 'workflow_declined' }
   // The workflow stopped before the step ran, without any step failing.
   | { kind: 'workflow_stopped' }
+  // The workflow stopped with an error of its own, e.g. a denied CI quota, before the step ran.
+  | { kind: 'workflow_error'; message: string }
   // Everything the step depends on succeeded, and it only runs on failure.
   | { kind: 'only_on_failure' };
 
@@ -81,7 +83,11 @@ export function stepSkipReasons(workflow: PipelineWorkflow, pipelineStatus: Pipe
     } else if (workflow.state === 'declined') {
       reasons.set(step.pid, { kind: 'workflow_declined' });
     } else if ((workflow.state === 'failure' || workflow.state === 'error') && !anyStepFailed) {
-      reasons.set(step.pid, { kind: 'workflow_stopped' });
+      const message = workflow.error?.trim();
+      reasons.set(
+        step.pid,
+        message !== undefined && message !== '' ? { kind: 'workflow_error', message } : { kind: 'workflow_stopped' },
+      );
     } else {
       reasons.set(step.pid, { kind: 'only_on_failure' });
     }

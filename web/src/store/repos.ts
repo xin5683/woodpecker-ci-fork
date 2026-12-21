@@ -22,6 +22,8 @@ export const useRepoStore = defineStore('repos', () => {
 
   const repos: Map<number, Repo> = reactive(new Map());
   const ownedRepoIds = ref<number[]>([]);
+  // Repos on the user's own list, which the user can remove from it.
+  const listedRepoIds = ref<number[]>([]);
   const repoPermissions = new Map<number, { requestedAt: number; request: Promise<RepoPermissions | null> }>();
 
   // Everything the user can see on their linked forges, enabled or not. Kept
@@ -83,7 +85,7 @@ export const useRepoStore = defineStore('repos', () => {
     return request;
   }
 
-  async function loadRepos(all = false, includePublic = false) {
+  async function loadRepos(all = false, includePublic = false, includeHidden = false) {
     const { user } = useConfig();
     const isAuthenticated = !!user;
 
@@ -97,8 +99,11 @@ export const useRepoStore = defineStore('repos', () => {
 
     // The available endpoint does not populate last_pipeline, so pipeline
     // status is only present in the active view.
-    const _ownedRepos = (await (all ? apiClient.getAvailableRepos() : apiClient.getActiveRepos())) ?? [];
-    _ownedRepos.forEach(hydrateRepo);
+    const _ownedRepos =
+      (await (all ? apiClient.getAvailableRepos() : apiClient.getActiveRepos({ includeHidden }))) ?? [];
+    // The list endpoint omits the flag on repos that are shown.
+    _ownedRepos.forEach((repo) => hydrateRepo(all ? repo : { ...repo, hidden: !!repo.hidden }));
+    listedRepoIds.value = all ? [] : _ownedRepos.map((repo) => repo.id);
 
     const displayedRepoIds = new Set(_ownedRepos.map((repo) => repo.id));
 
@@ -167,6 +172,12 @@ export const useRepoStore = defineStore('repos', () => {
     }
   }
 
+  // Removes a repo from the user's list, or shows it again.
+  async function setRepoHidden(repo: Repo, hidden: boolean) {
+    await apiClient.setRepoHidden(repo.id, hidden);
+    setRepo({ ...repo, hidden });
+  }
+
   function resetAvailableRepos() {
     availableRepos.value = null;
   }
@@ -175,6 +186,8 @@ export const useRepoStore = defineStore('repos', () => {
     repos,
     ownedRepos,
     ownedRepoIds,
+    listedRepoIds,
+    setRepoHidden,
     availableRepos,
     isLoadingAvailableRepos,
     getRepo,

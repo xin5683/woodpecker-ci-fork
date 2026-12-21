@@ -26,7 +26,7 @@
 
     <!-- Main pipeline item -->
     <ListItem
-      class="pipeline-row group relative overflow-visible! flex-1 py-2.5! pl-0! pr-2! min-w-0 border-l-0! shadow-none! rounded-none! border-r-0! border-t-0! hover:bg-foreground/5!"
+      class="pipeline-row group relative overflow-visible! flex-1 py-2.5! pl-0! pr-2! min-w-0 border-l-0! shadow-none! rounded-none! border-r-0! border-t-0! dark:bg-transparent! hover:bg-foreground/5!"
       :class="{ 'bg-muted': isSelected, 'pipeline-row--deploy': isDeploy }"
       :data-deploy="isDeploy || undefined"
     >

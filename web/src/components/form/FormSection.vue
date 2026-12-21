@@ -45,5 +45,5 @@ defineProps<{
 
 const open = defineModel<boolean>('open', { default: false });
 
-const TITLE_CLASS = 'shrink-0 text-xs font-medium tracking-wide text-muted-foreground uppercase';
+const TITLE_CLASS = 'ui-label shrink-0 text-xs font-medium text-muted-foreground';
 </script>

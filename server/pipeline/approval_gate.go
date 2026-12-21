@@ -69,6 +69,9 @@ func BlockOnApproval(
 	if err := s.WorkflowUpdate(wf); err != nil {
 		return fmt.Errorf("workflow %d update: %w", workflowID, err)
 	}
+	// Only this transition out of ApprovalNone announces the gate, so each
+	// gate is pushed once, also when the server restarts while it waits.
+	server.Config.Services.Push.WorkflowApprovalWaiting(wf)
 
 	// Mirror to the in-queue task. Best-effort — if the task isn't in the queue
 	// any more (server restart racing with state change) the next poll-cycle

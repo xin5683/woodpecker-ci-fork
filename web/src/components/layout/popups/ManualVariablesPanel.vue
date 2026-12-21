@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="text-xs uppercase tracking-wide text-muted-foreground mb-3">
+    <div class="ui-label text-xs text-muted-foreground mb-3">
       {{ $t('repo.manual_pipeline.variables.heading') }}
     </div>
 

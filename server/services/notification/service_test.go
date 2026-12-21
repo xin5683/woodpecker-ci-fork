@@ -54,7 +54,7 @@ func TestBuildEmailBody_BranchPush(t *testing.T) {
 		Message: "fix something",
 	}
 
-	body := buildEmailBody("https://ci.example.com", repo, pipeline, "main", "")
+	body := buildEmailBody("https://ci.example.com", "", repo, pipeline, "main", "")
 
 	assert.Contains(t, body, ">Branch</td>")
 	assert.Contains(t, body, ">main</td>")
@@ -73,7 +73,7 @@ func TestBuildEmailBody_PullRequest(t *testing.T) {
 		Message: "add feature",
 	}
 
-	body := buildEmailBody("https://ci.example.com", repo, pipeline, "PR #42", "")
+	body := buildEmailBody("https://ci.example.com", "", repo, pipeline, "PR #42", "")
 
 	assert.Contains(t, body, ">Pull Request</td>")
 	assert.Contains(t, body, ">PR #42</td>")
@@ -91,7 +91,7 @@ func TestBuildEmailBody_CommitTruncated(t *testing.T) {
 		Message: "test",
 	}
 
-	body := buildEmailBody("https://ci.example.com", repo, pipeline, "main", "")
+	body := buildEmailBody("https://ci.example.com", "", repo, pipeline, "main", "")
 
 	assert.Contains(t, body, "abcdef12")
 	assert.NotContains(t, body, "abcdef1234567890")
@@ -108,7 +108,7 @@ func TestBuildEmailBody_MessageFirstLine(t *testing.T) {
 		Message: "first line\nsecond line\nthird line",
 	}
 
-	body := buildEmailBody("https://ci.example.com", repo, pipeline, "main", "")
+	body := buildEmailBody("https://ci.example.com", "", repo, pipeline, "main", "")
 
 	assert.Contains(t, body, "first line")
 	assert.NotContains(t, body, "second line")
@@ -125,7 +125,7 @@ func TestBuildEmailBody_UnsubscribeLink(t *testing.T) {
 		Message: "test",
 	}
 
-	body := buildEmailBody("https://ci.example.com", repo, pipeline, "main", "https://ci.example.com/unsubscribe?token=xyz")
+	body := buildEmailBody("https://ci.example.com", "", repo, pipeline, "main", "https://ci.example.com/unsubscribe?token=xyz")
 
 	assert.Contains(t, body, "Unsubscribe")
 	assert.Contains(t, body, "https://ci.example.com/unsubscribe?token=xyz")
@@ -142,7 +142,7 @@ func TestBuildEmailBody_EscapesHTML(t *testing.T) {
 		Message: `<script>alert('xss')</script>`,
 	}
 
-	body := buildEmailBody("https://ci.example.com", repo, pipeline, `feat/<img src=x onerror=alert(1)>`, "")
+	body := buildEmailBody("https://ci.example.com", "", repo, pipeline, `feat/<img src=x onerror=alert(1)>`, "")
 
 	// Raw markup from user-controlled fields must not appear verbatim.
 	assert.NotContains(t, body, "<script>")
@@ -166,7 +166,7 @@ func TestBuildEmailBody_ViewPipelineLink(t *testing.T) {
 		Message: "test",
 	}
 
-	body := buildEmailBody("https://ci.example.com", repo, pipeline, "main", "")
+	body := buildEmailBody("https://ci.example.com", "", repo, pipeline, "main", "")
 
 	assert.Contains(t, body, `href="https://ci.example.com/repos/42/pipeline/123"`)
 	assert.Contains(t, body, "View pipeline")
@@ -193,7 +193,7 @@ func TestBuildEmailBody_AllPREvents(t *testing.T) {
 				Message: "test",
 			}
 
-			body := buildEmailBody("https://ci.example.com", repo, pipeline, "PR #99", "")
+			body := buildEmailBody("https://ci.example.com", "", repo, pipeline, "PR #99", "")
 
 			assert.Contains(t, body, ">Pull Request</td>")
 			assert.Contains(t, body, ">PR #99</td>")
@@ -203,4 +203,14 @@ func TestBuildEmailBody_AllPREvents(t *testing.T) {
 			assert.True(t, strings.Contains(body, "PR #99"))
 		})
 	}
+}
+
+func TestBuildEmailBody_AppLink(t *testing.T) {
+	repo := &model.Repo{ID: 7, FullName: "crowci/crow"}
+	pipeline := &model.Pipeline{Number: 3, Status: model.StatusFailure, Event: model.EventPush, Branch: "main"}
+
+	body := buildEmailBody("https://ci.example.com", "https://crowci.com/o/", repo, pipeline, "main", "")
+
+	assert.Contains(t, body, "https://crowci.com/o/#u=https%3A%2F%2Fci.example.com%2Frepos%2F7%2Fpipeline%2F3")
+	assert.NotContains(t, body, `href="https://ci.example.com/repos/7/pipeline/3"`)
 }

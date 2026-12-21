@@ -73,7 +73,6 @@
         data-testid="pipeline-status-badge"
         >{{ statusLabels[pipeline.status] }}</span
       >
-      <span>{{ `#${pipeline.number}` }}</span>
       <span data-testid="pipeline-event">{{ eventLabel(pipeline.event) }}</span>
       <a
         v-if="pullRequestHref"
@@ -277,12 +276,11 @@
             </template>
             <DropdownMenuSeparator />
             <DropdownMenuLabel
-              class="flex min-w-0 items-center gap-1.5 text-xs font-normal text-muted-foreground"
+              class="flex min-w-0 items-center gap-3 text-xs font-normal text-muted-foreground"
               data-testid="pipeline-meta-compact"
               :title="$t('repo.pipeline.created', { created })"
             >
               <span class="truncate">{{ relativeAge }}</span>
-              <span aria-hidden="true">·</span>
               <span class="flex shrink-0 items-center gap-0.5 tabular-nums"
                 ><Icon name="duration" class="size-3 shrink-0" />{{ duration }}</span
               >

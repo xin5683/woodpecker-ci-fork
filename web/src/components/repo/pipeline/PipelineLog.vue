@@ -13,10 +13,11 @@
     <Card
       class="flex flex-col flex-1 min-h-0 overflow-hidden p-0 relative"
       :class="[logThemeClass, isFullscreen ? 'rounded-none border-0' : '']"
+      :style="logThemeStyle"
     >
       <CardHeader
         data-log-header
-        class="@container/log flex shrink-0 flex-row flex-wrap items-center gap-x-1 gap-y-0 space-y-0 border-b px-2 py-0 max-md:mb-0 md:gap-x-3 md:gap-y-1 md:px-3 md:py-1.5"
+        class="@container/log flex shrink-0 flex-row flex-wrap items-center gap-x-1 gap-y-0 space-y-0 border-b px-2 py-0 mb-0 md:gap-x-3 md:gap-y-1 md:px-3 md:py-1.5"
       >
         <TooltipProvider v-if="!hideStepNavigation">
           <div
@@ -411,7 +412,7 @@
       <!-- Log area with floating scroll buttons wrapper -->
       <CardContent
         v-show="hasLogs && loadedLogs && (log?.length || 0) > 0"
-        class="relative flex-1 min-h-0 md:pb-4 flex flex-col"
+        class="relative flex-1 min-h-0 md:pt-4 md:pb-4 flex flex-col dark:bg-background"
       >
         <!-- Floating search bar -->
         <Transition
@@ -511,7 +512,7 @@
                 <Button
                   variant="outline"
                   size="icon-sm"
-                  class="size-8 rounded-full shadow-lg bg-background dark:bg-background pointer-coarse:size-[44px]"
+                  class="size-8 rounded-pill shadow-lg bg-background dark:bg-background pointer-coarse:size-[44px]"
                   :aria-label="$t('repo.pipeline.actions.log_scroll_to_top')"
                   @click="scrollToTop"
                 >
@@ -529,7 +530,7 @@
                 <Button
                   variant="outline"
                   size="icon-sm"
-                  class="size-8 rounded-full shadow-lg bg-background dark:bg-background pointer-coarse:size-[44px]"
+                  class="size-8 rounded-pill shadow-lg bg-background dark:bg-background pointer-coarse:size-[44px]"
                   :aria-label="$t('repo.pipeline.actions.log_scroll_to_bottom')"
                   @click="scrollToBottom"
                 >
@@ -768,7 +769,7 @@
       </CardContent>
 
       <div v-if="step?.error" class="text-xs flex w-full items-center gap-2 border-t px-3 py-1.5 text-foreground">
-        <span class="border border-destructive rounded-full px-2 py-0.5">{{ step.error }}</span>
+        <span class="border border-destructive rounded-pill px-2 py-0.5">{{ step.error }}</span>
       </div>
     </Card>
 
@@ -848,6 +849,7 @@ import useApiClient from '~/compositions/useApiClient';
 import { useDate } from '~/compositions/useDate';
 import { requiredInject } from '~/compositions/useInjectProvide';
 import useNotifications from '~/compositions/useNotifications';
+import { useTheme } from '~/compositions/useTheme';
 import type { Pipeline, PipelineStep, PipelineWorkflow } from '~/lib/api/types';
 import { commandTrace, findSectionId, groupLogLines } from '~/lib/log-folding';
 import type { LogIssueSeverity } from '~/lib/log-issues';
@@ -1298,6 +1300,7 @@ function isCurrentSearchMatch(line: LogLine): boolean {
 }
 
 const logTheme = useStorage('crow:log-theme', 'auto');
+const { themeVariablesFor } = useTheme();
 const logThemeClass = computed(() => {
   const theme = logTheme.value;
   if (theme === 'light') {
@@ -1306,8 +1309,16 @@ const logThemeClass = computed(() => {
   if (theme === 'dark') {
     return 'log-theme-dark';
   }
-  // 'auto' - no additional class, follows system theme
+  // 'auto' - no additional class, follows the app's color mode
   return '';
+});
+// The log card carries the palette of the theme chosen for its mode, so it can differ from the page around it
+const logThemeStyle = computed(() => {
+  const theme = logTheme.value;
+  if (theme === 'light' || theme === 'dark') {
+    return themeVariablesFor(theme);
+  }
+  return undefined;
 });
 
 const logThemeOptions = computed(() => [

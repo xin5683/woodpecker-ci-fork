@@ -154,7 +154,7 @@ function sortedBy(column: string): false | 'asc' | 'desc' {
 const PROVISION_TIMEOUT_SECONDS = 300;
 
 function providerSummary(autoscaler: Autoscaler): string {
-  return [autoscaler.provider, autoscaler.region, autoscaler.instance_type].filter(Boolean).join(' · ');
+  return [autoscaler.provider, autoscaler.region, autoscaler.instance_type].filter(Boolean).join(', ');
 }
 
 // Check if pending agents have been pending for longer than the timeout

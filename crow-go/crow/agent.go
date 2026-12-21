@@ -1,6 +1,9 @@
 package crow
 
-import "fmt"
+import (
+	"fmt"
+	"net/url"
+)
 
 const (
 	pathAgents     = "%s/api/v1/agents"
@@ -59,8 +62,9 @@ func (c *client) AgentTasksList(agentID int64) ([]*Task, error) {
 // OrgAgentList returns a list of all agents for an organization.
 func (c *client) OrgAgentList(orgID int64, opt ListOptions) ([]*Agent, error) {
 	out := make([]*Agent, 0, 5)
-	uri := fmt.Sprintf(pathOrgAgents+"?page=%d&perPage=%d", c.addr, orgID, opt.Page, opt.PerPage)
-	return out, c.get(uri, &out)
+	uri, _ := url.Parse(fmt.Sprintf(pathOrgAgents, c.addr, orgID))
+	uri.RawQuery = opt.getURLQuery().Encode()
+	return out, c.get(uri.String(), &out)
 }
 
 // OrgAgentCreate creates a new organization-scoped agent.

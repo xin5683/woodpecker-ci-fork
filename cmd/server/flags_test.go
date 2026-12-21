@@ -4,12 +4,14 @@ import (
 	"context"
 	"io"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/urfave/cli/v3"
 
 	"codefloe.com/crowci/crow/v7/server"
+	"codefloe.com/crowci/crow/v7/server/store"
 )
 
 // The --logs-duration-keep flag (WOODPECKER_DEFAULT_LOGS_KEEP_DURATION /
@@ -159,6 +161,98 @@ func TestSetupTrustedProxies(t *testing.T) {
 			}
 			require.NoError(t, setupErr)
 			assert.Equal(t, tc.want, server.Config.Server.TrustedProxies)
+		})
+	}
+}
+
+func TestDBPoolOpts(t *testing.T) {
+	tests := []struct {
+		name         string
+		args         []string
+		env          map[string]string
+		wantOpen     int
+		wantIdle     int
+		wantLifetime time.Duration
+		wantIdleTime time.Duration
+	}{
+		{
+			name:         "defaults keep idle connections and reuse them for minutes",
+			wantOpen:     100,
+			wantIdle:     100,
+			wantLifetime: 30 * time.Minute,
+			wantIdleTime: 5 * time.Minute,
+		},
+		{
+			name:         "idle pool follows the open pool",
+			args:         []string{"--db-max-open-connections", "60"},
+			wantOpen:     60,
+			wantIdle:     60,
+			wantLifetime: 30 * time.Minute,
+			wantIdleTime: 5 * time.Minute,
+		},
+		{
+			name: "explicit values win",
+			env: map[string]string{
+				"CROW_DATABASE_MAX_CONNECTIONS":          "60",
+				"CROW_DATABASE_IDLE_CONNECTIONS":         "0",
+				"CROW_DATABASE_CONNECTION_MAX_LIFETIME":  "1h",
+				"CROW_DATABASE_CONNECTION_MAX_IDLE_TIME": "10m",
+			},
+			wantOpen:     60,
+			wantIdle:     0,
+			wantLifetime: time.Hour,
+			wantIdleTime: 10 * time.Minute,
+		},
+		{
+			name:         "deprecated connection timeout still sets the lifetime",
+			env:          map[string]string{"CROW_DATABASE_CONNECTION_TIMEOUT": "3s"},
+			wantOpen:     100,
+			wantIdle:     100,
+			wantLifetime: 3 * time.Second,
+			wantIdleTime: 5 * time.Minute,
+		},
+		{
+			name:         "new lifetime name wins over the deprecated one",
+			env:          map[string]string{"CROW_DATABASE_CONNECTION_TIMEOUT": "3s", "CROW_DATABASE_CONNECTION_MAX_LIFETIME": "1h"},
+			wantOpen:     100,
+			wantIdle:     100,
+			wantLifetime: time.Hour,
+			wantIdleTime: 5 * time.Minute,
+		},
+		{
+			name:         "deprecated flag name is an alias",
+			args:         []string{"--db-max-connection-timeout", "10s"},
+			wantOpen:     100,
+			wantIdle:     100,
+			wantLifetime: 10 * time.Second,
+			wantIdleTime: 5 * time.Minute,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+
+			var got store.DBOpts
+			cmd := &cli.Command{
+				Name:  "crow-server",
+				Flags: databasePoolFlags(),
+				Action: func(_ context.Context, c *cli.Command) error {
+					got = dbPoolOpts(c)
+					return nil
+				},
+				Writer:    io.Discard,
+				ErrWriter: io.Discard,
+			}
+			require.NoError(t, cmd.Run(context.Background(), append([]string{"crow-server"}, tt.args...)))
+
+			assert.Equal(t, tt.wantOpen, got.MaxOpenConns)
+			assert.Equal(t, tt.wantIdle, got.MaxIdleConns)
+			assert.Equal(t, tt.wantLifetime, got.ConnMaxLifetime)
+			assert.Equal(t, tt.wantIdleTime, got.ConnMaxIdleTime)
+			assert.True(t, got.Metrics)
 		})
 	}
 }

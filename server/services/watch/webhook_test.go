@@ -48,7 +48,11 @@ func (f *fakeSender) Send(_ context.Context, hook *model.NotifyWebhook, msg *not
 }
 
 func hook(id int64, trigger model.WebhookEvent, target string, events ...model.NotificationEvent) *model.NotifyWebhook {
-	return &model.NotifyWebhook{ID: id, RepoID: 1, Enabled: true, TriggerEvent: trigger, Target: target, Events: events}
+	var triggers model.JSONSliceWebhookEvent
+	if trigger != "" {
+		triggers = model.JSONSliceWebhookEvent{trigger}
+	}
+	return &model.NotifyWebhook{ID: id, RepoID: 1, Enabled: true, TriggerEvents: triggers, Target: target, Events: events}
 }
 
 func TestPipelineFinished_WebhookWithoutWatches(t *testing.T) {
@@ -98,4 +102,43 @@ func TestPipelineFinished_NoWebhooksNoWatchesNoWrites(t *testing.T) {
 	st.EXPECT().NotifyWebhookListForRepo(svcRepo).Return([]*model.NotifyWebhook{hook(1, model.EventPush, "dev", model.NotificationEventFailure)}, nil)
 	svc := NewService(st, nil, "https://ci", "secret", WithWebhooks(&fakeSender{}))
 	assert.NoError(t, svc.PipelineFinished(t.Context(), svcRepo, finishedPipeline(1, model.StatusFailure, wf("a", model.StatusFailure))))
+}
+
+func pullPipeline(status model.StatusValue) *model.Pipeline {
+	p := finishedPipeline(3, status, wf("a", status))
+	p.Event, p.Ref, p.Title = model.EventPull, "refs/pull/9/head", "Update dependency"
+	return p
+}
+
+func TestPipelineFinished_PullRequestWebhooks(t *testing.T) {
+	st := smocks.NewMockStore(t)
+	sender := &fakeSender{status: 204}
+	st.EXPECT().NotifyWebhookListForRepo(svcRepo).Return([]*model.NotifyWebhook{
+		hook(1, "", "", model.NotificationEventFailure),
+		hook(2, model.EventPull, "", model.NotificationEventFailure),
+		hook(3, model.EventPull, "main", model.NotificationEventSuccess),
+		hook(4, model.EventPull, "dev", model.NotificationEventFailure),
+		hook(5, model.EventPull, "main", model.NotificationEventFailure),
+	}, nil)
+	st.EXPECT().NotifyWebhookClaimSend(int64(2), "300:failure").Return(true, nil).Once()
+	st.EXPECT().NotifyWebhookClaimSend(int64(5), "300:failure").Return(false, nil).Once()
+	st.EXPECT().NotifyWebhookSetDelivery(int64(2), mock.Anything, 204, "").Return(nil).Once()
+
+	svc := NewService(st, nil, "https://ci", "secret", WithWebhooks(sender))
+	assert.NoError(t, svc.PipelineFinished(t.Context(), svcRepo, pullPipeline(model.StatusFailure)))
+	assert.Equal(t, []sent{{2, string(model.StatusFailure)}}, sender.sent, "webhook 5 had sent this outcome already")
+}
+
+func TestPipelineFinished_PullRequestKeepsNoState(t *testing.T) {
+	st := smocks.NewMockStore(t)
+	sender := &fakeSender{status: 204}
+	st.EXPECT().NotifyWebhookListForRepo(svcRepo).Return([]*model.NotifyWebhook{
+		hook(1, model.EventPull, "", model.NotificationEventSuccess),
+	}, nil)
+	st.EXPECT().NotifyWebhookClaimSend(int64(1), "300:success").Return(true, nil).Once()
+	st.EXPECT().NotifyWebhookSetDelivery(int64(1), mock.Anything, 204, "").Return(nil).Once()
+
+	svc := NewService(st, nil, "https://ci", "secret", WithWebhooks(sender))
+	assert.NoError(t, svc.PipelineFinished(t.Context(), svcRepo, pullPipeline(model.StatusSuccess)))
+	assert.Equal(t, []sent{{1, string(model.StatusSuccess)}}, sender.sent)
 }

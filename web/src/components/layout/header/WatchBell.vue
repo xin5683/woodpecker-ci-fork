@@ -75,7 +75,7 @@
           >
             <span class="truncate text-sm font-medium">{{ item.repo_full_name }}</span>
             <span class="truncate text-xs text-muted-foreground">
-              {{ `${watchLabel(item.watch.event, item.watch.target)} · #${item.latest_pipeline.number}` }}
+              {{ `${watchLabel(item.watch.event, item.watch.target)}, #${item.latest_pipeline.number}` }}
             </span>
             <span class="truncate text-xs text-destructive">{{
               failedNames(item, $t('user.watching.config_error'))

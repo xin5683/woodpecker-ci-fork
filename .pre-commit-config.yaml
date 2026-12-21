@@ -5,8 +5,7 @@ repos:
     hooks:
       - id: check-hooks-apply
       - id: check-useless-excludes
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v6.0.0
+  - repo: builtin
     hooks:
       - id: end-of-file-fixer
       - id: trailing-whitespace
@@ -17,7 +16,7 @@ repos:
     hooks:
       - id: golangci-lint
   - repo: https://github.com/igorshubovych/markdownlint-cli
-    rev: v0.50.0
+    rev: v0.50.1
     hooks:
       - id: markdownlint
   - repo: https://github.com/hadolint/hadolint
@@ -63,3 +62,9 @@ repos:
         pass_filenames: false
         files: \.(go|mod|sum)$
         stages: [pre-push]
+      # CI installs with --frozen-lockfile, so a package.json change without a matching bun.lock fails there.
+      - id: bun-lockfile
+        name: bun.lock matches package.json
+        entry: sh -c 'for f in "$@"; do bun install --frozen-lockfile --lockfile-only --cwd "$(dirname "$f")" >/dev/null || exit 1; done' --
+        language: system
+        files: ^(docs|web)/(package\.json|bun\.lock)$

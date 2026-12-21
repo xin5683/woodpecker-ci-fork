@@ -175,6 +175,7 @@ func TestHandleAuth(t *testing.T) {
 		// updateRepoPermissions iterates all linked forges
 		_store.On("UserForgeList", mock.Anything).Return([]*model.UserForge{{ForgeID: 1, AccessToken: "token"}}, nil)
 		_forge.On("Repos", mock.Anything, mock.Anything).Return(nil, nil)
+		_store.On("PermResetMembership", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
 		api.HandleAuth(c)
 
@@ -267,6 +268,7 @@ func TestHandleAuth(t *testing.T) {
 		// updateRepoPermissions iterates all linked forges
 		_store.On("UserForgeList", mock.Anything).Return([]*model.UserForge{{ForgeID: 1, AccessToken: "token"}}, nil)
 		_forge.On("Repos", mock.Anything, mock.Anything).Return(nil, nil)
+		_store.On("PermResetMembership", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
 		api.HandleAuth(c)
 
@@ -370,6 +372,7 @@ func TestHandleAuth(t *testing.T) {
 		// updateRepoPermissions iterates all linked forges
 		_store.On("UserForgeList", mock.Anything).Return([]*model.UserForge{{ForgeID: 1, AccessToken: "token"}}, nil)
 		_forge.On("Repos", mock.Anything, mock.Anything).Return(nil, nil)
+		_store.On("PermResetMembership", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
 		api.HandleAuth(c)
 
@@ -410,6 +413,7 @@ func TestHandleAuth(t *testing.T) {
 		// updateRepoPermissions iterates all linked forges
 		_store.On("UserForgeList", mock.Anything).Return([]*model.UserForge{{ForgeID: 1, AccessToken: "token"}}, nil)
 		_forge.On("Repos", mock.Anything, mock.Anything).Return(nil, nil)
+		_store.On("PermResetMembership", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
 		api.HandleAuth(c)
 
@@ -450,6 +454,7 @@ func TestHandleAuth(t *testing.T) {
 		// updateRepoPermissions iterates all linked forges
 		_store.On("UserForgeList", mock.Anything).Return([]*model.UserForge{{ForgeID: 1, AccessToken: "token"}}, nil)
 		_forge.On("Repos", mock.Anything, mock.Anything).Return(nil, nil)
+		_store.On("PermResetMembership", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
 		api.HandleAuth(c)
 
@@ -504,6 +509,7 @@ func TestHandleAuth(t *testing.T) {
 		})).Return(nil)
 		_store.On("UserForgeList", int64(42)).Return([]*model.UserForge{{ForgeID: 1, AccessToken: "at"}}, nil)
 		_forge.On("Repos", mock.Anything, mock.Anything).Return(nil, nil)
+		_store.On("PermResetMembership", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
 		c.Request.AddCookie(stateCookie)
 
@@ -558,6 +564,7 @@ func TestHandleAuth(t *testing.T) {
 		})).Return(nil)
 		_store.On("UserForgeList", int64(42)).Return([]*model.UserForge{{ForgeID: 1, AccessToken: "at"}}, nil)
 		_forge.On("Repos", mock.Anything, mock.Anything).Return(nil, nil)
+		_store.On("PermResetMembership", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
 		c.Request.AddCookie(stateCookie)
 
@@ -616,6 +623,7 @@ func TestHandleAuth(t *testing.T) {
 		})).Return(nil)
 		_store.On("UserForgeList", int64(42)).Return([]*model.UserForge{primary}, nil)
 		_forge.On("Repos", mock.Anything, mock.Anything).Return(nil, nil)
+		_store.On("PermResetMembership", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
 		c.Request.AddCookie(stateCookie)
 
@@ -989,6 +997,7 @@ func TestHandleAuthStateCookie(t *testing.T) {
 			_store.On("UpdateUser", mock.Anything).Return(nil)
 			_store.On("UserForgeList", mock.Anything).Return([]*model.UserForge{{ForgeID: 2, AccessToken: "token"}}, nil)
 			_forge.On("Repos", mock.Anything, mock.Anything).Return(nil, nil)
+			_store.On("PermResetMembership", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 		}
 
 		api.HandleAuth(c)

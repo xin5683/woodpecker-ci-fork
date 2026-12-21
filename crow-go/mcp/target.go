@@ -168,6 +168,9 @@ func (r *Registry) Resolve(ctx context.Context, in TargetInput, d Discoverer) (*
 // Pipelines, since those carry the pipeline identity; explicit instance+repo
 // input leaves Pipelines empty.
 func (r *Registry) ResolveRepo(ctx context.Context, in TargetInput, d Discoverer) (*Resolved, error) {
+	if r.setupErr != nil {
+		return nil, r.setupErr
+	}
 	switch {
 	case in.URL != "":
 		return r.resolveURL(in.URL)

@@ -5,7 +5,8 @@
 
 @source './**/*.css';
 
-@custom-variant dark (&:is(.dark *));
+/* The log view can pin its own mode (log-theme-light/-dark), which wins over the page's mode inside it. */
+@custom-variant dark (&:is(.dark *, .log-theme-dark, .log-theme-dark *):where(:not(.log-theme-light, .log-theme-light *)));
 
 /* Geist - self-hosted variable font, with serifed I (ss05) and tabular numbers baked in */
 @font-face {
@@ -39,6 +40,9 @@
 
   /* Serif font */
   --font-serif: Georgia, Cambria, 'Times New Roman', Times, serif;
+
+  /* Buttons, tabs, group labels and table heads. A theme may give them their own face (ThemeStyle.fontLabel). */
+  --font-label: var(--font-sans);
 
   /* Monospace font for code and logs */
   --font-mono: 'JetBrains Mono', 'Consolas', 'Monaco', 'Courier New', monospace;
@@ -75,10 +79,13 @@
 }
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  /* Scaled from the theme's base radius, so a square theme (0px) squares every step. */
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) * 1.5);
+  /* A pill in rounded themes, square in a square theme */
+  --radius-pill: calc(var(--radius) * 1000);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -106,6 +113,7 @@
   --color-status-running: var(--status-running);
   --color-status-neutral: var(--status-neutral);
   --color-status-declined: var(--status-declined);
+  --color-mark: var(--mark);
   --color-tint-failure: var(--tint-failure);
   --color-tint-warning: var(--tint-warning);
   --color-border: var(--border);
@@ -179,7 +187,9 @@
 }
 
 :root,
-.dark {
+.dark,
+.log-theme-light,
+.log-theme-dark {
   /* Derived from the foreground so every theme gets a visible pill in both modes. */
   --code-inline: color-mix(in oklab, var(--foreground) 10%, transparent);
 
@@ -191,13 +201,23 @@
   --tint-warning: color-mix(in srgb, var(--graph-waiting) 9%, var(--card));
 }
 
-.dark {
+.dark,
+.log-theme-dark {
   --tint-failure: color-mix(in srgb, var(--graph-failed) 7%, var(--card));
   --tint-warning: color-mix(in srgb, var(--graph-waiting) 10%, var(--card));
   --surface-raised: color-mix(in oklab, var(--card) 92%, var(--foreground));
 }
 
+/* Shape and label style come from the page's theme, so a log pane in another palette keeps them. */
 :root {
+  --radius: 0.5rem;
+  --label-case: none;
+  --label-tracking: 0em;
+  --mark-display: none;
+}
+
+:root,
+.log-theme-light {
   /* Teal is brand/action; blue is navigation. Status colours never inherit primary. */
   --link: #1d4ed8;
   --status-failure: #b91c1c;
@@ -206,8 +226,8 @@
   --status-running: #075985;
   --status-neutral: #475569;
   --status-declined: #6b21a8;
+  --mark: var(--primary);
 
-  --radius: 0.5rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.147 0.004 49.25);
   --card: oklch(1 0 0);
@@ -243,17 +263,21 @@
   --success: #15803d;
   --warning: #854d0e;
   --info: #1d4ed8;
-  --graph-running: #2563eb;
-  --graph-failed: #dc2626;
-  --graph-warning: #a16207;
-  --graph-waiting: #d97706;
-  --graph-passed: #3d7a5c;
-  --graph-cancelled: #6b7280;
-  --graph-pending: #6b7280;
-  --graph-skipped: #6b7280;
+  /* The pipeline graph draws the theme's status colours, so it matches lists, tasks and logs. */
+  --graph-running: var(--status-running);
+  --graph-failed: var(--status-failure);
+  --graph-warning: var(--status-warning);
+  --graph-waiting: var(--status-warning);
+  --graph-passed: var(--status-success);
+  --graph-cancelled: var(--status-neutral);
+  --graph-pending: var(--status-neutral);
+  --graph-skipped: var(--status-neutral);
+  /* The glyph inside a filled graph icon: light on the dark status fills of light mode. */
+  --graph-glyph: #ffffff;
 }
 
-.dark {
+.dark,
+.log-theme-dark {
   --link: #93c5fd;
   --status-failure: #f87171;
   --status-success: #86b39b;
@@ -297,14 +321,17 @@
   --success: #22c55e;
   --warning: #fbbf24;
   --info: #60a5fa;
-  --graph-running: #3b82f6;
-  --graph-failed: #ef4444;
-  --graph-warning: #eab308;
-  --graph-waiting: #f59e0b;
-  --graph-passed: #5f9279;
-  --graph-cancelled: #8b95a5;
-  --graph-pending: #8b95a5;
-  --graph-skipped: #8b95a5;
+  /* The pipeline graph draws the theme's status colours, so it matches lists, tasks and logs. */
+  --graph-running: var(--status-running);
+  --graph-failed: var(--status-failure);
+  --graph-warning: var(--status-warning);
+  --graph-waiting: var(--status-warning);
+  --graph-passed: var(--status-success);
+  --graph-cancelled: var(--status-neutral);
+  --graph-pending: var(--status-neutral);
+  --graph-skipped: var(--status-neutral);
+  /* Dark mode status fills are light, so their glyphs take a fixed deep ink that holds under page overrides. */
+  --graph-glyph: #04101d;
 }
 
 @layer base {
@@ -320,6 +347,27 @@
   ::placeholder {
     color: var(--muted-foreground);
     opacity: 1;
+  }
+}
+
+/* The label face of the theme: buttons, tabs, group labels and table heads. */
+@utility ui-label {
+  font-family: var(--font-label);
+  text-transform: var(--label-case);
+  letter-spacing: var(--label-tracking);
+  font-kerning: normal;
+}
+
+/* A small square brand mark before a label, shown only by themes that turn marks on. */
+@utility brand-mark {
+  &::before {
+    content: '';
+    display: var(--mark-display);
+    flex-shrink: 0;
+    width: 0.375rem;
+    height: 0.375rem;
+    margin-inline-end: 0.5rem;
+    background-color: var(--mark);
   }
 }
 
@@ -507,4 +555,19 @@
   [data-slot$='-overlay'][data-state='open'] ~ [data-slot$='-overlay'] {
     background-color: transparent;
   }
+}
+
+.log-theme-light {
+  color-scheme: light;
+}
+
+.log-theme-dark {
+  color-scheme: dark;
+}
+
+/* Page changes cross-fade through the View Transitions API (lib/route-view-transitions.ts) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 150ms;
+  animation-timing-function: ease-out;
 }

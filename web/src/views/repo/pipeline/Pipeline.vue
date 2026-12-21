@@ -102,18 +102,8 @@
               </TooltipProvider>
             </div>
 
-            <div v-if="pipeline!.errors?.some((e) => !e.is_warning)" class="w-full mb-auto p-4">
-              <Panel>
-                <div class="flex flex-col items-center gap-4 text-center">
-                  <Icon name="status-error" class="h-16 w-16 text-destructive" size="1.5rem" />
-                  <span class="text-xl">{{ $t('repo.pipeline.we_got_some_errors') }}</span>
-                  <Button variant="destructive" as-child>
-                    <router-link :to="{ name: 'repo-pipeline-errors' }">{{
-                      $t('repo.pipeline.show_errors')
-                    }}</router-link>
-                  </Button>
-                </div>
-              </Panel>
+            <div v-if="blockingErrors.length > 0" class="w-full mb-auto p-4">
+              <PipelineErrorsNotice :errors="blockingErrors" />
             </div>
             <div v-else-if="showPipelineApprovalPanel" class="w-full mb-auto p-4">
               <PipelineApprovalPanel />
@@ -178,16 +168,8 @@
     <!-- Mobile Layout -->
     <div class="flex md:hidden flex-col flex-1 min-h-0 overflow-hidden">
       <!-- Error/Blocked/Declined states -->
-      <div v-if="pipeline!.errors?.some((e) => !e.is_warning)" class="p-4 flex-1">
-        <Panel>
-          <div class="flex flex-col items-center gap-4 text-center">
-            <Icon name="status-error" class="h-16 w-16 text-destructive" size="1.5rem" />
-            <span class="text-xl">{{ $t('repo.pipeline.we_got_some_errors') }}</span>
-            <Button variant="destructive" as-child>
-              <router-link :to="{ name: 'repo-pipeline-errors' }">{{ $t('repo.pipeline.show_errors') }}</router-link>
-            </Button>
-          </div>
-        </Panel>
+      <div v-if="blockingErrors.length > 0" class="p-4 flex-1">
+        <PipelineErrorsNotice :errors="blockingErrors" />
       </div>
       <div v-else-if="showPipelineApprovalPanel" class="p-4 flex-1">
         <PipelineApprovalPanel />
@@ -332,6 +314,7 @@ import IconButton from '~/components/atomic/IconButton.vue';
 import Container from '~/components/layout/Container.vue';
 import PageState from '~/components/layout/PageState.vue';
 import Panel from '~/components/layout/Panel.vue';
+import PipelineErrorsNotice from '~/components/repo/pipeline/PipelineErrorsNotice.vue';
 import PipelineBodySkeleton from '~/components/repo/pipeline/PipelineBodySkeleton.vue';
 import { findFirstFailedStep, findFirstRunningStep } from '~/components/repo/pipeline/failed-step';
 import PipelineApprovalPanel from '~/components/repo/pipeline/PipelineApprovalPanel.vue';
@@ -370,6 +353,7 @@ const i18n = useI18n();
 const pipelineStore = usePipelineStore();
 
 const pipeline = requiredInject('pipeline');
+const blockingErrors = computed(() => pipeline.value?.errors?.filter((e) => !e.is_warning) ?? []);
 const repo = requiredInject('repo');
 const repoPermissions = requiredInject('repo-permissions');
 const load = requiredInject('pipeline-load');

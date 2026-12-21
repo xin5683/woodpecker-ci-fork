@@ -31,6 +31,7 @@ type ManualVariable struct {
 	Options     []string `json:"options,omitempty"`
 	Default     string   `json:"default,omitempty"`
 	Required    bool     `json:"required,omitempty"`
+	Pattern     string   `json:"pattern,omitempty"`
 }
 
 // isBuiltinIdent reports whether an identifier refers to built-in CI metadata
@@ -167,6 +168,7 @@ func ExtractManualVariables(data []byte) ([]ManualVariable, error) {
 			Options:     def.Options,
 			Default:     def.Default,
 			Required:    def.Required,
+			Pattern:     def.Pattern,
 		})
 	}
 	for name := range extractedNames {

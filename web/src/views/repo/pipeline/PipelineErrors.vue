@@ -92,6 +92,16 @@
               {{ t('repo.pipeline.quick_fix_secret_event') }}
             </Button>
 
+            <!-- Link to the secret the error is about, in the repo's secret list (admins only) -->
+            <RouterLink
+              v-if="repoPermissions.admin && getErrorSecretName(error)"
+              :to="{ name: 'repo-settings-secrets', query: { search: getErrorSecretName(error) } }"
+              class="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+            >
+              <Icon name="secret" class="size-4" />
+              {{ t('repo.pipeline.open_secret', { secretName: getErrorSecretName(error) }) }}
+            </RouterLink>
+
             <!-- Quick link to the repo Privileges & Security settings (admins only) -->
             <RouterLink
               v-if="getTrustedSetting(error) && repoPermissions.admin"
@@ -147,6 +157,7 @@ import type {
 
 import {
   addQuickFixEventToSecret,
+  getErrorSecretName,
   getSecretEventQuickFix,
   resolveScopedSecretForQuickFix,
 } from './pipelineErrorsQuickFix';

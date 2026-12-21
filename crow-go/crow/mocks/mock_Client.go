@@ -5651,6 +5651,57 @@ func (_c *MockClient_RepoRepair_Call) RunAndReturn(run func(repoID int64) error)
 	return _c
 }
 
+// RepoRotateWebhookSecret provides a mock function for the type MockClient
+func (_mock *MockClient) RepoRotateWebhookSecret(repoID int64) error {
+	ret := _mock.Called(repoID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RepoRotateWebhookSecret")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(int64) error); ok {
+		r0 = returnFunc(repoID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockClient_RepoRotateWebhookSecret_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RepoRotateWebhookSecret'
+type MockClient_RepoRotateWebhookSecret_Call struct {
+	*mock.Call
+}
+
+// RepoRotateWebhookSecret is a helper method to define mock.On call
+//   - repoID int64
+func (_e *MockClient_Expecter) RepoRotateWebhookSecret(repoID any) *MockClient_RepoRotateWebhookSecret_Call {
+	return &MockClient_RepoRotateWebhookSecret_Call{Call: _e.mock.On("RepoRotateWebhookSecret", repoID)}
+}
+
+func (_c *MockClient_RepoRotateWebhookSecret_Call) Run(run func(repoID int64)) *MockClient_RepoRotateWebhookSecret_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 int64
+		if args[0] != nil {
+			arg0 = args[0].(int64)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockClient_RepoRotateWebhookSecret_Call) Return(err error) *MockClient_RepoRotateWebhookSecret_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockClient_RepoRotateWebhookSecret_Call) RunAndReturn(run func(repoID int64) error) *MockClient_RepoRotateWebhookSecret_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Secret provides a mock function for the type MockClient
 func (_mock *MockClient) Secret(repoID int64, secret string) (*crow.Secret, error) {
 	ret := _mock.Called(repoID, secret)

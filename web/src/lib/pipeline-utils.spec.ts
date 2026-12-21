@@ -192,7 +192,7 @@ describe('matrixValueColor', () => {
   });
 
   it('returns a hex color from the palette', () => {
-    expect(matrixValueColor('amd64')).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(matrixValueColor('amd64')).toMatch(/^color-mix\(in oklab, #[0-9a-f]{6} 60%, var\(--foreground\)\)$/i);
   });
 });
 

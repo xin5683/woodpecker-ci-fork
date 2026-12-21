@@ -52,6 +52,7 @@
       :is-saving="isSaving"
       :save-error="saveError"
       :is-admin="isAdmin"
+      :scope-editable="scopeEditable"
       @save="handleSave"
       @cancel="dialogOpen = false"
     />
@@ -140,6 +141,8 @@ const description = computed(() =>
 
 const dialogOpen = ref(false);
 const selectedAgent = ref<Agent | null>(null);
+// Only the global endpoints take org_ids: creating with agents:register, editing with agents:write.
+const scopeEditable = computed(() => canRegister.value && (isAdmin.value || !selectedAgent.value));
 const agentToDelete = ref<Agent>();
 const agentDialogRef = ref<InstanceType<typeof AgentDialog> | null>(null);
 

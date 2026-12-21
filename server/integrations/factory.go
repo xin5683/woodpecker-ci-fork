@@ -47,6 +47,9 @@ func (f *DefaultFactory) Create(integration *model.Integration) (Provider, error
 	if !integration.IsActive {
 		return nil, fmt.Errorf("%w: integration '%s' is not active", ErrProviderNotConfigured, integration.Name)
 	}
+	if integration.ConfigUnreadable {
+		return nil, fmt.Errorf("%w: the config of integration '%s' cannot be decrypted, save it again with all credentials", ErrProviderNotConfigured, integration.Name)
+	}
 
 	switch integration.Type {
 	case model.IntegrationTypeVault:

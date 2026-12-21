@@ -35,6 +35,7 @@
     "is_failing": "{name} is failing",
     "open_failing": "Open the latest failing run of {name}",
     "failing_count": "{count} failing",
+    "dismiss_failing": "Dismiss until something else fails",
     "failing_now": "Failing now",
     "rerun_started": "Pipeline #{number} started",
     "open_run": "Open",
@@ -116,8 +117,12 @@
     },
     "filter": {
       "show_all": "Show only repositories with access",
-      "show_public": "Show all public repositories"
+      "show_public": "Show all public repositories",
+      "show_hidden": "Show removed repositories"
     },
+    "hidden_badge": "Removed",
+    "hidden_notify": "{repo} was removed from your list. Turn on \"Show removed repositories\" in the filter to bring it back.",
+    "shown_notify": "{repo} is back in your list.",
     "sort": {
       "alphabetical": "Alphabetical",
       "last_pipeline": "Last pipeline creation",
@@ -328,6 +333,7 @@
       "repair_repo": "Could not repair the repository",
       "repair_repos": "Could not repair the repositories",
       "reset_token": "Could not reset the token",
+      "rotate_webhook_secret": "Could not rotate the webhook secret",
       "restart_agent": "Could not restart the agent",
       "restart_agents": "Could not restart the agents",
       "restart_pipeline": "Could not restart pipeline #{number}",
@@ -461,7 +467,8 @@
         "value": "Variable value",
         "select": "Select a value",
         "required": "*",
-        "used_by": "Used by: {workflows}"
+        "used_by": "Used by: {workflows}",
+        "pattern_mismatch": "The value must match the pattern {pattern}"
       }
     },
     "deploy_pipeline": {
@@ -488,6 +495,8 @@
     "add_desc": "Activate a repository from your forge to start building pipelines.",
     "pin": "Pin repository",
     "unpin": "Unpin repository",
+    "hide_from_list": "Remove from list",
+    "show_in_list": "Show in list again",
     "disable": "Disable repository",
     "user_none": "This organization/user has no repositories yet",
     "notify_text_not_allowed": "Missing permissions. You are either not logged in, your access token has expired or you do not have access to the repository.",
@@ -784,6 +793,13 @@
           "repair": "Recreate forge webhook",
           "desc": "Registers the webhook on the forge again. Use it when pipelines stop being triggered.",
           "notify_text_success": "Repository successfully repaired "
+        },
+        "rotate_webhook_secret": {
+          "rotate": "Rotate webhook secret",
+          "desc": "Replaces the secret in the webhook URL and registers the webhook on the forge again. Use it when the webhook URL has leaked.",
+          "confirm_title": "Rotate the webhook secret of {name}?",
+          "confirm_desc": "The current webhook URL stops working at once. If the forge refuses the new webhook, recreate the forge webhook to receive events again.",
+          "notify_text_success": "Webhook secret rotated"
         },
         "disable": {
           "disable": "Disable repository",
@@ -1117,8 +1133,9 @@
       "quick_fix_secret_event_invalid_scope": "This secret scope cannot be updated from the quick fix.",
       "quick_fix_secret_event_saved": "Updated {secretName}. Rerun the pipeline to apply the new event filter.",
       "open_privileges_settings": "Open privileges & security settings",
+      "open_secret": "Open secret {secretName}",
       "show_errors": "Show errors",
-      "we_got_some_errors": "Oh no, an error occurred!",
+      "errors_notice_title": "The pipeline could not be built | The pipeline could not be built, {count} errors",
       "duration": "Pipeline duration",
       "created": "Created: {created}",
       "previous_step": "Previous step",
@@ -1234,6 +1251,7 @@
         "workflow_skipped": "Skipped because its workflow was skipped",
         "workflow_declined": "Skipped because approval was declined",
         "workflow_stopped": "Skipped because the workflow stopped early",
+        "workflow_error": "Skipped because the workflow stopped: {error}",
         "only_on_failure": "Skipped because it runs only on failure"
       },
       "skip_note": {
@@ -1243,6 +1261,7 @@
         "workflow_skipped": "{steps} skipped because the workflow was skipped",
         "workflow_declined": "{steps} skipped because approval was declined",
         "workflow_stopped": "{steps} skipped because the workflow stopped early",
+        "workflow_error": "{steps} skipped because the workflow stopped: {error}",
         "only_on_failure": "{steps} skipped because they run only on failure"
       }
     }
@@ -1869,7 +1888,7 @@
         "pipeline_steps_width": "Pipeline steps panel width",
         "split_ratio_range": "% (range: 25-50)",
         "log_theme": "Log view theme",
-        "log_theme_system": "Follow system theme",
+        "log_theme_system": "Same as color mode",
         "log_theme_light": "Light",
         "log_theme_dark": "Dark",
         "auto_follow": "Auto-follow running steps",
@@ -1913,6 +1932,7 @@
         "primary": "Primary",
         "unlink": "Unlink",
         "reconnect": "Reconnect",
+        "reconnecting": "Reconnecting…",
         "reconnect_success": "Forge connection restored successfully",
         "status_expired": "Expired",
         "no_forges": "No forges linked to your account.",
@@ -2472,8 +2492,9 @@
     "col_actions": "Actions",
     "disabled": "Disabled",
     "never": "Never",
-    "format_host": "{format} · {host}",
-    "trigger_target": "{trigger} · {target}",
+    "format_host": "{format}, {host}",
+    "trigger_target": "{trigger} on {target}",
+    "list_separator": ", ",
     "covers_all": "All pipelines except pull requests",
     "name": "Name",
     "name_placeholder": "Team chat",
@@ -2501,9 +2522,13 @@
       "status_change": "Status changes"
     },
     "events_required": "Select at least one event.",
+    "pull_request_events": "Pull requests send failures and successes, not status changes.",
+    "pull_request_mixed": "Pull requests send failures and successes; status changes cover the other events.",
     "pipelines": "Pipelines",
-    "trigger": "Event",
-    "trigger_all": "All events",
+    "triggers_hint": "Select none to cover every event except pull requests.",
+    "trigger_pull_request": "Pull request",
+    "target_branch": "Target branch",
+    "target_branch_mixed": "Branch, the target branch for pull requests",
     "target_any": "Leave empty for all",
     "enabled": "Enabled",
     "send_test": "Send test message",
@@ -2515,5 +2540,21 @@
     "save_failed": "The notification webhook could not be saved",
     "delete_title": "Delete notification webhook?",
     "delete_confirm": "Crow will stop posting to {name}."
+  },
+  "app_login": {
+    "title": "Sign in to Crow mobile as {login}?",
+    "device": "Device",
+    "scopes": "The app gets a personal access token that can:",
+    "scope_repo_read": "Read pipelines, logs and repositories",
+    "scope_repo_write": "Start, cancel and approve pipelines",
+    "scope_repo_admin": "Manage repository settings, secrets and registries",
+    "scope_user_read": "Read your profile",
+    "revoke_hint": "You can revoke the token at any time under API tokens in your settings.",
+    "approve": "Sign in",
+    "approving": "Signing in…",
+    "done": "Return to the Crow app to finish signing in.",
+    "cancelled": "Sign-in cancelled. You can close this page.",
+    "invalid_request": "This sign-in link is incomplete. Start the sign-in again in the Crow app.",
+    "failed": "The sign-in code could not be created: {error}"
   }
 }

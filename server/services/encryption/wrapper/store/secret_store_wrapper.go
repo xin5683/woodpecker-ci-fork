@@ -52,14 +52,21 @@ func (wrapper *EncryptedSecretStore) EnableEncryption() error {
 	if err != nil {
 		return fmt.Errorf(errMessageTemplateFailedToEnable, err)
 	}
+	changed := 0
 	for _, secret := range secrets {
-		if err := wrapper.encrypt(secret); err != nil {
-			return err
+		encrypted, err := encryptIfPlaintext(wrapper.encryption, &secret.Value, strconv.Itoa(int(secret.ID)))
+		if err != nil {
+			return fmt.Errorf(errMessageTemplateFailedToEncryptSecret, secret.ID, err)
+		}
+		if !encrypted {
+			continue
 		}
 		if err := wrapper._save(secret); err != nil {
 			return err
 		}
+		changed++
 	}
+	logEncryptedOnEnable("secret", changed, len(secrets))
 	log.Info().Msg(logMessageEnablingSecretsEncryptionSuccess)
 	return nil
 }

@@ -15,6 +15,7 @@
 package compiler
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
@@ -66,6 +67,33 @@ func TestSecretAvailable(t *testing.T) {
 		Image: "golang",
 	})
 	assert.EqualError(t, err, `Secret "foo" is not allowed to be used with pipeline event "pull_request"`)
+}
+
+func TestSecretAvailableImageErrorNamesSecret(t *testing.T) {
+	t.Parallel()
+
+	secret := Secret{Name: "ssh_key", AllowedPlugins: []string{"golang"}}
+
+	err := secret.Available("push", &yaml_types.Container{Name: "push", Image: "not-golang"})
+	var imageErr *ErrSecretImageNotAllowed
+	if !errors.As(err, &imageErr) {
+		t.Fatalf("expected ErrSecretImageNotAllowed, got %v", err)
+	}
+	assert.Equal(t, "ssh_key", imageErr.LinkSecretName())
+	assert.EqualError(t, err, `Secret "ssh_key" is not allowed to be used with image "not-golang" by step "push"`)
+
+	err = secret.Available("push", &yaml_types.Container{Image: "golang", Commands: yaml_base_types.StringOrSlice{"echo"}})
+	if !errors.As(err, &imageErr) {
+		t.Fatalf("expected ErrSecretImageNotAllowed, got %v", err)
+	}
+	assert.Equal(t, "ssh_key", imageErr.LinkSecretName())
+
+	secret.External = true
+	err = secret.Available("push", &yaml_types.Container{Name: "push", Image: "not-golang"})
+	if !errors.As(err, &imageErr) {
+		t.Fatalf("expected ErrSecretImageNotAllowed, got %v", err)
+	}
+	assert.Empty(t, imageErr.LinkSecretName())
 }
 
 func TestCompilerCompile(t *testing.T) {

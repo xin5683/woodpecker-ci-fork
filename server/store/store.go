@@ -111,6 +111,9 @@ type Store interface {
 	NotifyWebhookUpdate(w *model.NotifyWebhook) error
 	// NotifyWebhookSetDelivery records the latest delivery attempt of a webhook.
 	NotifyWebhookSetDelivery(id, at int64, status int, errMsg string) error
+	// NotifyWebhookClaimSend records the key of an outcome as sent and reports
+	// whether it was new, so an outcome reported twice is sent once.
+	NotifyWebhookClaimSend(id int64, key string) (bool, error)
 	// NotifyWebhookDelete removes a webhook by ID.
 	NotifyWebhookDelete(id int64) error
 	// NotifyWebhookListRepo returns the webhooks of a repo, without those of its org.
@@ -121,6 +124,19 @@ type Store interface {
 	NotifyWebhookListForRepo(repo *model.Repo) ([]*model.NotifyWebhook, error)
 	// NotifyWebhookListAll returns every webhook.
 	NotifyWebhookListAll() ([]*model.NotifyWebhook, error)
+
+	// Push devices.
+
+	// PushDeviceRegister stores a device for its user, or refreshes it; a token registered for another user moves to this one.
+	PushDeviceRegister(d *model.PushDevice) error
+	// PushDeviceDelete removes a device of a user; a token that does not exist or belongs to another user is not an error.
+	PushDeviceDelete(userID int64, token string) error
+	// PushDeviceDeleteToken removes a device by its token, whichever user it belongs to.
+	PushDeviceDeleteToken(token string) error
+	// PushDeviceListByUser returns the devices of a user.
+	PushDeviceListByUser(userID int64) ([]*model.PushDevice, error)
+	// PushDeviceUserIDs returns the IDs of the users that have at least one device.
+	PushDeviceUserIDs() ([]int64, error)
 
 	// Build caches
 	// ArtifactCreate inserts an artifact; types.ErrConflict when the workflow already has this name.
@@ -298,12 +314,20 @@ type Store interface {
 	RepoListAll(active bool, p *model.ListOptions) ([]*model.Repo, error)
 	// RepoListPublic returns all active public repos (for anonymous browsing)
 	RepoListPublic(p *model.ListOptions) ([]*model.Repo, error)
+	// RepoListMember returns the active repos the user is a member of and has
+	// hidden from their repo list or not
+	RepoListMember(user *model.User, hidden bool) ([]*model.Repo, error)
 	// RepoListByUserAndForge returns all active repos owned by a user from a specific forge
 	RepoListByUserAndForge(userID, forgeID int64) ([]*model.Repo, error)
 
 	// Permissions
 	PermFind(user *model.User, repo *model.Repo) (*model.Perm, error)
 	PermUpsert(perm *model.Perm) error
+	// PermSetHidden hides a repo from the user's repo list or shows it again.
+	PermSetHidden(userID, repoID int64, hidden bool) error
+	// PermResetMembership takes membership away from the user's permissions
+	// for repos of the forge that are not in memberRepoIDs.
+	PermResetMembership(userID, forgeID int64, memberRepoIDs []int64) error
 
 	// Configs
 	ConfigsForPipeline(pipelineID int64) ([]*model.Config, error)
@@ -450,6 +474,12 @@ type Store interface {
 	AgentUpdate(*model.Agent) error
 	// AgentRetire permanently marks an agent unavailable without deleting its record.
 	AgentRetire(agentID int64) error
+	// AgentReserveWorkflow takes one workflow from the agent's lifetime budget
+	// in a single conditional update. It reports false when the budget is
+	// spent. Agents without a budget always succeed.
+	AgentReserveWorkflow(agentID int64) (bool, error)
+	// AgentReleaseWorkflow returns a reservation that delivered no workflow.
+	AgentReleaseWorkflow(agentID int64) error
 	// AgentSetRestartRequested sets or clears the agent's restart request and
 	// drops a queued restart, without touching other columns. AgentUpdate never
 	// writes the restart columns.
@@ -471,6 +501,18 @@ type Store interface {
 	AccessTokenDelete(*model.AccessToken) error
 	AccessTokenUpdateLastUsed(int64, int64) error
 
+	// Mobile app sign-in codes
+	// AppLoginCodeCreate stores a pending app sign-in code.
+	AppLoginCodeCreate(*model.AppLoginCode) error
+	// AppLoginCodeCount counts the codes that expire after now, of all users and of userID.
+	AppLoginCodeCount(userID, now int64) (all, ofUser int64, err error)
+	// AppLoginCodeConsume deletes the code with the given hash and returns it.
+	// Only one caller gets a code; it returns types.RecordNotExist when the code
+	// is unknown, already consumed or expired at now.
+	AppLoginCodeConsume(codeHash string, now int64) (*model.AppLoginCode, error)
+	// AppLoginCodeDeleteExpired removes the codes that expired at or before now.
+	AppLoginCodeDeleteExpired(now int64) error
+
 	// Autoscaler
 	AutoscalerCreate(*model.Autoscaler) error
 	AutoscalerFind(int64) (*model.Autoscaler, error)
@@ -489,6 +531,7 @@ type Store interface {
 	IntegrationListAccessible(userID int64, orgIDs []int64, repoIDs []int64, opts *model.ListOptions) ([]*model.Integration, error)
 	IntegrationCreate(*model.Integration) error
 	IntegrationUpdate(*model.Integration) error
+	IntegrationUpdateConfig(id int64, config string) error
 	IntegrationDelete(*model.Integration) error
 
 	// Maintenance

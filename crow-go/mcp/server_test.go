@@ -79,7 +79,7 @@ func expectURLTarget(client *crow_mocks.MockClient) {
 
 func TestListToolsReadOnly(t *testing.T) {
 	cs := connect(t, crow_mocks.NewMockClient(t), Options{})
-	assert.Equal(t, []string{"get_pipeline", "get_step_logs", "list_instances", "list_pipelines", "wait_for_pipeline"}, toolNames(t, cs))
+	assert.Equal(t, []string{"follow_step_logs", "get_pipeline", "get_step_logs", "list_instances", "list_pipelines", "wait_for_pipeline"}, toolNames(t, cs))
 }
 
 func TestListToolsWithLinter(t *testing.T) {
@@ -267,4 +267,27 @@ func TestGetStepLogsHeaderSanitizesStepName(t *testing.T) {
 
 	out, _ := call(t, cs, "get_step_logs", map[string]any{"url": testURL})
 	assert.Equal(t, 1, strings.Count(out, "</untrusted-log>"), out)
+}
+
+func TestUnconfiguredServerReportsSetupError(t *testing.T) {
+	srv := NewServer(NewUnconfiguredRegistry(errors.New("no instances: add one with `crow server add`")), Options{})
+	st, ct := mcp.NewInMemoryTransports()
+	_, err := srv.Connect(t.Context(), st, nil)
+	require.NoError(t, err)
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil).Connect(t.Context(), ct, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { cs.Close() })
+
+	for _, tc := range []struct {
+		name string
+		args map[string]any
+	}{
+		{"list_instances", nil},
+		{"get_pipeline", map[string]any{"url": testURL}},
+		{"list_pipelines", map[string]any{"instance": "codefloe", "repo": "3"}},
+	} {
+		out, isErr := call(t, cs, tc.name, tc.args)
+		assert.True(t, isErr, tc.name)
+		assert.Contains(t, out, "crow server add", tc.name)
+	}
 }

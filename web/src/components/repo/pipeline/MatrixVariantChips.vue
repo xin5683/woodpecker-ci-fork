@@ -9,7 +9,7 @@
       class="inline-flex max-w-full min-w-0 shrink-0 items-center rounded-none border border-border bg-muted/40 px-1 py-px font-mono leading-tight"
       :title="chip.present ? `${chip.key}=${chip.value}` : undefined"
     >
-      <span class="shrink-0 text-xs text-muted-foreground/70">{{ chip.key }}=</span>
+      <span class="shrink-0 text-xs text-muted-foreground">{{ chip.key }}=</span>
       <span
         v-if="chip.present"
         class="min-w-0 truncate text-xs"

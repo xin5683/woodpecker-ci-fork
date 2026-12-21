@@ -1,15 +1,47 @@
 <template>
   <div class="space-y-8">
     <SettingsSection :title="$t('repo.settings.actions.forge_webhook')">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <p class="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">
-          {{ $t('repo.settings.actions.repair.desc') }}
-        </p>
-        <Button variant="outline" :disabled="isRepairingRepo" @click="repairRepo">
-          <Icon v-if="isRepairingRepo" name="spinner" class="mr-0 h-4 w-4 animate-spin" />
-          <Icon v-else name="ph:arrow-counter-clockwise" class="mr-0 h-4 w-4" />
-          {{ $t('repo.settings.actions.repair.repair') }}
-        </Button>
+      <div class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">
+            {{ $t('repo.settings.actions.repair.desc') }}
+          </p>
+          <Button variant="outline" :disabled="isRepairingRepo" @click="repairRepo">
+            <Icon v-if="isRepairingRepo" name="spinner" class="mr-0 h-4 w-4 animate-spin" />
+            <Icon v-else name="ph:arrow-counter-clockwise" class="mr-0 h-4 w-4" />
+            {{ $t('repo.settings.actions.repair.repair') }}
+          </Button>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">
+            {{ $t('repo.settings.actions.rotate_webhook_secret.desc') }}
+          </p>
+          <AlertDialog v-model:open="showRotateDialog">
+            <AlertDialogTrigger as-child>
+              <Button variant="outline" :disabled="isRotatingWebhookSecret">
+                <Icon v-if="isRotatingWebhookSecret" name="spinner" class="mr-0 h-4 w-4 animate-spin" />
+                <Icon v-else name="ph:key" class="mr-0 h-4 w-4" />
+                {{ $t('repo.settings.actions.rotate_webhook_secret.rotate') }}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent data-testid="repo-rotate-webhook-dialog">
+              <AlertDialogHeader>
+                <AlertDialogTitle class="wrap-anywhere">
+                  {{ $t('repo.settings.actions.rotate_webhook_secret.confirm_title', { name: repo.full_name }) }}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {{ $t('repo.settings.actions.rotate_webhook_secret.confirm_desc') }}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{{ $t('cancel') }}</AlertDialogCancel>
+                <AlertDialogAction data-testid="repo-rotate-webhook-confirm" :action="rotateWebhookSecret">
+                  {{ $t('repo.settings.actions.rotate_webhook_secret.rotate') }}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
       </div>
     </SettingsSection>
 
@@ -127,6 +159,7 @@ const repoStore = useRepoStore();
 
 const repo = requiredInject('repo');
 const showDeleteDialog = ref(false);
+const showRotateDialog = ref(false);
 const deleteConfirmation = ref('');
 const deleteConfirmationInput = ref<ComponentPublicInstance | null>(null);
 const deleteConfirmed = computed(() => deleteConfirmation.value === repo.value.full_name);
@@ -143,6 +176,14 @@ function focusDeleteConfirmation() {
 const { doSubmit: repairRepo, isLoading: isRepairingRepo } = useAsyncAction(async () => {
   await apiClient.repairRepo(repo.value.id);
   notifications.notify({ title: i18n.t('repo.settings.actions.repair.notify_text_success'), type: 'success' });
+});
+
+const { doSubmit: rotateWebhookSecret, isLoading: isRotatingWebhookSecret } = useAsyncAction(async () => {
+  await apiClient.rotateRepoWebhookSecret(repo.value.id);
+  notifications.notify({
+    title: i18n.t('repo.settings.actions.rotate_webhook_secret.notify_text_success'),
+    type: 'success',
+  });
 });
 
 const { doSubmit: deleteRepoAction, isLoading: isDeletingRepo } = useAsyncAction(async () => {

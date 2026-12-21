@@ -235,6 +235,20 @@ func (s storage) RepoList(user *model.User, owned, active bool) ([]*model.Repo, 
 		Scan(context.Background())
 }
 
+// RepoListMember returns the active repos the user is a member of, see
+// model.Perm.Member, that the user has hidden from their repo list or not.
+func (s storage) RepoListMember(user *model.User, hidden bool) ([]*model.Repo, error) {
+	repos := make([]*model.Repo, 0)
+	return repos, s.db.NewSelect().Model(&repos).
+		Join("INNER JOIN perms ON perms.repo_id = repo.id").
+		Where("perms.user_id = ?", user.ID).
+		Where("perms.member = ?", true).
+		Where("perms.hidden = ?", hidden).
+		Where("repo.active = ?", true).
+		Order("full_name ASC").
+		Scan(context.Background())
+}
+
 // RepoListByUserAndForge returns all active repos owned by a user from a specific forge.
 func (s storage) RepoListByUserAndForge(userID, forgeID int64) ([]*model.Repo, error) {
 	repos := make([]*model.Repo, 0)

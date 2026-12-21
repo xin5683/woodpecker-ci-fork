@@ -1,131 +1,150 @@
 import type { ThemeDefinition } from './types';
 
 /**
- * Crow CI default theme
+ * Crow CI default theme, in the devXY brand language shared with crowci.com.
  *
- * Teal primary colors on cool slate (light) and gray (dark) neutrals, the same
- * palette as crowci.com. Teal sits apart from the status colors: failure red,
- * success green, warning amber and running blue.
+ * Light: navy ink (#00172e) and navy primary buttons; white cards and a white sidebar on a pale
+ * canvas (#f6f8fa), with cool hairline rules (#ccd6df) and a blue-grey inset (#e9eef3) for table
+ * heads and code.
+ * Dark: a deliberate navy, not an inverted white: a #00172e page, #062a4d surfaces and a sidebar
+ * a step darker than the page, with light blue (#abcfe0) as the primary.
  *
- * Light: Teal-700 primary (#0f766e) with white text, on slate neutrals (#f1f5f9 page, white
- * surfaces). It is dark enough for 4.5:1 text and for thin lines on white, so focus rings and
- * chart lines use the same color.
- * Dark: Teal-400 primary (#2dd4bf) with dark text, on gray neutrals (#111827 page, #1f2937 surfaces)
+ * Ember (#f24e24) is the `mark` colour, kept to small square marks. Failure red leans to crimson, at least 25 degrees of hue from ember,
+ * so the two never read as the same signal, and running blue is more saturated than the light
+ * blue primary in dark mode.
+ *
+ * Text is Manrope; buttons, tabs, group labels and table heads are Chakra Petch in sentence case,
+ * and corners are square.
  */
 export const crowCiTheme: ThemeDefinition = {
   id: 'crow-ci',
   name: 'Crow CI',
-  description: 'Default Crow CI theme with teal accents',
+  description: 'Default Crow CI theme: navy ink, light blue and hairline rules',
+
+  style: {
+    fontSans:
+      "'Manrope Variable', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji'",
+    fontLabel:
+      "'Chakra Petch', 'Manrope Variable', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    labelCase: 'none',
+    radius: '0px',
+    // Manrope runs lighter than most UI faces at the same weight
+    weightMedium: '600',
+    weightSemibold: '700',
+    marks: true,
+  },
 
   light: {
-    // Backgrounds - slate-100 page with slate-900 text
-    background: '#f1f5f9',
-    foreground: '#0f172a',
+    link: '#083766',
+    statusFailure: '#b3134d',
+    statusSuccess: '#17663f',
+    statusWarning: '#8a4600',
+    statusRunning: '#0b5fa5',
+    statusNeutral: '#4a5d70',
+    statusDeclined: '#6b21a8',
+    mark: '#f24e24',
 
-    // Card - white surfaces on the slate page
+    // A pale canvas, so white cards and the white sidebar stand off it by a step
+    background: '#f6f8fa',
+    foreground: '#00172e',
+
     card: '#ffffff',
-    cardForeground: '#0f172a',
+    cardForeground: '#00172e',
 
-    // Popover - same as card
     popover: '#ffffff',
-    popoverForeground: '#0f172a',
+    popoverForeground: '#00172e',
 
-    // Primary - teal-700 with white text
-    primary: '#0f766e',
+    // Navy buttons with white text
+    primary: '#00172e',
     primaryForeground: '#ffffff',
 
-    // Secondary - slate-200
-    secondary: '#e2e8f0',
-    secondaryForeground: '#0f172a',
+    secondary: '#e6eff5',
+    secondaryForeground: '#00172e',
 
-    // Muted - one step below the page so muted fills stay visible on it; text keeps 4.5:1 on accent
-    muted: '#e9eef4',
-    mutedForeground: '#5a687d',
+    // The inset of table heads, code and the sidebar; its text keeps 4.5:1 on it
+    muted: '#e9eef3',
+    mutedForeground: '#4a5d70',
 
-    // Accent - neutral slate hover/active state
-    accent: '#e2e8f0',
-    accentForeground: '#0f172a',
+    accent: '#e6eff5',
+    accentForeground: '#00172e',
 
-    // Destructive - red-600
-    destructive: '#dc2626',
+    destructive: '#b3134d',
     destructiveForeground: '#ffffff',
 
-    // Borders - slate-200 hairlines, inputs and outline buttons slate-400 so controls stand out
-    border: '#e2e8f0',
-    input: '#94a3b8',
-    ring: '#0f766e',
+    // Hairlines inside the page; inputs and outline buttons reach 3:1 on white
+    border: '#ccd6df',
+    input: '#7d8fa0',
+    ring: '#00172e',
 
-    // Charts - teal first, then the codefloe-tide accent palette
-    chart1: '#0f766e',
-    chart2: '#c96a00',
-    chart3: '#2563eb',
-    chart4: '#ca8a04',
-    chart5: '#9333ea',
+    chart1: '#0b4f8a',
+    chart2: '#c25a00',
+    chart3: '#5b8fb0',
+    chart4: '#9a7b00',
+    chart5: '#7c3aed',
 
-    // Sidebar - white, like the codefloe navbar
     sidebar: '#ffffff',
-    sidebarForeground: '#0f172a',
-    sidebarPrimary: '#0f766e',
+    sidebarForeground: '#00172e',
+    sidebarPrimary: '#00172e',
     sidebarPrimaryForeground: '#ffffff',
-    sidebarAccent: '#e2e8f0',
-    sidebarAccentForeground: '#0f172a',
-    sidebarBorder: '#e2e8f0',
-    sidebarRing: '#0f766e',
+    sidebarAccent: '#e6eff5',
+    sidebarAccentForeground: '#00172e',
+    sidebarBorder: '#ccd6df',
+    sidebarRing: '#00172e',
   },
 
   dark: {
-    // Backgrounds - gray-900 page with gray-50 text
-    background: '#111827',
-    foreground: '#f9fafb',
+    link: '#cfe4ef',
+    statusFailure: '#ff84a0',
+    statusSuccess: '#7fd1a8',
+    statusWarning: '#f5c35b',
+    statusRunning: '#66b2ff',
+    statusNeutral: '#a6b8c8',
+    statusDeclined: '#d6b8ff',
+    mark: '#f24e24',
 
-    // Card - gray-800 surfaces
-    card: '#1f2937',
-    cardForeground: '#f9fafb',
+    background: '#00172e',
+    foreground: '#f4f6f8',
 
-    // Popover - same as card
-    popover: '#1f2937',
-    popoverForeground: '#f9fafb',
+    card: '#062a4d',
+    cardForeground: '#f4f6f8',
 
-    // Primary - teal-400 with gray-900 text
-    primary: '#2dd4bf',
-    primaryForeground: '#111827',
+    popover: '#0a3258',
+    popoverForeground: '#f4f6f8',
 
-    // Secondary - gray-700
-    secondary: '#374151',
-    secondaryForeground: '#f9fafb',
+    // Light blue buttons with navy text
+    primary: '#abcfe0',
+    primaryForeground: '#00172e',
 
-    // Muted - codefloe box header, gray-400 text
-    muted: '#273445',
-    mutedForeground: '#9ca3af',
+    secondary: '#0d3358',
+    secondaryForeground: '#f4f6f8',
 
-    // Accent - neutral gray hover/active state
-    accent: '#374151',
-    accentForeground: '#f9fafb',
+    muted: '#0d3358',
+    mutedForeground: '#a6b8c8',
 
-    // Destructive - red-500, readable on the dark page
-    destructive: '#ef4444',
-    destructiveForeground: '#ffffff',
+    accent: '#15406a',
+    accentForeground: '#f4f6f8',
 
-    // Borders - gray-700 hairlines; inputs stay gray-600 so controls stand out
-    border: '#374151',
-    input: '#4b5563',
-    ring: '#2dd4bf',
+    destructive: '#ff84a0',
+    destructiveForeground: '#00172e',
 
-    // Charts - teal first, then the codefloe-tide accent palette, lighter for dark mode
-    chart1: '#2dd4bf',
-    chart2: '#fb923c',
-    chart3: '#3b82f6',
-    chart4: '#eab308',
-    chart5: '#a855f7',
+    border: '#24476b',
+    input: '#6f8ba5',
+    ring: '#abcfe0',
 
-    // Sidebar - gray-800, like the codefloe navbar
-    sidebar: '#1f2937',
-    sidebarForeground: '#f9fafb',
-    sidebarPrimary: '#2dd4bf',
-    sidebarPrimaryForeground: '#111827',
-    sidebarAccent: '#374151',
-    sidebarAccentForeground: '#f9fafb',
-    sidebarBorder: '#374151',
-    sidebarRing: '#2dd4bf',
+    chart1: '#abcfe0',
+    chart2: '#ff9a4d',
+    chart3: '#66b2ff',
+    chart4: '#e8d06a',
+    chart5: '#c4a3ff',
+
+    // A step darker than the page, so sidebar and canvas do not merge
+    sidebar: '#00101f',
+    sidebarForeground: '#f4f6f8',
+    sidebarPrimary: '#abcfe0',
+    sidebarPrimaryForeground: '#00172e',
+    sidebarAccent: '#0b2d4f',
+    sidebarAccentForeground: '#f4f6f8',
+    sidebarBorder: '#1d3d5e',
+    sidebarRing: '#abcfe0',
   },
 };

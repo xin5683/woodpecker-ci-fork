@@ -110,6 +110,14 @@ func (s storage) IntegrationUpdate(integration *model.Integration) error {
 	return err
 }
 
+func (s storage) IntegrationUpdateConfig(id int64, config string) error {
+	_, err := s.db.NewUpdate().Model((*model.Integration)(nil)).
+		Set("config = ?", config).
+		Where("id = ?", id).
+		Exec(context.Background())
+	return err
+}
+
 func (s storage) IntegrationDelete(integration *model.Integration) error {
 	return wrapDelete(s.db.NewDelete().Model((*model.Integration)(nil)).Where("id = ?", integration.ID).Exec(context.Background()))
 }

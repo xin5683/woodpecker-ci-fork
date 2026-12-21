@@ -583,7 +583,11 @@ func updateRepoPermissions(c *gin.Context, user *model.User, _store store.Store)
 		forgeUser.RefreshToken = uf.RefreshToken
 		forgeUser.Expiry = uf.Expiry
 
-		repos, _ := _forge.Repos(c, &forgeUser)
+		// The forge lists the repos the user owns, collaborates on or reaches
+		// through a team or org, so these are the repos the user is a member
+		// of. Forge admin rights do not add repos to it.
+		repos, reposErr := _forge.Repos(c, &forgeUser)
+		memberRepoIDs := make([]int64, 0, len(repos))
 
 		for _, forgeRepo := range repos {
 			dbRepo, err := _store.GetRepoByForgeAndRemoteID(uf.ForgeID, forgeRepo.ForgeRemoteID)
@@ -605,10 +609,21 @@ func updateRepoPermissions(c *gin.Context, user *model.User, _store store.Store)
 			perm.RepoID = dbRepo.ID
 			perm.UserID = user.ID
 			perm.Synced = time.Now().Unix()
+			perm.Member = true
 			if err := _store.PermUpsert(perm); err != nil {
 				log.Error().Err(err).Msg("failed to upsert permission during sync")
 				continue
 			}
+			memberRepoIDs = append(memberRepoIDs, dbRepo.ID)
+		}
+
+		// A partial list would drop repos the user is still a member of.
+		if reposErr != nil {
+			log.Warn().Err(reposErr).Int64("forge_id", uf.ForgeID).Msg("cannot list the user's repos, keeping their repo list as it is")
+			continue
+		}
+		if err := _store.PermResetMembership(user.ID, uf.ForgeID, memberRepoIDs); err != nil {
+			log.Error().Err(err).Int64("forge_id", uf.ForgeID).Msg("failed to update the user's repo list during sync")
 		}
 	}
 

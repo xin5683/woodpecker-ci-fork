@@ -2,7 +2,7 @@
 title: "Notifications"
 ---
 
-SMTP configuration for email notifications and the network policy of notification webhooks.
+SMTP configuration for email notifications, the network policy of notification webhooks and the relay for mobile push notifications.
 All variables are optional: email notifications are disabled when `CROW_SMTP_HOST` and `CROW_SMTP_FROM` are not set.
 
 ## SMTP_HOST
@@ -65,3 +65,15 @@ All variables are optional: email notifications are disabled when `CROW_SMTP_HOS
   Without it, Crow only posts to public addresses.
 - Default: none
 - Example: `CROW_WEBHOOK_NOTIFY_ALLOWED_HOSTS=ntfy.internal,10.0.0.5`
+
+---
+
+## PUSH_RELAY_URL
+
+- Name: `CROW_PUSH_RELAY_URL`
+- Description: Base URL of the push relay that forwards [push notifications](/dev/usage/notifications/#mobile-push-notifications) to the Crow mobile app.
+  Crow posts to `<URL>/v1/push`.
+  When empty, Crow sends no push notifications and the device endpoints answer 404.
+  Setting it sends repository names, pipeline numbers, workflow names and pipeline links to the relay.
+- Default: none
+- Example: `CROW_PUSH_RELAY_URL=https://push.crowci.com`

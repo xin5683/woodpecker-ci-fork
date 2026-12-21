@@ -12,7 +12,7 @@
       "format": "uri"
     },
     "variables": {
-      "description": "Top-level variables. Either a map (each value a scalar default or an object declaring description, options, default, and required) or a sequence of YAML anchors.",
+      "description": "Top-level variables. Either a map (each value a scalar default or an object declaring description, options, default, required, and pattern) or a sequence of YAML anchors.",
       "oneOf": [
         {
           "type": "object",
@@ -25,7 +25,11 @@
                   "description": { "type": "string" },
                   "options": { "type": "array", "items": { "type": "string" } },
                   "default": { "type": "string" },
-                  "required": { "type": "boolean" }
+                  "required": { "type": "boolean" },
+                  "pattern": {
+                    "type": "string",
+                    "description": "Regular expression (RE2 syntax) the whole value must match"
+                  }
                 },
                 "additionalProperties": true
               }

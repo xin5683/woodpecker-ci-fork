@@ -16,11 +16,13 @@ package datastore
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/uptrace/bun"
 
 	"codefloe.com/crowci/crow/v7/server/model"
+	"codefloe.com/crowci/crow/v7/server/store/types"
 )
 
 func (s storage) PermFind(user *model.User, repo *model.Repo) (*model.Perm, error) {
@@ -50,19 +52,56 @@ func (s storage) permUpsert(ctx context.Context, db bun.IDB, perm *model.Perm) e
 		perm.RepoID = r.ID
 	}
 
-	exists, err := db.NewSelect().Model((*model.Perm)(nil)).
+	existing := new(model.Perm)
+	err := wrapGet(db.NewSelect().Model(existing).
 		Where("user_id = ? AND repo_id = ?", perm.UserID, perm.RepoID).
-		Exists(ctx)
-	if err != nil {
+		Scan(ctx))
+	if err != nil && !errors.Is(err, types.RecordNotExist) {
 		return err
 	}
 
-	if exists {
+	if err == nil {
+		// A sync from a single repo never takes membership away, only the
+		// login sync of the forge's repo list does, and only the user hides
+		// or shows a repo.
+		perm.Member = perm.Member || existing.Member
+		perm.Hidden = existing.Hidden
 		_, err = db.NewUpdate().Model(perm).
 			Where("user_id = ? AND repo_id = ?", perm.UserID, perm.RepoID).
 			Exec(ctx)
 	} else {
 		_, err = db.NewInsert().Model(perm).Exec(ctx)
 	}
+	return err
+}
+
+// PermSetHidden hides a repo from the user's repo list or shows it again.
+func (s storage) PermSetHidden(userID, repoID int64, hidden bool) error {
+	res, err := s.db.NewUpdate().Model((*model.Perm)(nil)).
+		Set("hidden = ?", hidden).
+		Where("user_id = ? AND repo_id = ?", userID, repoID).
+		Exec(context.Background())
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return types.RecordNotExist
+	}
+	return nil
+}
+
+// PermResetMembership takes membership away from the user's permissions for
+// repos of the forge that are not in memberRepoIDs, the forge's own list of
+// the user's repos.
+func (s storage) PermResetMembership(userID, forgeID int64, memberRepoIDs []int64) error {
+	q := s.db.NewUpdate().Model((*model.Perm)(nil)).
+		Set("member = ?", false).
+		Where("user_id = ?", userID).
+		Where("member = ?", true).
+		Where("repo_id IN (SELECT id FROM repos WHERE forge_id = ?)", forgeID)
+	if len(memberRepoIDs) > 0 {
+		q = q.Where("repo_id NOT IN (?)", bun.List(memberRepoIDs))
+	}
+	_, err := q.Exec(context.Background())
 	return err
 }

@@ -34,10 +34,21 @@ Database configuration variables for the Crow CI server.
 
 ---
 
+## Connection pool
+
+For PostgreSQL and MySQL, the server keeps a pool of up to `CROW_DATABASE_MAX_CONNECTIONS` connections and reuses them.
+By default an idle connection is closed after 5 minutes and every connection is replaced after 30 minutes.
+SQLite always uses a single connection, and these settings don't apply to it.
+
+The pool statistics are exported on the `/metrics` endpoint as `go_sql_*` metrics.
+A rising `go_sql_wait_count_total` means requests wait for a free connection, so the pool is too small.
+
+---
+
 ## DATABASE_MAX_CONNECTIONS
 
 - Name: `CROW_DATABASE_MAX_CONNECTIONS`
-- Description: Max connections xorm is allowed to create.
+- Description: Maximum number of open connections to the database.
 - Default: `100`
 
 ---
@@ -45,16 +56,30 @@ Database configuration variables for the Crow CI server.
 ## DATABASE_IDLE_CONNECTIONS
 
 - Name: `CROW_DATABASE_IDLE_CONNECTIONS`
-- Description: Amount of connections xorm will hold open.
-- Default: `2`
+- Description: Maximum number of idle connections kept in the pool.
+  A connection above this number is closed as soon as it is returned, so the next burst has to open it again.
+- Default: the value of `CROW_DATABASE_MAX_CONNECTIONS`
 
 ---
 
-## DATABASE_CONNECTION_TIMEOUT
+## DATABASE_CONNECTION_MAX_LIFETIME
 
-- Name: `CROW_DATABASE_CONNECTION_TIMEOUT`
-- Description: Time an active connection is allowed to stay open.
-- Default: `3s`
+- Name: `CROW_DATABASE_CONNECTION_MAX_LIFETIME`
+- Description: Maximum time a connection may be reused, busy or idle, before it is closed and replaced.
+  `0` keeps connections forever.
+- Default: `30m`
+- Note: Replaces `CROW_DATABASE_CONNECTION_TIMEOUT`, which still works as a deprecated alias and logs a warning.
+  Earlier releases defaulted it to `3s`, which reopened every connection every three seconds.
+
+---
+
+## DATABASE_CONNECTION_MAX_IDLE_TIME
+
+- Name: `CROW_DATABASE_CONNECTION_MAX_IDLE_TIME`
+- Description: Maximum time a connection may stay idle before it is closed.
+  This lets the pool shrink again after a burst.
+  `0` keeps idle connections until their lifetime ends.
+- Default: `5m`
 
 ---
 

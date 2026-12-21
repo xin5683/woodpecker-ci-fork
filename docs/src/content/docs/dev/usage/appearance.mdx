@@ -1,5 +1,5 @@
 ---
-title: "Appearance and theme overrides"
+title: 'Appearance and theme overrides'
 ---
 
 import { Steps } from '@astrojs/starlight/components';
@@ -10,7 +10,16 @@ All appearance settings are stored in the browser's local storage, so they apply
 ## Themes and color mode
 
 Crow ships several built-in themes, and the instance admin can add more (listed under **Instance themes**).
-You can pick one theme for light mode and another for dark mode, and choose whether the color mode follows your system or is fixed to light or dark.
+The default theme, **Crow CI**, uses navy ink, light blue and hairline rules on square corners, with a navy dark mode.
+The pipeline graph colors its steps with the status colors of the selected theme.
+You can select one theme for light mode and another for dark mode, and choose whether the color mode follows your system or is fixed to light or dark.
+
+### Log view theme
+
+The log viewer can use a different color mode than the rest of the UI.
+Set **Pipeline view > Log view theme** in your user settings, or open the settings menu in the log viewer header.
+**Light** and **Dark** show the log in the theme you selected for that mode, with your theme overrides for that mode applied.
+**Same as color mode** keeps the log in the mode of the rest of the UI.
 
 ## Theme overrides
 
@@ -42,7 +51,7 @@ Variables in a `:root` block override the light theme, variables in a `.dark` bl
 }
 ```
 
-The overrides are layered on top of whichever theme is selected, so switching themes keeps them in effect.
+Crow applies the overrides to whichever theme is selected, so switching themes keeps them in effect.
 To remove all overrides, clear the editor and click **Apply**.
 
 ### Accepted input
@@ -56,22 +65,23 @@ Other selectors (for example the `@theme inline` block tweakcn emits), propertie
 
 ### Supported variables
 
-| Variable                                                          | Used for                               |
-| ----------------------------------------------------------------- | -------------------------------------- |
-| `--background`, `--foreground`                                    | Page background and default text       |
-| `--card`, `--card-foreground`                                     | Cards and panels                       |
-| `--popover`, `--popover-foreground`                               | Dropdowns, menus and tooltips          |
-| `--primary`, `--primary-foreground`                               | Primary buttons and highlights         |
-| `--secondary`, `--secondary-foreground`                           | Secondary buttons                      |
-| `--muted`, `--muted-foreground`                                   | Subtle backgrounds and secondary text  |
-| `--accent`, `--accent-foreground`                                 | Hover and selection states             |
-| `--destructive`, `--destructive-foreground`                       | Destructive actions and errors         |
-| `--border`, `--input`, `--ring`                                   | Borders, input borders and focus rings |
-| `--chart-1` to `--chart-5`                                        | Metrics charts                         |
-| `--sidebar`, `--sidebar-foreground`                               | Sidebar background and text            |
-| `--sidebar-primary`, `--sidebar-primary-foreground`               | Active sidebar items                   |
-| `--sidebar-accent`, `--sidebar-accent-foreground`                 | Hovered sidebar items                  |
-| `--sidebar-border`, `--sidebar-ring`                              | Sidebar borders and focus rings        |
+| Variable                                            | Used for                                                                                       |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `--background`, `--foreground`                      | Page background and default text                                                               |
+| `--card`, `--card-foreground`                       | Cards and panels                                                                               |
+| `--popover`, `--popover-foreground`                 | Dropdowns, menus and tooltips                                                                  |
+| `--primary`, `--primary-foreground`                 | Primary buttons and highlights                                                                 |
+| `--secondary`, `--secondary-foreground`             | Secondary buttons                                                                              |
+| `--muted`, `--muted-foreground`                     | Subtle backgrounds and secondary text                                                          |
+| `--accent`, `--accent-foreground`                   | Hover and selection states                                                                     |
+| `--destructive`, `--destructive-foreground`         | Destructive actions and errors                                                                 |
+| `--border`, `--input`, `--ring`                     | Borders, input borders and focus rings                                                         |
+| `--chart-1` to `--chart-5`                          | Metrics charts                                                                                 |
+| `--sidebar`, `--sidebar-foreground`                 | Sidebar background and text                                                                    |
+| `--sidebar-primary`, `--sidebar-primary-foreground` | Active sidebar items                                                                           |
+| `--sidebar-accent`, `--sidebar-accent-foreground`   | Hovered sidebar items                                                                          |
+| `--sidebar-border`, `--sidebar-ring`                | Sidebar borders and focus rings                                                                |
+| `--mark`                                            | Small square marks before sidebar group labels, in themes that show them, theme overrides only |
 
 :::note
 Theme overrides are a per-user setting.
@@ -131,15 +141,15 @@ A JSON source holds an array of themes, a single theme, or a shadcn/tweakcn regi
 ]
 ```
 
-| Field         | Required | Description                                                                                          |
-| ------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| Field         | Required | Description                                                                                           |
+| ------------- | -------- | ----------------------------------------------------------------------------------------------------- |
 | `id`          | yes¹     | Unique identifier, lowercase letters, digits, `-` and `_`. Stored in the user's browser on selection. |
-| `name`        | no       | Name shown in the theme selection. Defaults to the id.                                               |
-| `description` | no       | Short description of the theme.                                                                      |
-| `base`        | no       | Id of a bundled theme to take unset variables from. Defaults to `crow-ci`.                           |
-| `light`       | no       | Light mode colors, keyed by [variable](#supported-variables) name with or without the leading `--`.  |
-| `dark`        | no       | Dark mode colors, in the same format as `light`.                                                     |
-| `cssVars`     | no       | Alternative to `light` and `dark`: the `cssVars` object of a shadcn/tweakcn registry theme.          |
+| `name`        | no       | Name shown in the theme selection. Defaults to the id.                                                |
+| `description` | no       | Short description of the theme.                                                                       |
+| `base`        | no       | Id of a bundled theme to take unset variables from. Defaults to `crow-ci`.                            |
+| `light`       | no       | Light mode colors, keyed by [variable](#supported-variables) name with or without the leading `--`.   |
+| `dark`        | no       | Dark mode colors, in the same format as `light`.                                                      |
+| `cssVars`     | no       | Alternative to `light` and `dark`: the `cssVars` object of a shadcn/tweakcn registry theme.           |
 
 ¹ Without an `id`, a `name` made only of id characters is used as id, as in registry items, which are shown under their `title`.
 Otherwise a source with a single theme takes its id from the file name, as for CSS.
@@ -148,6 +158,9 @@ Otherwise a source with a single theme takes its id from the file name, as for C
 
 - A theme must define at least one theme color.
   Other variables, such as fonts or `--radius` in tweakcn output, are ignored.
+  A theme without `base` takes its colors from `crow-ci` but keeps the stock fonts and rounded corners.
+  A theme that sets `base`, or uses the id of a bundled theme, also takes that theme's fonts, label face and corner radius.
+  A theme that sets `primary` also gets its small square marks in that color.
 - Theme ids must be unique across all sources.
 - To restyle a bundled theme for everyone, use its id, for example `crow-ci` for the default theme.
   The theme then inherits from the bundled version, so only the changed colors need to be listed.

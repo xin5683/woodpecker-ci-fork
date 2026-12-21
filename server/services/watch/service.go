@@ -65,8 +65,19 @@ type WebhookSender interface {
 	Send(ctx context.Context, hook *model.NotifyWebhook, msg *notifywebhook.Message) (int, error)
 }
 
+// PushNotifier announces a failed pipeline to the mobile devices of users.
+// It must not block.
+type PushNotifier interface {
+	PipelineFailed(repo *model.Repo, pipeline *model.Pipeline, userIDs []int64)
+}
+
 // Option configures a watch service.
 type Option func(*service)
+
+// WithPush makes the service push failed pipelines to the watchers' mobile devices.
+func WithPush(p PushNotifier) Option {
+	return func(s *service) { s.push = p }
+}
 
 // WithWebhooks makes the service post outcomes to notification webhooks.
 func WithWebhooks(sender WebhookSender) Option {
@@ -77,6 +88,7 @@ type service struct {
 	store      store.Store
 	mailer     notification.Service
 	webhooks   WebhookSender
+	push       PushNotifier
 	serverHost string
 	jwtSecret  string
 	// keyLocks serialize the read, apply and write of a key's state within
@@ -94,6 +106,9 @@ func NewService(s store.Store, mailer notification.Service, serverHost, jwtSecre
 }
 
 func (s *service) PipelineFinished(ctx context.Context, repo *model.Repo, pipeline *model.Pipeline) error {
+	if pipeline.Event == model.EventPull {
+		return s.pullRequestFinished(ctx, repo, pipeline)
+	}
 	event, target, ok := model.WatchKeyFor(pipeline)
 	if !ok {
 		return nil
@@ -149,6 +164,12 @@ func (s *service) PipelineFinished(ctx context.Context, repo *model.Repo, pipeli
 
 	s.sendWebhooks(ctx, hooks, repo, pipeline, label, runFailing, runSuccess, flipped)
 
+	// Applied above is true once per result of a pipeline, also across
+	// restarts, so each failed pipeline is pushed once.
+	if s.push != nil && runFailing {
+		s.pushFailure(repo, pipeline, watches)
+	}
+
 	if s.mailer == nil {
 		return nil
 	}
@@ -156,14 +177,8 @@ func (s *service) PipelineFinished(ctx context.Context, repo *model.Repo, pipeli
 		if !w.Email || !wantsEmail(w, runFailing, runSuccess, flipped) {
 			continue
 		}
-		user, err := s.store.GetUser(w.UserID)
-		if err != nil || user == nil {
-			if err != nil && !errors.Is(err, types.RecordNotExist) {
-				log.Error().Err(err).Int64("user_id", w.UserID).Msg("watch: loading user failed")
-			}
-			continue
-		}
-		if user.Email == "" || !CanPull(s.store, user, repo) {
+		user := s.watcher(w)
+		if user == nil || user.Email == "" || !CanPull(s.store, user, repo) {
 			continue
 		}
 		if err := s.mailer.SendPipelineEmail(ctx, user.Email, repo, pipeline, label, s.UnsubscribeURL(w)); err != nil {
@@ -171,6 +186,30 @@ func (s *service) PipelineFinished(ctx context.Context, repo *model.Repo, pipeli
 		}
 	}
 	return nil
+}
+
+// watcher returns the user of a watch, or nil when the user is gone.
+func (s *service) watcher(w *model.PipelineWatch) *model.User {
+	user, err := s.store.GetUser(w.UserID)
+	if err != nil || user == nil {
+		if err != nil && !errors.Is(err, types.RecordNotExist) {
+			log.Error().Err(err).Int64("user_id", w.UserID).Msg("watch: loading user failed")
+		}
+		return nil
+	}
+	return user
+}
+
+// pushFailure hands a failed pipeline to the push notifier for every watcher
+// that can still read the repo, whichever channels the watch has.
+func (s *service) pushFailure(repo *model.Repo, pipeline *model.Pipeline, watches []*model.PipelineWatch) {
+	var users []int64
+	for _, w := range watches {
+		if user := s.watcher(w); user != nil && CanPull(s.store, user, repo) {
+			users = append(users, w.UserID)
+		}
+	}
+	s.push.PipelineFailed(repo, pipeline, users)
 }
 
 // matchingWebhooks returns the enabled webhooks of the repo and its org that
@@ -192,22 +231,56 @@ func (s *service) matchingWebhooks(repo *model.Repo, event model.WebhookEvent, t
 	return hooks, nil
 }
 
-// sendWebhooks posts the outcome to each webhook that wants it and records
-// the result of each delivery.
-func (s *service) sendWebhooks(ctx context.Context, hooks []*model.NotifyWebhook, repo *model.Repo, pipeline *model.Pipeline, label string, runFailing, runSuccess, flipped bool) {
+// pullRequestFinished posts the outcome of a pull request pipeline to the
+// webhooks that chose pull requests. Pull requests keep no watch state, so
+// they send failures and successes but no status changes.
+func (s *service) pullRequestFinished(ctx context.Context, repo *model.Repo, pipeline *model.Pipeline) error {
+	if !model.IsGenuineOutcome(pipeline.Status) {
+		return nil
+	}
+	hooks, err := s.matchingWebhooks(repo, model.EventPull, pipeline.Branch)
+	if err != nil {
+		return err
+	}
+	runFailing := pipeline.Status == model.StatusFailure || pipeline.Status == model.StatusError
+	runSuccess := pipeline.Status == model.StatusSuccess
+	key := fmt.Sprintf("%d:%s", pipeline.ID, pipeline.Status)
 	for _, h := range hooks {
-		if !h.Wants(runFailing, runSuccess, flipped) {
+		if !h.Wants(runFailing, runSuccess, false) {
 			continue
 		}
-		status, err := s.webhooks.Send(ctx, h, &notifywebhook.Message{Repo: repo, Pipeline: pipeline, Label: label})
-		errMsg := ""
+		// the watch state dedupes other events; here the webhook row does
+		claimed, err := s.store.NotifyWebhookClaimSend(h.ID, key)
 		if err != nil {
-			errMsg = err.Error()
-			log.Warn().Err(err).Int64("webhook_id", h.ID).Str("repo", repo.FullName).Int64("pipeline", pipeline.Number).Msg("watch: notification webhook delivery failed")
+			log.Error().Err(err).Int64("webhook_id", h.ID).Msg("watch: claiming webhook delivery failed")
+			continue
 		}
-		if err := s.store.NotifyWebhookSetDelivery(h.ID, time.Now().Unix(), status, errMsg); err != nil {
-			log.Error().Err(err).Int64("webhook_id", h.ID).Msg("watch: recording webhook delivery failed")
+		if claimed {
+			s.deliver(ctx, h, repo, pipeline, string(pipeline.Status))
 		}
+	}
+	return nil
+}
+
+// sendWebhooks posts the outcome to each webhook that wants it.
+func (s *service) sendWebhooks(ctx context.Context, hooks []*model.NotifyWebhook, repo *model.Repo, pipeline *model.Pipeline, label string, runFailing, runSuccess, flipped bool) {
+	for _, h := range hooks {
+		if h.Wants(runFailing, runSuccess, flipped) {
+			s.deliver(ctx, h, repo, pipeline, label)
+		}
+	}
+}
+
+// deliver posts one outcome to a webhook and records the result.
+func (s *service) deliver(ctx context.Context, h *model.NotifyWebhook, repo *model.Repo, pipeline *model.Pipeline, label string) {
+	status, err := s.webhooks.Send(ctx, h, &notifywebhook.Message{Repo: repo, Pipeline: pipeline, Label: label})
+	errMsg := ""
+	if err != nil {
+		errMsg = err.Error()
+		log.Warn().Err(err).Int64("webhook_id", h.ID).Str("repo", repo.FullName).Int64("pipeline", pipeline.Number).Msg("watch: notification webhook delivery failed")
+	}
+	if err := s.store.NotifyWebhookSetDelivery(h.ID, time.Now().Unix(), status, errMsg); err != nil {
+		log.Error().Err(err).Int64("webhook_id", h.ID).Msg("watch: recording webhook delivery failed")
 	}
 }
 

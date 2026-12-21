@@ -160,6 +160,10 @@ func (s storage) DeleteUser(user *model.User) error {
 			return fmt.Errorf("failed to delete user identities: %w", err)
 		}
 
+		if _, err := tx.NewDelete().Model((*model.PushDevice)(nil)).Where("user_id = ?", user.ID).Exec(ctx); err != nil {
+			return fmt.Errorf("failed to delete push devices: %w", err)
+		}
+
 		var watches []*model.PipelineWatch
 		if err := tx.NewSelect().Model(&watches).Where("user_id = ?", user.ID).Scan(ctx); err != nil {
 			return fmt.Errorf("failed to list pipeline watches: %w", err)

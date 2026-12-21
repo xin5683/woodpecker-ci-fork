@@ -50,3 +50,7 @@ A slim and self-hostable CI/CD engine with great extensibility.
 <p align="center">
 👉️ <strong>See it in action at <a href="https://ci.crowci.dev/">ci.crowci.dev</a></strong>
 </p>
+
+<p align="center">
+Crow is developed and owned by <a href="https://devxy.io">devXY</a>.
+</p>

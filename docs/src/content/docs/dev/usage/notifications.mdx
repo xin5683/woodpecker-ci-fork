@@ -221,7 +221,22 @@ A webhook uses the same events as an email watch: **Failure**, **Success** and *
 Status changes follow the per-workflow rules of watches, so a webhook says "fixed" only once every failing workflow passes again.
 
 By default a webhook covers every pipeline that can be watched, which is every pipeline except those of pull requests.
-Set **Event** to cover one event only, and for push, manual, cron and deployment pipelines narrow it to one branch, cron job name or environment.
+Under **Pipelines**, select the events a webhook covers, for example push, tag and pull request together.
+
+A webhook can also be narrowed to one target, when every selected event shares its meaning:
+
+| Selected events | Target |
+| --- | --- |
+| Push, pull request and manual, alone or together | A branch, or the target branch for pull requests |
+| Cron alone | A cron job name |
+| Deployment alone | An environment |
+| Tag or release, or any other mix | None |
+
+To follow pull requests, for example the ones Renovate opens, select **Pull request** and optionally enter the target branch, such as `main`.
+Pull requests have to be selected explicitly, so a webhook without selected events does not post every pull request.
+Pull requests send **Failure** and **Success**, but no **Status change**, because Crow keeps no broken or fixed state for them.
+On a webhook that covers other events too, **Status change** applies to those events only, and a webhook for pull requests alone cannot select it.
+Pipelines for closed, merged and edited pull requests are not sent.
 
 ### Services
 
@@ -259,6 +274,7 @@ The Crow JSON body has this shape:
 ```
 
 `label` is `success`, `failure` or `error` for the run, `broken` or `fixed` when the status changed, and `test` for a test message.
+For a pull request, `pipeline.branch` is the target branch, `pipeline.pull_request` is its number and `pipeline.title` its title.
 A test message has `event` set to `test`.
 The `X-Crow-Event` header repeats `event`.
 `version` only changes when a field is removed or changes meaning.
@@ -285,6 +301,36 @@ To change the URL, enter a new one.
 Crow refuses webhook URLs that resolve to private, loopback, link-local or CGNAT addresses, so the setting cannot be used to reach internal services.
 The check runs on the address Crow connects to, after name resolution.
 To post to a service inside your network, an administrator lists its host in [`CROW_WEBHOOK_NOTIFY_ALLOWED_HOSTS`](/dev/configuration/env-vars/notifications/#webhook_notify_allowed_hosts).
+
+## Mobile push notifications
+
+The Crow mobile app for iOS can receive push notifications for approval gates and failed watched pipelines.
+Push is off until an administrator sets [`CROW_PUSH_RELAY_URL`](/dev/configuration/env-vars/notifications/#push_relay_url).
+When it is on, `/version` reports `"push": true`, and the app registers each device with every signed-in account on that server.
+
+Crow sends two events, each to every registered device of the users concerned:
+
+- **Approval needed**: when a workflow approval gate starts waiting, to the users who see it under pending approvals.
+  When a whole pipeline waits for approval, such as a pull request from a fork, to instance admins and users with push access to the repository.
+- **Pipeline failed**: when a pipeline fails or errors, to every user who watches it and can read the repository, whatever the channels of the watch.
+
+Each gate and each failed pipeline is sent once, also across server restarts.
+Delivery runs in the background with a five-second timeout and never delays or fails a pipeline.
+
+Crow does not talk to Apple directly.
+It posts each notification to the relay, which signs it with the Apple Push Notification service key of the app and forwards it to the device.
+Each request carries the device token, the title, the repository name, the pipeline number and the pipeline link, but no user token or log.
+The relay is open source in the `relay/` directory of [crowci/mobile](https://codefloe.com/crowci/mobile).
+Self-hosting a relay is out of scope here, since it needs an Apple key for the app.
+
+The app manages devices through the API, authenticated as the user:
+
+- `PUT /api/v1/user/push-devices` with `{"token": "<hex>", "platform": "ios", "name": "<optional>"}` registers or refreshes a device.
+  A token registered by another user moves to the current user.
+- `DELETE /api/v1/user/push-devices/{token}` removes a device.
+
+Both answer 204, and a personal access token needs the `user:read` scope.
+Crow deletes a device when the relay reports its token as no longer valid, and when its user is deleted.
 
 ## Workflows stuck in the queue
 

@@ -61,6 +61,15 @@ func NewCompilerError(err error, file, step string) *types.PipelineError {
 		Step: step,
 	}
 
+	// An error about one secret names it, so the UI can link to the secret.
+	var secretErr interface {
+		error
+		LinkSecretName() string
+	}
+	if errors.As(err, &secretErr) {
+		data.SecretName = secretErr.LinkSecretName()
+	}
+
 	var quickFixErr secretEventQuickFixError
 	if errors.As(err, &quickFixErr) {
 		data.SecretName = quickFixErr.QuickFixSecretName()

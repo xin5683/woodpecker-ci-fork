@@ -17,6 +17,7 @@ package main
 import (
 	"context"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -24,8 +25,36 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"codefloe.com/crowci/crow/v7/server"
+	"codefloe.com/crowci/crow/v7/server/model"
 	"codefloe.com/crowci/crow/v7/server/store"
 )
+
+// agentMetricLabels identify an agent in the per-agent gauges. The ID is the
+// stable key; the name is there for readable alerts, and system tells server-wide
+// agents apart from those registered by a user or organization.
+var agentMetricLabels = []string{"agent_id", "name", "system"}
+
+// setAgentContactMetrics replaces the per-agent gauges with the given agents, so
+// that a deleted agent drops out instead of reporting its last value forever.
+// Agents that never connected (or never ran work) are left out of that gauge
+// rather than reported at the Unix epoch.
+func setAgentContactMetrics(lastContact, lastWork *prometheus.GaugeVec, agents []*model.Agent) {
+	lastContact.Reset()
+	lastWork.Reset()
+	for _, agent := range agents {
+		labels := prometheus.Labels{
+			"agent_id": strconv.FormatInt(agent.ID, 10),
+			"name":     agent.Name,
+			"system":   strconv.FormatBool(agent.IsSystemAgent()),
+		}
+		if agent.LastContact > 0 {
+			lastContact.With(labels).Set(float64(agent.LastContact))
+		}
+		if agent.LastWork > 0 {
+			lastWork.With(labels).Set(float64(agent.LastWork))
+		}
+	}
+}
 
 func startMetricsCollector(ctx context.Context, _store store.Store) {
 	pendingSteps := prometheus_auto.NewGauge(prometheus.GaugeOpts{
@@ -68,6 +97,16 @@ func startMetricsCollector(ctx context.Context, _store store.Store) {
 		Name:      "connected_agents",
 		Help:      "Current number of connected agents.",
 	})
+	agentLastContact := prometheus_auto.NewGaugeVec(prometheus.GaugeOpts{
+		Namespace: "crow",
+		Name:      "agent_last_contact_timestamp_seconds",
+		Help:      "Unix time at which the agent last contacted the server.",
+	}, agentMetricLabels)
+	agentLastWork := prometheus_auto.NewGaugeVec(prometheus.GaugeOpts{
+		Namespace: "crow",
+		Name:      "agent_last_work_timestamp_seconds",
+		Help:      "Unix time of the agent's latest workflow activity, updated at most once a minute.",
+	}, agentMetricLabels)
 
 	go func() {
 		log.Info().Msg("queue metric collector started")
@@ -99,6 +138,9 @@ func startMetricsCollector(ctx context.Context, _store store.Store) {
 			users.Set(float64(userCount))
 			repos.Set(float64(repoCount))
 			connectedAgents.Set(float64(len(agents)))
+			if agentErr == nil {
+				setAgentContactMetrics(agentLastContact, agentLastWork, agents)
+			}
 
 			if err := errors.Join(repoErr, userErr, pipelineErr, agentErr); err != nil {
 				log.Error().Err(err).Msg("could not update store information for metrics")

@@ -33,7 +33,7 @@ import (
 // The family of a route follows its guard:
 //   - repository and organization routes need repo:*, where reads need
 //     repo:read, changes need repo:write, and settings, secrets, registries,
-//     org secrets/registries/agents and repo deletion, repair,
+//     org secrets/registries/agents and repo deletion, repair, webhook secret rotation,
 //     chown, move and import need repo:admin (also for reads);
 //   - /user routes and instance-wide reads open to every signed-in user need user:*;
 //   - routes guarded by an instance permission or admin need admin:*;
@@ -41,6 +41,8 @@ import (
 //
 // Watches of a repository are the exception: they only change the token
 // owner's own subscriptions, so repo:read is enough also for changes.
+// Push devices follow the same reasoning: they only receive what the token
+// owner can already read, so user:read is enough to register one.
 //
 // Tokens limited to an organization or a repository cannot use user or admin
 // routes, which reach beyond that limit; reading the token owner's own profile
@@ -124,6 +126,8 @@ var scopeRules = []scopeRule{
 	publicRule(v1 + "/notifications/unsubscribe"),
 	publicRule(v1 + "/badges/*"),
 	publicRule(v1 + "/repos/public"),
+	// Authenticated with the one-time code and its verifier, see api.PostAppLoginToken.
+	publicRule(v1 + "/app-login/token"),
 	// Admins see forge secrets, so the user is kept only with admin:read.
 	{methods: get, path: v1 + "/forges/*", req: session.ScopeRequirement{Kind: session.ScopePublic, Scope: model.ScopeAdminRead, Unrestricted: true}},
 	// Authenticated with the autoscaler token, not with the user.
@@ -138,10 +142,14 @@ var scopeRules = []scopeRule{
 	// User routes. The legacy API token is unscoped, so a scoped token must
 	// not mint one.
 	{path: v1 + "/user/token", req: session.ScopeRequirement{Kind: session.ScopeDenied}},
+	// App sign-in codes are for browser sessions only.
+	{path: v1 + "/user/app-login", req: session.ScopeRequirement{Kind: session.ScopeDenied}},
 	{methods: get, path: v1 + "/user", req: session.ScopeRequirement{Kind: session.ScopeRequired, Scope: model.ScopeUserRead}, allowLimited: true},
 	// Import sources expose repository data, see the /repos/:repo_id import routes.
 	fixedRule(get, v1+"/user/repos/importable", model.ScopeRepoAdmin),
 	fixedRule(get, v1+"/user/repos/import-preview/*", model.ScopeRepoAdmin),
+	familyRule(v1+"/user/push-devices", model.ScopeUserRead, model.ScopeUserRead),
+	familyRule(v1+"/user/push-devices/*", model.ScopeUserRead, model.ScopeUserRead),
 	userRule(v1 + "/user/*"),
 
 	// Instance-wide reads open to every signed-in user.
@@ -176,6 +184,7 @@ var scopeRules = []scopeRule{
 	fixedRule(patchDel, v1+"/repos/:repo_id", model.ScopeRepoAdmin),
 	fixedRule(post, v1+"/repos/:repo_id/chown", model.ScopeRepoAdmin),
 	fixedRule(post, v1+"/repos/:repo_id/repair", model.ScopeRepoAdmin),
+	fixedRule(post, v1+"/repos/:repo_id/rotate-webhook-secret", model.ScopeRepoAdmin),
 	fixedRule(post, v1+"/repos/:repo_id/move", model.ScopeRepoAdmin),
 	fixedRule(del, v1+"/repos/:repo_id/pipelines/:number", model.ScopeRepoAdmin),
 	fixedRule(nil, v1+"/repos/:repo_id/secrets/*", model.ScopeRepoAdmin),

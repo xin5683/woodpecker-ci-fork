@@ -35,6 +35,7 @@ import (
 	"codefloe.com/crowci/crow/v7/server/services/notification"
 	"codefloe.com/crowci/crow/v7/server/services/notifywebhook"
 	"codefloe.com/crowci/crow/v7/server/services/permissions"
+	"codefloe.com/crowci/crow/v7/server/services/push"
 	"codefloe.com/crowci/crow/v7/server/services/watch"
 	"codefloe.com/crowci/crow/v7/server/theme"
 )
@@ -65,6 +66,8 @@ var Config = struct {
 		BuildCache *buildcache.Service
 		// NotifyWebhooks delivers to notification webhooks.
 		NotifyWebhooks *notifywebhook.Sender
+		// Push sends push notifications to the mobile app through the push relay; nil when CROW_PUSH_RELAY_URL is not set.
+		Push *push.Service
 	}
 	Server struct {
 		JWTSecret           string
@@ -85,6 +88,9 @@ var Config = struct {
 		InstanceID          string // Instance ID for HA deployments
 		// ForgeLoginDisabled switches off forge OAuth sign-in; forge accounts can still be linked.
 		ForgeLoginDisabled bool
+		// AppLinkBase is the forwarding page that wraps links to the UI so they
+		// open in the Crow mobile app; empty leaves links unwrapped.
+		AppLinkBase string
 		// TrustedProxies are the IPs and CIDR ranges whose X-Forwarded-For and
 		// X-Real-IP headers set the client IP; empty trusts every peer.
 		TrustedProxies []string

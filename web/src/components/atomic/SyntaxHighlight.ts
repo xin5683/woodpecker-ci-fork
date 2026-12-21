@@ -1,6 +1,7 @@
 import '~/style/prism.css';
 
 import Prism from 'prismjs';
+import 'prismjs/components/prism-yaml';
 import { computed, defineComponent, h, toRef } from 'vue';
 import type { VNode } from 'vue';
 
@@ -28,9 +29,9 @@ export default defineComponent({
     const className = computed(() => `language-${language.value}`);
 
     return (): VNode =>
-      h('pre', { ...attrs, class: [attrs.class, className] }, [
+      h('pre', { ...attrs, class: [attrs.class, className.value] }, [
         h('code', {
-          class: className,
+          class: className.value,
           innerHTML: Prism.highlight(code.value, prismLanguage.value, language.value),
         }),
       ]);

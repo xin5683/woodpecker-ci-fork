@@ -8,7 +8,7 @@ Crow supports connecting to multiple Git forges, allowing you to manage reposito
 
 With multi-forge support, you can:
 
-- Authenticate via multiple forges (e.g., GitHub and Codeberg)
+- Authenticate via multiple forges (for example GitHub and Codeberg)
 - Enable repositories from any linked forge
 - Manage all your CI/CD pipelines in one place
 - Keep OAuth tokens separate and secure for each forge
@@ -49,13 +49,14 @@ This is handy when you maintain separate accounts, for example a personal and an
 
 2. Choose the forge and authenticate with the other account via OAuth
 
-3. Both accounts now appear under **Switch account** in the user menu; click one to switch to it instantly
+3. Both accounts now appear under **Switch account** in the user menu.
+    Click one to switch to it instantly.
 
 </Steps>
 
 Each remembered account keeps its own session, so switching does not require re-entering credentials.
 The user menu offers **Sign out of this account** (leaves your other accounts signed in and drops you into the next one) and **Sign out of all accounts** (a full logout).
-Remembered sessions are stored in a secure, `HttpOnly` cookie just like the active session, and a stale or expired session is dropped from the switcher automatically.
+Remembered sessions are stored in a secure, `HttpOnly` cookie like the active session, and a stale or expired session is dropped from the switcher automatically.
 
 ## Managing Linked Forges
 
@@ -102,7 +103,17 @@ When you open the **Enable Repository** dialog:
 
 ### Repository List
 
-The main repository list shows all your enabled repositories regardless of which forge they belong to. Each repository card displays its source forge.
+The main repository list shows your enabled repositories regardless of which forge they belong to.
+Each repository card displays its source forge.
+
+It lists the enabled repositories you are a member of on their forge: the ones you own, collaborate on, or reach through a team or organization, read-only access included.
+Crow takes this list from each linked forge when you log in, and adds a repository when you enable it.
+Opening a repository you are not a member of does not add it to your list.
+This covers public repositories, and for instance administrators any repository they open through their administrator rights.
+
+To remove a repository from your list, open its row menu and select **Remove from list**.
+The repository stays enabled and keeps running pipelines.
+To bring it back, turn on **Show removed repositories** in the filter menu and select **Show in list again** on its row.
 
 ### Pipeline Execution
 

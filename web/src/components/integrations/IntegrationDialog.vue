@@ -459,7 +459,7 @@ const usageSummary = computed(() => {
   const plugins = images.value.length
     ? t('secrets.restrictions.image_count', { count: images.value.length })
     : t('secrets.restrictions.any_image');
-  return [events.join(', '), plugins].filter(Boolean).join(' · ');
+  return [events.join(', '), plugins].filter(Boolean).join(', ');
 });
 
 function syncSections() {

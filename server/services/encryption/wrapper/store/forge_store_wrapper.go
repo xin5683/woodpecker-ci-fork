@@ -50,14 +50,21 @@ func (wrapper *EncryptedForgeStore) EnableEncryption() error {
 	if err != nil {
 		return fmt.Errorf(errMessageTemplateFailedToEnableForge, err)
 	}
+	changed := 0
 	for _, forge := range forges {
-		if err := wrapper.encrypt(forge); err != nil {
-			return err
+		encrypted, err := encryptIfPlaintext(wrapper.encryption, &forge.ClientSecret, strconv.FormatInt(forge.ID, 10))
+		if err != nil {
+			return fmt.Errorf(errMessageTemplateFailedToEncryptForge, forge.ID, err)
+		}
+		if !encrypted {
+			continue
 		}
 		if err := wrapper._save(forge); err != nil {
 			return err
 		}
+		changed++
 	}
+	logEncryptedOnEnable("forge", changed, len(forges))
 	log.Info().Msg(logMessageEnablingForgesEncryptionSuccess)
 	return nil
 }

@@ -255,14 +255,7 @@ type LogOptions struct {
 // FormatLog renders the selected part of a step log, delimited as untrusted
 // content. With Grep set the whole log is searched and Tail is ignored.
 func FormatLog(stepName string, entries []*crow.LogEntry, opt LogOptions) (string, error) {
-	var lines []logLine
-	for _, e := range entries {
-		if e.Type != crow.LogEntryStdout && e.Type != crow.LogEntryStderr {
-			continue
-		}
-		text := sanitize(strings.TrimRight(string(e.Data), "\r\n"))
-		lines = append(lines, logLine{num: e.Line, text: truncate(text, MaxLineBytes, " ... (line truncated)")})
-	}
+	lines := outputLines(entries, 0)
 
 	var (
 		selected []string
@@ -305,6 +298,52 @@ func FormatLog(stepName string, entries []*crow.LogEntry, opt LogOptions) (strin
 	}
 	b.WriteString("</untrusted-log>\n")
 	return b.String(), nil
+}
+
+// outputLines returns the sanitized stdout and stderr lines numbered from
+// first on.
+func outputLines(entries []*crow.LogEntry, first int) []logLine {
+	var lines []logLine
+	for _, e := range entries {
+		if e.Line < first || (e.Type != crow.LogEntryStdout && e.Type != crow.LogEntryStderr) {
+			continue
+		}
+		text := sanitize(strings.TrimRight(string(e.Data), "\r\n"))
+		lines = append(lines, logLine{num: e.Line, text: truncate(text, MaxLineBytes, " ... (line truncated)")})
+	}
+	return lines
+}
+
+// nextCursor returns the line number after the last entry, or cursor if
+// there is none beyond it.
+func nextCursor(entries []*crow.LogEntry, cursor int) int {
+	for _, e := range entries {
+		cursor = max(cursor, e.Line+1)
+	}
+	return cursor
+}
+
+// FormatLogFrom renders the output lines numbered from cursor on, at most
+// limit of them; when there are more, the oldest are skipped and counted.
+func FormatLogFrom(stepName string, entries []*crow.LogEntry, cursor, limit int) string {
+	if limit <= 0 {
+		limit = DefaultLogTail
+	}
+	limit = min(limit, MaxLogLines)
+	lines := outputLines(entries, cursor)
+	skipped := max(len(lines)-limit, 0)
+
+	var b strings.Builder
+	fmt.Fprintf(&b, "<untrusted-log step=%q>\n", clean(stepName))
+	if skipped > 0 {
+		fmt.Fprintf(&b, "(skipped %d older lines; search them with get_step_logs grep)\n", skipped)
+	}
+	for _, l := range lines[skipped:] {
+		b.WriteString(l.String())
+		b.WriteString("\n")
+	}
+	b.WriteString("</untrusted-log>\n")
+	return b.String()
 }
 
 type logLine struct {

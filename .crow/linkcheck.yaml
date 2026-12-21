@@ -19,6 +19,7 @@ steps:
           --max-retries 3 \
           --retry-wait-time 5 \
           --accept '200,429' \
+          --cookie-jar /tmp/lychee-cookies.json \
           --exclude-all-private \
           --exclude 'example\.(com|org)' \
           --exclude 'gitlab\.com/-/user_settings' \

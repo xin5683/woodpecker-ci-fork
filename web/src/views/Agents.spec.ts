@@ -23,8 +23,9 @@ vi.mock('~/compositions/useAuthentication', () => ({ default: () => ({ user: { o
 vi.mock('~/compositions/useConfig', () => ({ default: () => ({}) }));
 vi.mock('~/compositions/useCrowTitle', () => ({ useCrowTitle: vi.fn() }));
 vi.mock('~/compositions/useNotifications', () => ({ default: () => ({ notify: vi.fn() }) }));
+const granted = new Set(['agents:read', 'agents:write', 'agents:register']);
 vi.mock('~/compositions/usePermissions', () => ({
-  default: () => ({ can: () => true, canAny: () => true }),
+  default: () => ({ can: (permission: string) => granted.has(permission), canAny: () => true }),
 }));
 vi.mock('~/compositions/usePaginate', () => ({
   usePaginationWithPages: () => ({
@@ -93,5 +94,36 @@ describe('agents search in the url', () => {
     await nextTick();
 
     expect(filters(wrapper).search).toBe('gaia');
+  });
+});
+
+describe('agent scope in the dialog', () => {
+  const scopeEditable = (wrapper: ReturnType<typeof mountAgents>) =>
+    wrapper.findComponent({ name: 'AgentDialog' }).props('scopeEditable');
+  const agent = { id: 7, name: 'rhea', org_ids: [4] };
+
+  afterEach(() => {
+    granted.clear();
+    ['agents:read', 'agents:write', 'agents:register'].forEach((permission) => granted.add(permission));
+  });
+
+  it('lets an admin change the organizations of an existing agent', async () => {
+    const wrapper = mountAgents();
+    wrapper.findComponent({ name: 'AgentList' }).vm.$emit('edit', agent);
+    await nextTick();
+    expect(scopeEditable(wrapper)).toBe(true);
+  });
+
+  it('hides the scope without agents:register', async () => {
+    granted.delete('agents:register');
+    const wrapper = mountAgents();
+    wrapper.findComponent({ name: 'AgentList' }).vm.$emit('edit', agent);
+    await nextTick();
+    expect(scopeEditable(wrapper)).toBe(false);
+  });
+
+  it('offers the scope when creating, even without agents:write', () => {
+    granted.delete('agents:write');
+    expect(scopeEditable(mountAgents())).toBe(true);
   });
 });

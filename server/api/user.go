@@ -17,6 +17,7 @@ package api
 import (
 	"context"
 	"encoding/base32"
+	"errors"
 	"strconv"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -28,6 +29,7 @@ import (
 	"codefloe.com/crowci/crow/v7/server/model"
 	"codefloe.com/crowci/crow/v7/server/router/middleware/session"
 	"codefloe.com/crowci/crow/v7/server/store"
+	"codefloe.com/crowci/crow/v7/server/store/types"
 	"codefloe.com/crowci/crow/v7/shared/token"
 )
 
@@ -127,20 +129,34 @@ func GetRepos(ctx context.Context, input *GetReposInput) (*GetReposOutput, error
 		return &GetReposOutput{Body: repos}, nil
 	}
 
-	repos, err := listActiveReposWithPipelines(_store, user)
+	repos, err := listActiveReposWithPipelines(_store, user, false)
 	if err != nil {
 		return nil, err
 	}
 	return &GetReposOutput{Body: repos}, nil
 }
 
-// listActiveReposWithPipelines returns the user's active repos hydrated with last pipeline info.
-// Owned=false so repos the user only has read (pull) access to are included too,
-// otherwise read-only org members never see their org repos in the overview (issue #1225).
-func listActiveReposWithPipelines(_store store.Store, user *model.User) ([]*model.RepoLastPipeline, error) {
-	activeRepos, err := _store.RepoList(user, false, true)
+// listActiveReposWithPipelines returns the active repos the user is a member
+// of, see model.Perm.Member, hydrated with last pipeline info. Members with
+// read access only are included, otherwise read-only org members never see
+// their org repos in the overview (issue #1225). Repos the user only visited,
+// or reached through instance or forge admin rights, are left out, and so are
+// the ones the user hid unless includeHidden is set.
+func listActiveReposWithPipelines(_store store.Store, user *model.User, includeHidden bool) ([]*model.RepoLastPipeline, error) {
+	activeRepos, err := _store.RepoListMember(user, false)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("Error fetching repository list", err)
+	}
+	hidden := map[int64]bool{}
+	if includeHidden {
+		hiddenRepos, err := _store.RepoListMember(user, true)
+		if err != nil {
+			return nil, huma.Error500InternalServerError("Error fetching repository list", err)
+		}
+		for _, repo := range hiddenRepos {
+			hidden[repo.ID] = true
+		}
+		activeRepos = append(activeRepos, hiddenRepos...)
 	}
 
 	repoIDs := make([]int64, len(activeRepos))
@@ -163,13 +179,16 @@ func listActiveReposWithPipelines(_store store.Store, user *model.User) ([]*mode
 		repos[i] = &model.RepoLastPipeline{
 			Repo:         *repo,
 			LastPipeline: latestPipelines[repo.ID],
+			Hidden:       hidden[repo.ID],
 		}
 	}
 
 	return repos, nil
 }
 
-type GetActiveReposInput struct{}
+type GetActiveReposInput struct {
+	IncludeHidden bool `query:"include_hidden" doc:"also return the repos the user removed from their list, flagged with hidden=true"`
+}
 
 type GetActiveReposOutput struct {
 	Body []*model.RepoLastPipeline
@@ -177,16 +196,42 @@ type GetActiveReposOutput struct {
 
 // GetActiveRepos returns the user's active repos with last pipeline info.
 // Same data as GET /user/repos (default), but with a concrete OpenAPI schema.
-func GetActiveRepos(ctx context.Context, _ *GetActiveReposInput) (*GetActiveReposOutput, error) {
+func GetActiveRepos(ctx context.Context, input *GetActiveReposInput) (*GetActiveReposOutput, error) {
 	c := ginCtx(ctx)
 	_store := store.FromContext(c)
 	user := session.User(c)
 
-	repos, err := listActiveReposWithPipelines(_store, user)
+	repos, err := listActiveReposWithPipelines(_store, user, input.IncludeHidden)
 	if err != nil {
 		return nil, err
 	}
 	return &GetActiveReposOutput{Body: repos}, nil
+}
+
+type PutRepoHiddenInput struct {
+	RepoID int64 `path:"repo_id" doc:"the repository id"`
+	Body   struct {
+		Hidden bool `json:"hidden" doc:"true removes the repo from the user's repo list, false shows it again"`
+	}
+}
+
+type PutRepoHiddenOutput struct{}
+
+// PutRepoHidden removes a repo from the user's repo list, or shows it again.
+// It changes nothing but the list, so it needs no access to the repo beyond
+// the membership that put it on the list.
+func PutRepoHidden(ctx context.Context, input *PutRepoHiddenInput) (*PutRepoHiddenOutput, error) {
+	c := ginCtx(ctx)
+	user := session.User(c)
+
+	err := store.FromContext(c).PermSetHidden(user.ID, input.RepoID, input.Body.Hidden)
+	if errors.Is(err, types.RecordNotExist) {
+		return nil, huma.Error404NotFound("repository is not in the user's list")
+	}
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Error updating repository list", err)
+	}
+	return &PutRepoHiddenOutput{}, nil
 }
 
 type GetAvailableReposInput struct {

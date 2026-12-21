@@ -16,11 +16,13 @@ package router
 
 import (
 	"context"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/rs/zerolog"
@@ -128,6 +130,10 @@ func TestResolveAccessTokenScope(t *testing.T) {
 		{http.MethodGet, "/api/v1/user/access-tokens", unlimited(model.ScopeUserRead)},
 		{http.MethodPost, "/api/v1/user/access-tokens", unlimited(model.ScopeUserWrite)},
 		{http.MethodPost, "/api/v1/user/token", session.ScopeRequirement{Kind: session.ScopeDenied}},
+		{http.MethodPost, "/api/v1/user/app-login", session.ScopeRequirement{Kind: session.ScopeDenied}},
+		{http.MethodPost, "/api/v1/app-login/token", public},
+		{http.MethodPut, "/api/v1/user/push-devices", unlimited(model.ScopeUserRead)},
+		{http.MethodDelete, "/api/v1/user/push-devices/:token", unlimited(model.ScopeUserRead)},
 		{http.MethodGet, "/api/v1/secrets", unlimited(model.ScopeUserRead)},
 		{http.MethodGet, "/api/v1/agents", unlimited(model.ScopeUserRead)},
 		// Admin.
@@ -234,6 +240,11 @@ func isDenied(w *httptest.ResponseRecorder) bool {
 
 func TestAccessTokenScopeEnforcement(t *testing.T) {
 	f := newScopeFixture(t)
+	manager := services_mocks.NewMockManager(t)
+	manager.On("ForgeFromRepo", mock.Anything).Return(forge_mocks.NewMockForge(t), nil)
+	previous := server.Config.Services.Manager
+	server.Config.Services.Manager = manager
+	t.Cleanup(func() { server.Config.Services.Manager = previous })
 
 	repoRead := f.mint(0, 0, model.ScopeRepoRead)
 	userRead := f.mint(0, 0, model.ScopeUserRead)
@@ -298,6 +309,136 @@ func TestAccessTokenScopesLeaveOtherAuthAlone(t *testing.T) {
 		w := f.do(raw, http.MethodGet, "/api/v1/users", "")
 		assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	})
+}
+
+func TestAccessTokenLimitedToRepoAsAdmin(t *testing.T) {
+	f := newScopeFixture(t)
+	manager := services_mocks.NewMockManager(t)
+	manager.On("ForgeFromRepo", mock.Anything).Return(forge_mocks.NewMockForge(t), nil)
+	previous := server.Config.Services.Manager
+	server.Config.Services.Manager = manager
+	t.Cleanup(func() { server.Config.Services.Manager = previous })
+
+	jwt := token.New(token.UserToken)
+	jwt.Set("user-id", strconv.FormatInt(f.user.ID, 10))
+	administrator, err := jwt.Sign(f.user.Hash)
+	require.NoError(t, err)
+	expires := time.Now().Add(30 * time.Minute).Unix()
+	body := `{"name":"enrollment","scopes":["repo:admin"],"repo_id":` + strconv.FormatInt(f.repoA.ID, 10) + `,"expires_at":` + strconv.FormatInt(expires, 10) + `}`
+	w := f.do(administrator, http.MethodPost, "/api/v1/user/access-tokens", body)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var issued struct {
+		Token     string   `json:"token"`
+		RepoID    int64    `json:"repo_id"`
+		Scopes    []string `json:"scopes"`
+		ExpiresAt int64    `json:"expires_at"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &issued))
+	require.NotEmpty(t, issued.Token)
+	assert.Equal(t, f.repoA.ID, issued.RepoID)
+	assert.Equal(t, []string{"repo:admin"}, issued.Scopes)
+	assert.Equal(t, expires, issued.ExpiresAt)
+
+	w = f.do(issued.Token, http.MethodGet, repoPath(f.repoA, ""), "")
+	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	for _, path := range []string{repoPath(f.repoB, ""), "/api/v1/users", "/api/v1/user/access-tokens"} {
+		w = f.do(issued.Token, http.MethodGet, path, "")
+		assert.Equal(t, http.StatusForbidden, w.Code, path)
+	}
+}
+
+func TestRepositoryAccessTokenPermissions(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		cached    *model.Perm
+		forgePerm *model.Perm
+		forgeErr  error
+		admin     bool
+		status    int
+	}{
+		{name: "missing cache", forgePerm: &model.Perm{Pull: true}, status: http.StatusOK},
+		{name: "stale cache", cached: &model.Perm{}, forgePerm: &model.Perm{Pull: true}, status: http.StatusOK},
+		{name: "cached read access", cached: &model.Perm{Pull: true, Synced: time.Now().Unix()}, status: http.StatusOK},
+		{name: "no read access", cached: &model.Perm{Synced: time.Now().Unix()}, status: http.StatusForbidden},
+		{name: "forge confirms no read access", forgePerm: &model.Perm{}, status: http.StatusForbidden},
+		{name: "forge lookup fails with an empty cache", forgeErr: assert.AnError, status: http.StatusBadGateway},
+		{name: "forge lookup fails with stale read access", cached: &model.Perm{Pull: true}, forgeErr: assert.AnError, status: http.StatusBadGateway},
+		{name: "admin does not depend on the forge", admin: true, status: http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newScopeFixture(t)
+			reader := &model.User{Login: "reader", Hash: "reader-hash", ForgeID: f.repoA.ForgeID, ForgeRemoteID: "2", AccessToken: "reader-token", Admin: tc.admin}
+			require.NoError(t, f.store.CreateUser(reader))
+			f.user = reader
+			if tc.cached != nil {
+				tc.cached.UserID = reader.ID
+				tc.cached.RepoID = f.repoA.ID
+				require.NoError(t, f.store.PermUpsert(tc.cached))
+			}
+
+			manager := services_mocks.NewMockManager(t)
+			switch {
+			case tc.admin:
+				manager.On("ForgeFromRepo", mock.Anything).Return(nil, assert.AnError).Maybe()
+			case tc.forgePerm != nil || tc.forgeErr != nil:
+				driver := forge_mocks.NewMockForge(t)
+				manager.On("ForgeFromRepo", mock.Anything).Return(driver, nil)
+				driver.On("Repo", mock.Anything, mock.MatchedBy(func(u *model.User) bool {
+					return u.ID == reader.ID && u.AccessToken == reader.AccessToken
+				}), f.repoA.ForgeRemoteID, f.repoA.Owner, f.repoA.Name).
+					Return(&model.Repo{Perm: tc.forgePerm}, tc.forgeErr).Once()
+			}
+			previous := server.Config.Services.Manager
+			server.Config.Services.Manager = manager
+			t.Cleanup(func() { server.Config.Services.Manager = previous })
+
+			manage := f.mint(0, 0, model.ScopeUserWrite, model.ScopeRepoRead)
+			body := `{"name":"read-only","scopes":["repo:read"],"repo_id":` + strconv.FormatInt(f.repoA.ID, 10) + `}`
+			w := f.do(manage, http.MethodPost, "/api/v1/user/access-tokens", body)
+			require.Equal(t, tc.status, w.Code, w.Body.String())
+			switch tc.status {
+			case http.StatusForbidden:
+				assert.Contains(t, w.Body.String(), model.ErrAccessTokenRepoRead.Error())
+				return
+			case http.StatusBadGateway:
+				assert.Contains(t, w.Body.String(), "Cannot check the repository permissions at the forge")
+				return
+			}
+
+			var issued struct {
+				RepoID int64  `json:"repo_id"`
+				Token  string `json:"token"`
+			}
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &issued))
+			assert.Equal(t, f.repoA.ID, issued.RepoID)
+			assert.NotEmpty(t, issued.Token)
+		})
+	}
+}
+
+func TestRepoRouteRequiresConfiguredForge(t *testing.T) {
+	f := newScopeFixture(t)
+	reader := &model.User{Login: "reader", Hash: "reader-hash", ForgeID: f.repoA.ForgeID, ForgeRemoteID: "2"}
+	require.NoError(t, f.store.CreateUser(reader))
+	f.user = reader
+	forge := &model.Forge{ID: f.repoA.ForgeID, Type: "forgejo", URL: "https://forge.example"}
+	require.NoError(t, f.store.ForgeCreate(forge))
+	require.NoError(t, f.store.PermUpsert(&model.Perm{
+		UserID: reader.ID, RepoID: f.repoA.ID, Pull: true, Synced: time.Now().Unix(),
+	}))
+	require.NoError(t, f.store.ForgeDelete(forge))
+
+	_, err := f.store.ForgeGet(f.repoA.ForgeID)
+	require.Error(t, err)
+	manager := services_mocks.NewMockManager(t)
+	manager.On("ForgeFromRepo", mock.Anything).Return(nil, err)
+	previous := server.Config.Services.Manager
+	server.Config.Services.Manager = manager
+	t.Cleanup(func() { server.Config.Services.Manager = previous })
+
+	bearer := f.mint(0, 0, model.ScopeRepoRead)
+	w := f.do(bearer, http.MethodGet, repoPath(f.repoA, ""), "")
+	assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
 }
 
 func TestAccessTokenCannotMintBroaderToken(t *testing.T) {

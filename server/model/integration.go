@@ -93,6 +93,8 @@ type IntegrationStore interface {
 	IntegrationListAccessible(userID int64, orgIDs []int64, repoIDs []int64, opts *ListOptions) ([]*Integration, error)
 	IntegrationCreate(*Integration) error
 	IntegrationUpdate(*Integration) error
+	// IntegrationUpdateConfig writes only the config of integration id.
+	IntegrationUpdateConfig(id int64, config string) error
 	IntegrationDelete(*Integration) error
 }
 
@@ -108,6 +110,10 @@ type Integration struct {
 
 	// Configuration (provider-specific, encrypted in storage)
 	Config string `json:"config,omitempty" bun:"config,type:text"`
+	// ConfigUnreadable is set when the stored config cannot be decrypted, for
+	// example because its key was removed from the keyset. Config is empty then,
+	// and the integration cannot be used until a complete config is saved again.
+	ConfigUnreadable bool `json:"config_unreadable,omitempty" bun:"-"`
 
 	// Access Control - who can use this integration
 	AllowedUserIDs JSONSliceInt64 `json:"allowed_user_ids" bun:"allowed_user_ids,type:text"`
@@ -212,19 +218,20 @@ func (i *Integration) Validate() error {
 // Copy returns a copy of the integration without sensitive configuration.
 func (i *Integration) Copy() *Integration {
 	return &Integration{
-		ID:             i.ID,
-		UserID:         i.UserID,
-		Name:           i.Name,
-		Type:           i.Type,
-		Description:    i.Description,
-		AllowedUserIDs: i.AllowedUserIDs,
-		AllowedOrgIDs:  i.AllowedOrgIDs,
-		AllowedRepoIDs: i.AllowedRepoIDs,
-		Events:         i.Events,
-		Images:         i.Images,
-		IsActive:       i.IsActive,
-		CreatedAt:      i.CreatedAt,
-		UpdatedAt:      i.UpdatedAt,
+		ID:               i.ID,
+		UserID:           i.UserID,
+		Name:             i.Name,
+		Type:             i.Type,
+		Description:      i.Description,
+		AllowedUserIDs:   i.AllowedUserIDs,
+		AllowedOrgIDs:    i.AllowedOrgIDs,
+		AllowedRepoIDs:   i.AllowedRepoIDs,
+		Events:           i.Events,
+		Images:           i.Images,
+		IsActive:         i.IsActive,
+		ConfigUnreadable: i.ConfigUnreadable,
+		CreatedAt:        i.CreatedAt,
+		UpdatedAt:        i.UpdatedAt,
 		// Config intentionally omitted - contains sensitive data
 	}
 }

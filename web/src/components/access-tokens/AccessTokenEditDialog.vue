@@ -28,15 +28,15 @@
           <div class="space-y-4 mt-3">
             <!-- User Scopes -->
             <div class="space-y-3">
-              <p class="text-xs font-medium text-muted-foreground uppercase">{{ $t('access_tokens.user_scopes') }}</p>
+              <p class="ui-label text-xs font-medium text-muted-foreground">{{ $t('access_tokens.user_scopes') }}</p>
               <div v-for="scope in USER_SCOPES" :key="scope" class="flex items-start gap-3">
                 <Checkbox
                   :id="`edit-scope-${scope}`"
                   :checked="form.scopes.includes(scope)"
                   @update:checked="(checked: boolean | 'indeterminate') => toggleScope(scope, checked)"
                 />
-                <div class="grid gap-0.5 leading-none">
-                  <label :for="`edit-scope-${scope}`" class="text-sm font-medium cursor-pointer">
+                <div class="grid gap-1">
+                  <label :for="`edit-scope-${scope}`" class="text-sm font-medium leading-none cursor-pointer">
                     {{ scope }}
                   </label>
                   <p class="text-xs text-muted-foreground">
@@ -48,15 +48,15 @@
 
             <!-- Admin Scopes (by instance permission) -->
             <div v-if="adminScopes.length > 0" class="space-y-3">
-              <p class="text-xs font-medium text-muted-foreground uppercase">{{ $t('access_tokens.admin_scopes') }}</p>
+              <p class="ui-label text-xs font-medium text-muted-foreground">{{ $t('access_tokens.admin_scopes') }}</p>
               <div v-for="scope in adminScopes" :key="scope" class="flex items-start gap-3">
                 <Checkbox
                   :id="`edit-scope-${scope}`"
                   :checked="form.scopes.includes(scope)"
                   @update:checked="(checked: boolean | 'indeterminate') => toggleScope(scope, checked)"
                 />
-                <div class="grid gap-0.5 leading-none">
-                  <label :for="`edit-scope-${scope}`" class="text-sm font-medium cursor-pointer">
+                <div class="grid gap-1">
+                  <label :for="`edit-scope-${scope}`" class="text-sm font-medium leading-none cursor-pointer">
                     {{ scope }}
                   </label>
                   <p class="text-xs text-muted-foreground">

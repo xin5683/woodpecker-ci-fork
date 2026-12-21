@@ -34,7 +34,7 @@ describe('useCrowTitle', () => {
     const wrapper = mountWrapperWithTitledChild(entity);
     await nextTick();
 
-    expect(document.title).toBe('Repo · Child · Crow');
+    expect(document.title).toBe('Repo | Child | Crow');
 
     wrapper.unmount();
   });
@@ -47,7 +47,7 @@ describe('useCrowTitle', () => {
     entity.value = { name: 'Other repo' };
     await nextTick();
 
-    expect(document.title).toBe('Other repo · Child · Crow');
+    expect(document.title).toBe('Other repo | Child | Crow');
 
     wrapper.unmount();
   });

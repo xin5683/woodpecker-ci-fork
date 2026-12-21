@@ -97,6 +97,16 @@ func TestGetPipelineStatusURL(t *testing.T) {
 	assert.Equal(t, "https://ci.example.com/repos/7", GetPipelineStatusURL(repo, &model.Pipeline{}, workflow))
 }
 
+func TestGetPipelineStatusURLAppLink(t *testing.T) {
+	origHost, origBase := server.Config.Server.Host, server.Config.Server.AppLinkBase
+	defer func() { server.Config.Server.Host, server.Config.Server.AppLinkBase = origHost, origBase }()
+	server.Config.Server.Host = "https://ci.example.com"
+	server.Config.Server.AppLinkBase = "https://crowci.com/o/"
+
+	got := GetPipelineStatusURL(&model.Repo{ID: 7}, &model.Pipeline{Number: 3}, &model.Workflow{PID: 2})
+	assert.Equal(t, "https://crowci.com/o/#u=https%3A%2F%2Fci.example.com%2Frepos%2F7%2Fpipeline%2F3%2F2", got)
+}
+
 func TestGetWorkflowStatusDescription(t *testing.T) {
 	t.Parallel()
 

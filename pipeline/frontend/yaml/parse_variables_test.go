@@ -73,6 +73,16 @@ variables:
 		assert.Equal(t, Variable{Required: true}, defs["DEPLOY_ENV"])
 	})
 
+	t.Run("parses sparse mapping (pattern only)", func(t *testing.T) {
+		defs, err := ParseVariableDefsString(`
+variables:
+  VERSION:
+    pattern: 'v\d+'
+`)
+		require.NoError(t, err)
+		assert.Equal(t, Variable{Pattern: `v\d+`}, defs["VERSION"])
+	})
+
 	t.Run("treats empty mapping as zero-value variable", func(t *testing.T) {
 		defs, err := ParseVariableDefsString(`
 variables:
@@ -208,4 +218,18 @@ variables:
 		require.NoError(t, err)
 		assert.Equal(t, "docker.io/myorg/myapp:${CI_COMMIT_SHA}", vars["MY_IMAGE"])
 	})
+}
+
+func TestCompileVariablePattern(t *testing.T) {
+	re, err := CompileVariablePattern(`v\d+|latest`)
+	require.NoError(t, err)
+	assert.True(t, re.MatchString("v12"))
+	assert.True(t, re.MatchString("latest"))
+	assert.False(t, re.MatchString("v12-rc"))
+	assert.False(t, re.MatchString("not-latest"))
+
+	_, err = CompileVariablePattern(`a)|(b`)
+	assert.ErrorContains(t, err, `invalid pattern "a)|(b"`)
+	_, err = CompileVariablePattern(`[a-`)
+	assert.Error(t, err)
 }

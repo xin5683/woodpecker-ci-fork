@@ -1,6 +1,6 @@
 import type { ManualWorkflow } from '~/lib/api/types';
 import { describe, expect, it } from 'vitest';
-import { getSelectedWorkflowDefault, groupManualVariables } from './manualVariableGroups';
+import { getSelectedWorkflowDefault, groupManualVariables, mismatchedPattern } from './manualVariableGroups';
 
 function wf(name: string, variables: ManualWorkflow['variables']): ManualWorkflow {
   return { name, pipeline_name: name, has_manual: true, variables };
@@ -69,6 +69,19 @@ describe('groupManualVariables', () => {
     expect(g.shared[0].description).toBe('env');
   });
 
+  it('keeps the pattern of each workflow when merging shared variables', () => {
+    const workflows = [
+      wf('build', [{ name: 'TAG', pattern: '[a-z0-9.]+' }]),
+      wf('deploy', [{ name: 'TAG', pattern: 'v.*' }]),
+      wf('test', [{ name: 'TAG', pattern: 'v.*' }]),
+    ];
+    const g = groupManualVariables(workflows, new Set(['build', 'deploy', 'test']));
+    expect(g.shared[0].patterns).toEqual(['[a-z0-9.]+', 'v.*']);
+    expect(mismatchedPattern(g.shared[0], 'v1.0')).toBeUndefined();
+    expect(mismatchedPattern(g.shared[0], '1.0')).toBe('v.*');
+    expect(mismatchedPattern(g.shared[0], 'vX')).toBe('[a-z0-9.]+');
+  });
+
   it('empty selection yields empty result', () => {
     const g = groupManualVariables([wf('build', [{ name: 'A' }])], new Set());
     expect(g.all).toEqual([]);
@@ -94,5 +107,35 @@ describe('getSelectedWorkflowDefault', () => {
 
   it('preserves none when the variable has no all option', () => {
     expect(getSelectedWorkflowDefault({ name: 'target', default: 'none', options: ['none', 'amd64'] })).toBe('none');
+  });
+});
+
+describe('mismatchedPattern', () => {
+  const version = { name: 'VERSION', pattern: String.raw`v\d+\.\d+` };
+
+  it('accepts a value that matches the whole pattern', () => {
+    expect(mismatchedPattern(version, 'v1.2')).toBeUndefined();
+  });
+
+  it('rejects a partial match', () => {
+    expect(mismatchedPattern(version, 'v1.2-rc')).toBe(version.pattern);
+    expect(mismatchedPattern(version, 'xv1.2')).toBe(version.pattern);
+  });
+
+  it('does not check an empty value', () => {
+    expect(mismatchedPattern(version, '')).toBeUndefined();
+  });
+
+  it('does not check a variable without a pattern', () => {
+    expect(mismatchedPattern({ name: 'NOTE' }, 'anything')).toBeUndefined();
+  });
+
+  it('keeps an unbalanced pattern from escaping the anchors', () => {
+    // The server rejects this pattern; the form leaves the error to it.
+    expect(mismatchedPattern({ name: 'X', pattern: 'a)|(b' }, 'zzz')).toBeUndefined();
+  });
+
+  it('leaves a pattern the browser cannot compile to the server', () => {
+    expect(mismatchedPattern({ name: 'X', pattern: '(?i)abc' }, 'ABC')).toBeUndefined();
   });
 });

@@ -80,6 +80,9 @@ export interface Repo {
 
   last_pipeline?: Pipeline;
 
+  // Set in the user's repository list when the user removed the repo from it.
+  hidden?: boolean;
+
   require_approval: RepoRequireApproval;
 
   // Events that will cancel running pipelines before starting a new one

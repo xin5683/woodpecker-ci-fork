@@ -40,16 +40,14 @@
       <!-- Shared axes (constant across every variant) hoisted out of the rows -->
       <!-- eslint-disable @intlify/vue-i18n/no-raw-text -->
       <div v-if="classification.shared.length > 0" class="flex flex-wrap items-center gap-1 px-1 pt-2 pl-[1.375rem]">
-        <span class="text-xs uppercase tracking-wide text-muted-foreground/70 mr-0.5">{{
-          $t('repo.pipeline.matrix.shared')
-        }}</span>
+        <span class="ui-label text-xs text-muted-foreground mr-0.5">{{ $t('repo.pipeline.matrix.shared') }}</span>
         <span
           v-for="axis in classification.shared"
           :key="axis.key"
           class="inline-flex max-w-full min-w-0 items-center rounded-none border border-border bg-muted/50 px-1 py-px font-mono text-xs leading-tight text-muted-foreground"
           :title="`${axis.key}=${axis.value}`"
         >
-          <span class="shrink-0 text-muted-foreground/70">{{ axis.key }}=</span>
+          <span class="shrink-0 text-muted-foreground">{{ axis.key }}=</span>
           <span class="min-w-0 truncate" :style="{ color: matrixValueColor(axis.value) }">{{ axis.value }}</span>
         </span>
       </div>
@@ -186,6 +184,7 @@
                       <router-link
                         :to="{ name: 'admin-agent-detail', params: { id: workflow.agent_id } }"
                         class="shrink-0 text-muted-foreground hover:text-foreground flex items-center"
+                        :aria-label="getAgent(workflow.agent_id)?.name ?? `#${workflow.agent_id}`"
                         @click.stop
                       >
                         <Icon name="agent" class="w-3.5 h-3.5" />
@@ -266,7 +265,7 @@
               v-for="node in getStepNodes(workflow)"
               :key="node.step.pid"
               class="group/row flex items-center gap-1 h-7 px-1 transition-colors hover:bg-accent cursor-pointer border-b border-border last:border-b-0 bg-muted/30"
-              :class="{ 'bg-accent!': node.step.pid === selectedStepId }"
+              :class="{ 'bg-accent! shadow-[inset_2px_0_0_var(--primary)]': node.step.pid === selectedStepId }"
               @click.stop="$emit('update:selectedStepId', node.step.pid)"
             >
               <!-- Base indentation spacer -->

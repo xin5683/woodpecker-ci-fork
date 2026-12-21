@@ -105,10 +105,16 @@ func (c *CompositeEncryptedStore) EnableEncryption() error {
 	if err := c.userForgeStore.EnableEncryption(); err != nil {
 		return err
 	}
-	if err := c.reencryptBuckets(nil, c.encryption); err != nil {
+	if err := c.enableBuckets(); err != nil {
 		return err
 	}
-	if err := c.reencryptNotifyWebhooks(nil, c.encryption); err != nil {
+	if err := c.enableNotifyWebhooks(); err != nil {
+		return err
+	}
+	// Integration configs are read with the current service, which passes a
+	// plaintext config through, so a config encrypted earlier is not
+	// encrypted twice.
+	if err := c.reencryptIntegrations(c.encryption, c.encryption); err != nil {
 		return err
 	}
 
@@ -139,6 +145,9 @@ func (c *CompositeEncryptedStore) MigrateEncryption(newEncryption types.Encrypti
 		return err
 	}
 	if err := c.reencryptNotifyWebhooks(c.encryption, newEncryption); err != nil {
+		return err
+	}
+	if err := c.reencryptIntegrations(c.encryption, newEncryption); err != nil {
 		return err
 	}
 
@@ -493,6 +502,10 @@ func (c *CompositeEncryptedStore) RepoListPublic(p *model.ListOptions) ([]*model
 	return c.baseStore.RepoListPublic(p)
 }
 
+func (c *CompositeEncryptedStore) RepoListMember(user *model.User, hidden bool) ([]*model.Repo, error) {
+	return c.baseStore.RepoListMember(user, hidden)
+}
+
 func (c *CompositeEncryptedStore) RepoListByUserAndForge(userID, forgeID int64) ([]*model.Repo, error) {
 	return c.baseStore.RepoListByUserAndForge(userID, forgeID)
 }
@@ -504,6 +517,14 @@ func (c *CompositeEncryptedStore) PermFind(user *model.User, repo *model.Repo) (
 
 func (c *CompositeEncryptedStore) PermUpsert(perm *model.Perm) error {
 	return c.baseStore.PermUpsert(perm)
+}
+
+func (c *CompositeEncryptedStore) PermSetHidden(userID, repoID int64, hidden bool) error {
+	return c.baseStore.PermSetHidden(userID, repoID, hidden)
+}
+
+func (c *CompositeEncryptedStore) PermResetMembership(userID, forgeID int64, memberRepoIDs []int64) error {
+	return c.baseStore.PermResetMembership(userID, forgeID, memberRepoIDs)
 }
 
 // Configs.
@@ -746,6 +767,14 @@ func (c *CompositeEncryptedStore) AgentRetire(agentID int64) error {
 	return c.baseStore.AgentRetire(agentID)
 }
 
+func (c *CompositeEncryptedStore) AgentReserveWorkflow(agentID int64) (bool, error) {
+	return c.baseStore.AgentReserveWorkflow(agentID)
+}
+
+func (c *CompositeEncryptedStore) AgentReleaseWorkflow(agentID int64) error {
+	return c.baseStore.AgentReleaseWorkflow(agentID)
+}
+
 func (c *CompositeEncryptedStore) AgentSetRestartRequested(agentID int64, requested bool) error {
 	return c.baseStore.AgentSetRestartRequested(agentID, requested)
 }
@@ -793,6 +822,24 @@ func (c *CompositeEncryptedStore) AccessTokenDelete(token *model.AccessToken) er
 
 func (c *CompositeEncryptedStore) AccessTokenUpdateLastUsed(tokenID int64, now int64) error {
 	return c.baseStore.AccessTokenUpdateLastUsed(tokenID, now)
+}
+
+// App sign-in codes.
+
+func (c *CompositeEncryptedStore) AppLoginCodeCreate(code *model.AppLoginCode) error {
+	return c.baseStore.AppLoginCodeCreate(code)
+}
+
+func (c *CompositeEncryptedStore) AppLoginCodeCount(userID, now int64) (all, ofUser int64, err error) {
+	return c.baseStore.AppLoginCodeCount(userID, now)
+}
+
+func (c *CompositeEncryptedStore) AppLoginCodeConsume(codeHash string, now int64) (*model.AppLoginCode, error) {
+	return c.baseStore.AppLoginCodeConsume(codeHash, now)
+}
+
+func (c *CompositeEncryptedStore) AppLoginCodeDeleteExpired(now int64) error {
+	return c.baseStore.AppLoginCodeDeleteExpired(now)
 }
 
 // Autoscaler.
@@ -1098,40 +1145,6 @@ func (c *CompositeEncryptedStore) SecretTargetCheckConflict(secretID int64, secr
 	return c.baseStore.SecretTargetCheckConflict(secretID, secretName, orgID, repoID)
 }
 
-// Integration operations - pass through to base store.
-// Note: Integration configs should be encrypted at the application layer if needed.
-func (c *CompositeEncryptedStore) IntegrationFind(id int64) (*model.Integration, error) {
-	return c.baseStore.IntegrationFind(id)
-}
-
-func (c *CompositeEncryptedStore) IntegrationFindByName(userID int64, name string) (*model.Integration, error) {
-	return c.baseStore.IntegrationFindByName(userID, name)
-}
-
-func (c *CompositeEncryptedStore) IntegrationList(userID int64, opts *model.ListOptions) ([]*model.Integration, error) {
-	return c.baseStore.IntegrationList(userID, opts)
-}
-
-func (c *CompositeEncryptedStore) IntegrationListAll(opts *model.ListOptions) ([]*model.Integration, error) {
-	return c.baseStore.IntegrationListAll(opts)
-}
-
-func (c *CompositeEncryptedStore) IntegrationListAccessible(userID int64, orgIDs []int64, repoIDs []int64, opts *model.ListOptions) ([]*model.Integration, error) {
-	return c.baseStore.IntegrationListAccessible(userID, orgIDs, repoIDs, opts)
-}
-
-func (c *CompositeEncryptedStore) IntegrationCreate(integration *model.Integration) error {
-	return c.baseStore.IntegrationCreate(integration)
-}
-
-func (c *CompositeEncryptedStore) IntegrationUpdate(integration *model.Integration) error {
-	return c.baseStore.IntegrationUpdate(integration)
-}
-
-func (c *CompositeEncryptedStore) IntegrationDelete(integration *model.Integration) error {
-	return c.baseStore.IntegrationDelete(integration)
-}
-
 // ============================================================================
 // UserForge operations - delegated to userForgeStore
 // ============================================================================.
@@ -1192,6 +1205,28 @@ func (c *CompositeEncryptedStore) UserIdentityDelete(identity *model.UserIdentit
 
 func (c *CompositeEncryptedStore) UserCreateWithIdentity(user *model.User, identity *model.UserIdentity) error {
 	return c.baseStore.UserCreateWithIdentity(user, identity)
+}
+
+// Push devices carry no secrets - passed through to baseStore.
+
+func (c *CompositeEncryptedStore) PushDeviceRegister(d *model.PushDevice) error {
+	return c.baseStore.PushDeviceRegister(d)
+}
+
+func (c *CompositeEncryptedStore) PushDeviceDelete(userID int64, token string) error {
+	return c.baseStore.PushDeviceDelete(userID, token)
+}
+
+func (c *CompositeEncryptedStore) PushDeviceDeleteToken(token string) error {
+	return c.baseStore.PushDeviceDeleteToken(token)
+}
+
+func (c *CompositeEncryptedStore) PushDeviceListByUser(userID int64) ([]*model.PushDevice, error) {
+	return c.baseStore.PushDeviceListByUser(userID)
+}
+
+func (c *CompositeEncryptedStore) PushDeviceUserIDs() ([]int64, error) {
+	return c.baseStore.PushDeviceUserIDs()
 }
 
 // Pipeline watches carry no secrets - passed through to baseStore.
@@ -1398,6 +1433,30 @@ func decryptBucket(service types.EncryptionService, bucket *model.BuildCacheBuck
 		return fmt.Errorf("failed to decrypt the cache bucket secret of org %d: %w", bucket.OrgID, err)
 	}
 	bucket.SecretKey = decrypted
+	return nil
+}
+
+// enableBuckets encrypts the bucket secrets that are still in plaintext.
+func (c *CompositeEncryptedStore) enableBuckets() error {
+	buckets, err := c.baseStore.BuildCacheBucketList()
+	if err != nil {
+		return fmt.Errorf("failed to list cache buckets: %w", err)
+	}
+	changed := 0
+	for _, bucket := range buckets {
+		encrypted, err := encryptIfPlaintext(c.encryption, &bucket.SecretKey, bucketAssociatedData(bucket))
+		if err != nil {
+			return fmt.Errorf("failed to encrypt the cache bucket secret of org %d: %w", bucket.OrgID, err)
+		}
+		if !encrypted {
+			continue
+		}
+		if err := c.baseStore.BuildCacheBucketUpdate(bucket); err != nil {
+			return err
+		}
+		changed++
+	}
+	logEncryptedOnEnable("cache bucket", changed, len(buckets))
 	return nil
 }
 

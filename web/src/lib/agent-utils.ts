@@ -82,13 +82,13 @@ export function hostBudgetRows(host: HostSummary, t: Translator): HostBudgetRow[
 }
 
 // formatWorkflowReservation renders what one workflow of the agent reserves
-// from its host budget, e.g. `4 GB · 2 cores`, leaving out what it does not
+// from its host budget, e.g. `4 GB, 2 cores`, leaving out what it does not
 // reserve.
 export function formatWorkflowReservation(agent: Agent, t: Translator): string {
   const parts: string[] = [];
   if (agent.workflow_mem > 0) parts.push(formatBytes(agent.workflow_mem, t));
   if (agent.workflow_milli_cpus > 0) parts.push(formatMilliCPUs(agent.workflow_milli_cpus, t));
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 
 // hasAgentResources reports whether there is anything to show in the resource

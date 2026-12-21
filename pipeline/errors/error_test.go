@@ -2,6 +2,7 @@ package errors_test
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -11,6 +12,16 @@ import (
 )
 
 type quickFixError struct{}
+
+type secretImageError struct{}
+
+func (secretImageError) Error() string {
+	return `Secret "ssh_key" is not allowed to be used with image "alpine" by step "push"`
+}
+
+func (secretImageError) LinkSecretName() string {
+	return "ssh_key"
+}
 
 func (quickFixError) Error() string {
 	return `Secret "crow_aws_security_groups" is not allowed to be used with pipeline event "pull_request"`
@@ -185,4 +196,17 @@ func TestNewCompilerErrorIncludesQuickFixData(t *testing.T) {
 	assert.Equal(t, "Crow (check)", data.Step)
 	assert.Equal(t, "crow_aws_security_groups", data.SecretName)
 	assert.Equal(t, "pull_request", data.Event)
+}
+
+func TestNewCompilerErrorNamesSecretWithoutQuickFix(t *testing.T) {
+	t.Parallel()
+
+	err := pipeline_errors.NewCompilerError(fmt.Errorf("wrapped: %w", secretImageError{}), ".crow/release.yaml", "push")
+	data, ok := err.Data.(*pipeline_errors.CompilerErrorData)
+	if !ok {
+		t.Fatal("compiler error data should be CompilerErrorData")
+	}
+
+	assert.Equal(t, "ssh_key", data.SecretName)
+	assert.Empty(t, data.Event)
 }

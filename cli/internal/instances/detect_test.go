@@ -36,6 +36,17 @@ func TestDetectForgeHosts(t *testing.T) {
 	assert.Equal(t, []string{"codefloe.com", "github.com"}, hosts)
 }
 
+func TestDetectForgeHostsPrefersPublicOAuthHost(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[{"id":1,"type":"forgejo","url":"http://forgejo-http.forgejo.svc.cluster.local:3000/","oauth_host":"https://git.example.com/"}]`))
+	}))
+	defer srv.Close()
+
+	hosts, err := DetectForgeHosts(t.Context(), srv.Client(), srv.URL)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"git.example.com", "forgejo-http.forgejo.svc.cluster.local"}, hosts)
+}
+
 func TestDetectForgeHostsServerError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNotFound)

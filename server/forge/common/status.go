@@ -23,6 +23,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"codefloe.com/crowci/crow/v7/server"
+	"codefloe.com/crowci/crow/v7/server/applink"
 	"codefloe.com/crowci/crow/v7/server/forge/types"
 	"codefloe.com/crowci/crow/v7/server/model"
 )
@@ -106,7 +107,13 @@ func GetPipelineStatusDescription(status model.StatusValue) string {
 	}
 }
 
+// GetPipelineStatusURL returns the UI link a forge status points at, wrapped
+// as an app link when they are enabled.
 func GetPipelineStatusURL(repo *model.Repo, pipeline *model.Pipeline, workflow *model.Workflow) string {
+	return applink.Wrap(server.Config.Server.AppLinkBase, pipelineStatusURL(repo, pipeline, workflow))
+}
+
+func pipelineStatusURL(repo *model.Repo, pipeline *model.Pipeline, workflow *model.Workflow) string {
 	// A status without a stored pipeline links to the repository.
 	if withoutPipeline(pipeline) {
 		return fmt.Sprintf("%s/repos/%d", server.Config.Server.Host, repo.ID)

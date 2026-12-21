@@ -211,21 +211,23 @@ export function classifyMatrixAxes(workflows: PipelineWorkflow[]): MatrixClassif
 
 /**
  * A palette of hues used to color-code the primary matrix axis so identical
- * values are visually groupable at a glance. Tuned to stay legible on both the
+ * values are visually groupable at a glance. It holds no red or pink, so a value never reads as a failure. Tuned to stay legible on both the
  * light and dark card backgrounds.
  */
-const MATRIX_AXIS_PALETTE = ['#cf4a2c', '#2563eb', '#16a34a', '#9333ea', '#d99e0b', '#0891b2', '#db2777', '#4d7c0f'];
+const MATRIX_AXIS_PALETTE = ['#0d9488', '#2563eb', '#16a34a', '#9333ea', '#d99e0b', '#0891b2', '#64748b', '#4d7c0f'];
 
 /**
  * Deterministically map a matrix axis value to a stable color from the palette.
- * The same value always yields the same color across renders and views.
+ * The same value always yields the same color across renders and views. The hue is
+ * mixed with the theme's text colour, so it darkens on light surfaces and lightens on
+ * dark ones and keeps 4.5:1 on both.
  */
 export function matrixValueColor(value: string): string {
   let hash = 0;
   for (let i = 0; i < value.length; i++) {
     hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
   }
-  return MATRIX_AXIS_PALETTE[hash % MATRIX_AXIS_PALETTE.length];
+  return `color-mix(in oklab, ${MATRIX_AXIS_PALETTE[hash % MATRIX_AXIS_PALETTE.length]} 60%, var(--foreground))`;
 }
 
 const STATUS_PRIORITY: PipelineStatus[] = [

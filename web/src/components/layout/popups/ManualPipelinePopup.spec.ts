@@ -265,6 +265,31 @@ describe('manualPipelinePopup ref picker', () => {
     expect(wrapper.get('[data-testid="form-error"]').text()).toContain('no config found');
   });
 
+  it('blocks submit while a value does not match the variable pattern', async () => {
+    getRepoManualWorkflows.mockResolvedValue({
+      workflows: [{ name: 'release', variables: [{ name: 'VERSION', pattern: String.raw`v\d+` }] }],
+      warnings: [],
+    });
+
+    const { wrapper } = mountPopup();
+    await flushPromises();
+    wrapper.findComponent(WorkflowSelector).vm.$emit('update:selected-workflows', new Set(['release']));
+    await flushPromises();
+
+    const submit = () => wrapper.get('button[type="submit"]');
+    const input = wrapper.get('input#var-VERSION');
+    expect(submit().attributes('disabled')).toBeUndefined();
+
+    await input.setValue('1.0');
+    expect(submit().attributes('disabled')).toBeDefined();
+    expect(input.attributes('aria-invalid')).toBe('true');
+    expect(wrapper.text()).toContain('repo.manual_pipeline.variables.pattern_mismatch');
+
+    await input.setValue('v1');
+    expect(submit().attributes('disabled')).toBeUndefined();
+    expect(input.attributes('aria-invalid')).toBeUndefined();
+  });
+
   // A branch and a tag may share a name, so identity has to include the kind.
   it('distinguishes a branch from a tag of the same name', async () => {
     getRepoBranches.mockResolvedValue(['main', 'v1.0.0']);

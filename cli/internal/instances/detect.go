@@ -43,13 +43,17 @@ func DetectForgeHosts(ctx context.Context, client *http.Client, serverURL string
 			return nil, err
 		}
 		for _, f := range forges {
-			u, err := url.Parse(f.URL)
-			if err != nil || u.Hostname() == "" {
-				continue
-			}
-			host := strings.ToLower(u.Hostname())
-			if !slices.Contains(hosts, host) {
-				hosts = append(hosts, host)
+			// The public OAuth host comes first: when it is set, the forge URL
+			// is usually an internal address no git remote points at.
+			for _, raw := range []string{f.OAuthHost, f.URL} {
+				u, err := url.Parse(raw)
+				if raw == "" || err != nil || u.Hostname() == "" {
+					continue
+				}
+				host := strings.ToLower(u.Hostname())
+				if !slices.Contains(hosts, host) {
+					hosts = append(hosts, host)
+				}
 			}
 		}
 		if len(forges) < forgesPerPage {
@@ -60,7 +64,8 @@ func DetectForgeHosts(ctx context.Context, client *http.Client, serverURL string
 }
 
 type forge struct {
-	URL string `json:"url"`
+	URL       string `json:"url"`
+	OAuthHost string `json:"oauth_host"`
 }
 
 func fetchForges(ctx context.Context, client *http.Client, u string) ([]forge, error) {

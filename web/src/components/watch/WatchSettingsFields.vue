@@ -49,7 +49,7 @@
       </label>
 
       <div v-if="emailOn" class="mt-3 ml-7 flex flex-col gap-2 border-t pt-3">
-        <span class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        <span class="ui-label text-xs font-medium text-muted-foreground">
           {{ $t('repo.watch.email_when') }}
         </span>
         <div v-for="ev in emailEvents" :key="ev.value" class="flex items-center gap-3">

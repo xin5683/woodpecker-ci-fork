@@ -22,23 +22,39 @@ import (
 )
 
 // validateManualVariables checks submitted values against the allowed set:
-// unknown variables, values outside declared options, and missing required
-// variables are rejected.
-func validateManualVariables(submitted map[string]string, allowed map[string]yaml.ManualVariable) error {
+// unknown variables, values outside declared options, values that do not
+// match a declared pattern, and missing required variables are rejected.
+// A variable may be declared by several selected workflows; its value has to
+// satisfy every declaration.
+func validateManualVariables(submitted map[string]string, allowed map[string][]yaml.ManualVariable) error {
 	for name, value := range submitted {
-		a, ok := allowed[name]
+		decls, ok := allowed[name]
 		if !ok {
 			return fmt.Errorf("variable %q is not accepted by the selected workflows", name)
 		}
-		if len(a.Options) > 0 && !slices.Contains(a.Options, value) {
-			return fmt.Errorf("variable %q value %q is not one of the allowed options", name, value)
+		for _, a := range decls {
+			if len(a.Options) > 0 && !slices.Contains(a.Options, value) {
+				return fmt.Errorf("variable %q value %q is not one of the allowed options", name, value)
+			}
+			// An empty value means "not set"; required decides whether that is allowed.
+			if a.Pattern == "" || value == "" {
+				continue
+			}
+			re, err := yaml.CompileVariablePattern(a.Pattern)
+			if err != nil {
+				return fmt.Errorf("variable %q: %w", name, err)
+			}
+			if !re.MatchString(value) {
+				return fmt.Errorf("variable %q value %q does not match the pattern %q", name, value, a.Pattern)
+			}
 		}
 	}
-	for name, a := range allowed {
-		if a.Required {
-			if v, ok := submitted[name]; !ok || v == "" {
-				return fmt.Errorf("variable %q is required", name)
-			}
+	for name, decls := range allowed {
+		if !slices.ContainsFunc(decls, func(a yaml.ManualVariable) bool { return a.Required }) {
+			continue
+		}
+		if v, ok := submitted[name]; !ok || v == "" {
+			return fmt.Errorf("variable %q is required", name)
 		}
 	}
 	return nil

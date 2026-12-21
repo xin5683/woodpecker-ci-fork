@@ -28,7 +28,7 @@
             <span class="min-w-0 flex-1">
               <span class="block truncate text-sm font-medium text-foreground">{{ currentStep?.name }}</span>
               <span class="block truncate text-xs text-muted-foreground" data-testid="mobile-step-summary">
-                <span v-if="failureSummary" class="font-medium text-foreground after:mx-1 after:content-['·']">{{
+                <span v-if="failureSummary" class="font-medium text-foreground after:mr-1 after:content-[',']">{{
                   failureSummary
                 }}</span>
                 {{ currentWorkflow?.name }}
@@ -63,7 +63,7 @@
             <div v-if="currentStep?.finished && currentStep.exit_code !== undefined" class="flex items-center gap-2">
               <span class="text-sm text-muted-foreground">{{ $t('repo.pipeline.exit_code_label') }}</span>
               <span
-                class="text-sm border rounded-full px-2 py-0.5"
+                class="text-sm border rounded-pill px-2 py-0.5"
                 :class="
                   currentStep.exit_code === 0
                     ? 'border-green-500 text-green-700 dark:text-green-400'

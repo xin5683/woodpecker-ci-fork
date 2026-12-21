@@ -17,7 +17,7 @@ The save bar appears once something changes, with **Discard** to return to the s
 A dot marks a sub tab with unsaved changes and a warning icon marks one with invalid values.
 If saving fails on a field in another sub tab, that sub tab opens and the field gets focus.
 
-**Webhook and danger zone** lists the operations that take effect immediately: recreating the forge webhook, and disabling or deleting the repository.
+**Webhook and danger zone** lists the operations that take effect immediately: recreating the forge webhook, rotating the [webhook secret](#webhook-secret), and disabling or deleting the repository.
 
 The open sub tab is part of the page URL, so you can link to it directly with the `section` query parameter, for example `?section=retention`.
 The values are `triggers`, `execution`, `access`, `privileges`, `retention` and `actions`.
@@ -195,6 +195,27 @@ The **Watches** tab lists the pipelines you watch in this repository.
 It is personal and available to every user with pull access, not only to repository admins.
 Use it to watch a pipeline, change the channels and events of a watch, or stop watching it.
 See [watching pipelines](/dev/usage/notifications/) for details.
+
+## Webhook secret
+
+Crow gives every repository a secret when it is enabled.
+The secret signs the access token in the URL of the forge webhook, `/api/v1/hook?access_token=<token>`, and on Forgejo, Gitea and Bitbucket Data Center it also signs every webhook delivery.
+Anyone who knows the webhook URL can send events that Crow accepts as coming from the forge.
+
+If the webhook URL has leaked, for example in a log or a chat, rotate the secret with **Rotate webhook secret** under **Webhook and danger zone**, or with the CLI:
+
+```sh
+crow repo rotate-webhook-secret <owner>/<name>
+```
+
+Crow replaces the secret, removes its webhook from the forge and registers a new one with the new URL.
+The old URL is rejected from that moment on.
+Settings, secrets and pipeline history stay as they are.
+
+If the forge refuses the new webhook, the new secret is kept anyway, so the leaked URL stays revoked.
+Use **Recreate forge webhook** once the forge is reachable again to register the webhook with the new secret.
+
+Rotating the [encryption keyset](/dev/configuration/server/#key-rotation) doesn't change webhook secrets.
 
 ## Commit statuses
 

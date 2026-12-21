@@ -221,3 +221,36 @@ func TestCheckURL(t *testing.T) {
 	assert.ErrorIs(t, sender.CheckURL(ctx, "https://user:pw@public.example/"), model.ErrNotifyWebhookURL)
 	assert.Error(t, sender.CheckURL(ctx, "https://unknown.example/"))
 }
+
+func TestRenderPullRequest(t *testing.T) {
+	p := *testPipeline
+	p.Event, p.Ref, p.Title, p.Message = model.EventPull, "refs/pull/34/head", "Update dependency x", "chore: bump x\n\nbody"
+	req, err := render(model.NotifyWebhookFormatCrow, &Message{Repo: testRepo, Pipeline: &p, Label: "failure", Link: "https://ci/x"})
+	require.NoError(t, err)
+	var payload CrowPayload
+	require.NoError(t, json.Unmarshal(req.body, &payload))
+	assert.Equal(t, "owner/repo: pipeline #12 for PR #34 into main failed", payload.Summary)
+	assert.Equal(t, int64(34), payload.Pipeline.PullRequest)
+	assert.Equal(t, "Update dependency x", payload.Pipeline.Title)
+
+	req, err = render(model.NotifyWebhookFormatDiscord, &Message{Repo: testRepo, Pipeline: &p, Label: "failure", Link: "https://ci/x"})
+	require.NoError(t, err)
+	var discord discordPayload
+	require.NoError(t, json.Unmarshal(req.body, &discord))
+	assert.Equal(t, "Update dependency x", discord.Embeds[0].Description, "the title of the pull request leads")
+
+	p.Ref = "refs/heads/feature"
+	assert.Equal(t, "for a pull request into main", targetLabel(&p))
+	assert.Zero(t, pullRequestNumber(testPipeline), "a push has no pull request")
+}
+
+func TestPipelineLinkAppLink(t *testing.T) {
+	repo := &model.Repo{ID: 7}
+	pipeline := &model.Pipeline{Number: 3}
+
+	plain := New(Config{ServerHost: "https://ci.example.com/"})
+	assert.Equal(t, "https://ci.example.com/repos/7/pipeline/3", plain.PipelineLink(repo, pipeline))
+
+	wrapped := New(Config{ServerHost: "https://ci.example.com/", AppLinkBase: "https://crowci.com/o/"})
+	assert.Equal(t, "https://crowci.com/o/#u=https%3A%2F%2Fci.example.com%2Frepos%2F7%2Fpipeline%2F3", wrapped.PipelineLink(repo, pipeline))
+}

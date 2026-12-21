@@ -136,6 +136,11 @@ func (s *CrowServer) Wait(c context.Context, req *proto.WaitRequest) (*proto.Emp
 func (s *CrowServer) Extend(c context.Context, req *proto.ExtendRequest) (*proto.Empty, error) {
 	res := new(proto.Empty)
 	err := s.peer.Extend(c, req.GetId())
+	if errors.Is(err, errAgentNotAssigned) {
+		// A distinct code lets the agent tell a workflow it lost apart from
+		// a failure worth retrying, and cancel it at once.
+		return res, status.Error(codes.FailedPrecondition, err.Error())
+	}
 	return res, err
 }
 

@@ -8,6 +8,7 @@ import useUserConfig from '~/compositions/useUserConfig';
 import { chunkLoadFailure, handleChunkLoadError, isChunkLoadError } from '~/lib/chunk-load';
 import { needsForgeLink } from '~/lib/forgeLinkGuard';
 import { safeRedirectPath } from '~/lib/redirect';
+import { installRouteViewTransitions } from '~/lib/route-view-transitions';
 import { useAuthStore } from '~/store/auth';
 
 const { rootPath } = useConfig();
@@ -71,6 +72,8 @@ const routes: RouteRecordRaw[] = [
           {
             path: 'pipeline/:pipelineId',
             component: (): Component => import('~/views/repo/pipeline/PipelineWrapper.vue'),
+            // Its children are tabs of one page; see lib/route-view-transitions.ts
+            meta: { tabs: true },
             props: true,
             children: [
               {
@@ -117,7 +120,7 @@ const routes: RouteRecordRaw[] = [
           {
             path: 'settings',
             component: (): Component => import('~/views/repo/settings/RepoSettings.vue'),
-            meta: { authentication: 'required' },
+            meta: { authentication: 'required', tabs: true },
             props: true,
             children: [
               {
@@ -203,7 +206,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'settings',
         component: (): Component => import('~/views/org/settings/OrgSettingsWrapper.vue'),
-        meta: { authentication: 'required' },
+        meta: { authentication: 'required', tabs: true },
         props: true,
         children: [
           {
@@ -253,7 +256,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: `${rootPath}/user`,
     component: (): Component => import('~/views/user/UserWrapperSidebar.vue'),
-    meta: { authentication: 'required' },
+    meta: { authentication: 'required', tabs: true },
     props: true,
     children: [
       {
@@ -338,7 +341,7 @@ const routes: RouteRecordRaw[] = [
     path: `${rootPath}/admin`,
     component: (): Component => import('~/views/user/UserWrapperSidebar.vue'),
     props: true,
-    meta: { authentication: 'required' },
+    meta: { authentication: 'required', tabs: true },
     children: [
       {
         path: '',
@@ -414,6 +417,12 @@ const routes: RouteRecordRaw[] = [
         props: true,
       },
     ],
+  },
+  {
+    path: `${rootPath}/app-login`,
+    name: 'app-login',
+    component: (): Component => import('~/views/AppLogin.vue'),
+    meta: { authentication: 'required', blank: true },
   },
   {
     path: `${rootPath}/login`,
@@ -504,6 +513,8 @@ router.onError((error: Error, to) => {
     handleChunkLoadError(error, to.fullPath);
   }
 });
+
+installRouteViewTransitions(router);
 
 router.afterEach((_to, _from, failure) => {
   if (!failure) {

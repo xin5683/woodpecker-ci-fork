@@ -17,7 +17,7 @@
         </span>
         <span
           v-if="block.failed > 0"
-          class="rounded-full px-2 py-0.5 text-xs font-medium text-foreground"
+          class="rounded-pill px-2 py-0.5 text-xs font-medium text-foreground"
           :style="{ backgroundColor: 'color-mix(in srgb, var(--graph-failed) 22%, transparent)' }"
         >
           {{ t('repo.pipeline.graph.failed_count', { count: block.failed }) }}
@@ -26,7 +26,7 @@
           v-for="need in block.needs"
           :key="need.name"
           data-testid="graph-need"
-          class="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
+          class="flex items-center gap-1 rounded-pill border border-border px-2 py-0.5 text-xs text-muted-foreground"
         >
           {{ t('repo.pipeline.graph.needs') }}
           <PipelineGraphStateIcon :state="need.state" :size="12" />

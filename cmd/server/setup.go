@@ -39,6 +39,7 @@ import (
 	"codefloe.com/crowci/crow/v7/server/auth/oidc"
 	"codefloe.com/crowci/crow/v7/server/cache"
 	"codefloe.com/crowci/crow/v7/server/forge/setup"
+	crowGrpcServer "codefloe.com/crowci/crow/v7/server/grpc"
 	"codefloe.com/crowci/crow/v7/server/integrations"
 	"codefloe.com/crowci/crow/v7/server/integrations/azure"
 	infisicalprovider "codefloe.com/crowci/crow/v7/server/integrations/infisical"
@@ -62,6 +63,7 @@ import (
 	"codefloe.com/crowci/crow/v7/server/services/notification"
 	"codefloe.com/crowci/crow/v7/server/services/notifywebhook"
 	"codefloe.com/crowci/crow/v7/server/services/permissions"
+	"codefloe.com/crowci/crow/v7/server/services/push"
 	"codefloe.com/crowci/crow/v7/server/services/watch"
 	"codefloe.com/crowci/crow/v7/server/store"
 	"codefloe.com/crowci/crow/v7/server/store/datastore"
@@ -83,13 +85,7 @@ func setupStore(ctx context.Context, c *cli.Command) (store.Store, error) {
 	datasource := c.String("db-datasource")
 	driver := c.String("db-driver")
 	schema := c.String("db-schema")
-	dbOpts := store.DBOpts{
-		Log:             c.Bool("db-log"),
-		ShowSQL:         c.Bool("db-log-sql"),
-		MaxOpenConns:    int(c.Int64("db-max-open-connections")),
-		MaxIdleConns:    int(c.Int64("db-max-idle-connections")),
-		ConnMaxLifetime: c.Duration("db-max-connection-timeout"),
-	}
+	dbOpts := dbPoolOpts(c)
 
 	if driver == "sqlite3" {
 		if datastore.SupportedDriver("sqlite3") {
@@ -143,6 +139,39 @@ func setupStore(ctx context.Context, c *cli.Command) (store.Store, error) {
 	return store, nil
 }
 
+// dbPoolOpts reads the database connection pool and logging settings.
+// Unless set, the idle pool is as large as the open pool, so connections are
+// reused instead of being closed on return; the idle time lets it shrink
+// again after a burst.
+func dbPoolOpts(c *cli.Command) store.DBOpts {
+	maxOpen := int(c.Int64("db-max-open-connections"))
+	maxIdle := maxOpen
+	if c.IsSet("db-max-idle-connections") {
+		maxIdle = int(c.Int64("db-max-idle-connections"))
+	}
+
+	for _, name := range deprecatedConnectionTimeoutEnvVars {
+		if _, ok := os.LookupEnv(name); ok {
+			log.Warn().Msgf("%s is deprecated, use CROW_DATABASE_CONNECTION_MAX_LIFETIME instead", name)
+		}
+	}
+
+	return store.DBOpts{
+		Log:             c.Bool("db-log"),
+		ShowSQL:         c.Bool("db-log-sql"),
+		MaxOpenConns:    maxOpen,
+		MaxIdleConns:    maxIdle,
+		ConnMaxLifetime: c.Duration("db-connection-max-lifetime"),
+		ConnMaxIdleTime: c.Duration("db-connection-max-idle-time"),
+		Metrics:         true,
+	}
+}
+
+var deprecatedConnectionTimeoutEnvVars = []string{
+	"WOODPECKER_DATABASE_CONNECTION_TIMEOUT",
+	"CROW_DATABASE_CONNECTION_TIMEOUT",
+}
+
 func checkSqliteFileExist(path string) error {
 	_, err := os.Stat(path)
 	if err != nil && os.IsNotExist(err) {
@@ -180,6 +209,7 @@ func setupQueue(ctx context.Context, s store.Store, lockService *lock.Service, c
 		InstanceID:    server.Config.Server.InstanceID,
 		LeaderLockTTL: c.Duration("queue-lock-ttl"),
 		Strategy:      strategy,
+		AgentFilter:   crowGrpcServer.AgentFilter,
 	}
 
 	if backend == queue.TypeDatabase {
@@ -720,6 +750,9 @@ func setupEvilGlobals(ctx context.Context, c *cli.Command, s store.Store) (err e
 		server.Config.Server.WebhookHost = serverHost
 	}
 	server.Config.Server.OAuthHost = serverHost
+	if c.Bool("app-links") {
+		server.Config.Server.AppLinkBase = c.String("app-links-url")
+	}
 	server.Config.Server.Port = c.String("server-addr")
 	server.Config.Server.PortTLS = c.String("server-addr-tls")
 	server.Config.Server.StatusContext = c.String("status-context")
@@ -761,17 +794,31 @@ func setupEvilGlobals(ctx context.Context, c *cli.Command, s store.Store) (err e
 		AuthType: c.String("smtp-auth-type"),
 	}
 	if smtpCfg.IsConfigured() {
-		server.Config.Services.NotificationService = notification.NewService(smtpCfg, c.String("server-host"))
+		server.Config.Services.NotificationService = notification.NewService(smtpCfg, c.String("server-host"), server.Config.Server.AppLinkBase)
 		log.Info().Str("host", smtpCfg.Host).Int("port", smtpCfg.Port).Msg("SMTP notification service configured")
 	}
 	server.Config.Services.NotifyWebhooks = notifywebhook.New(notifywebhook.Config{
 		ServerHost:   c.String("server-host"),
+		AppLinkBase:  server.Config.Server.AppLinkBase,
 		AllowedHosts: c.StringSlice("webhook-notify-allowed-hosts"),
 	})
+	watchOpts := []watch.Option{watch.WithWebhooks(server.Config.Services.NotifyWebhooks)}
+	if relay := c.String("push-relay-url"); relay != "" {
+		if u, err := url.Parse(relay); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return fmt.Errorf("CROW_PUSH_RELAY_URL must be an http or https URL, got %q", relay)
+		}
+		server.Config.Services.Push = push.New(ctx, s, push.Config{
+			RelayURL:   relay,
+			ServerHost: c.String("server-host"),
+			Manager:    server.Config.Services.Manager,
+		})
+		watchOpts = append(watchOpts, watch.WithPush(server.Config.Services.Push))
+		log.Info().Str("relay", relay).Msg("push notifications to the mobile app configured")
+	}
 	// the watch service is always active; emails are only sent when SMTP is configured
 	server.Config.Services.WatchService = watch.NewService(
 		s, server.Config.Services.NotificationService, c.String("server-host"), server.Config.Server.JWTSecret,
-		watch.WithWebhooks(server.Config.Services.NotifyWebhooks),
+		watchOpts...,
 	)
 
 	ciQuotaCfg := ciquota.Config{

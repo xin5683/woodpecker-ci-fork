@@ -21,6 +21,10 @@ export interface AgentWorkflow {
 export interface Agent {
   /** Creator opted this disposable worker into permanent retirement. */
   retire_on_exit?: boolean;
+  /** Workflows the server hands this record over its lifetime, 0 for no limit. */
+  max_lifetime_workflows?: number;
+  /** Workflows handed out against max_lifetime_workflows. */
+  workflows_claimed?: number;
   /** Terminal state: this record cannot register or receive work again. */
   retired?: boolean;
   id: number;

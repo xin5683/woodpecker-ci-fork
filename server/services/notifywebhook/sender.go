@@ -33,6 +33,7 @@ import (
 	"strings"
 	"time"
 
+	"codefloe.com/crowci/crow/v7/server/applink"
 	"codefloe.com/crowci/crow/v7/server/model"
 	"codefloe.com/crowci/crow/v7/shared/httputil"
 )
@@ -63,6 +64,9 @@ var ErrNotAllowed = errors.New("the webhook host is not a public address; an adm
 type Config struct {
 	// ServerHost is the public URL of the Crow server, used for links.
 	ServerHost string
+	// AppLinkBase wraps pipeline links in that forwarding page; empty leaves
+	// them unwrapped. See package applink.
+	AppLinkBase string
 	// AllowedHosts are host names, or IP addresses, that may resolve to
 	// addresses that are not public.
 	AllowedHosts []string
@@ -78,6 +82,7 @@ type Config struct {
 // Sender delivers messages to notification webhooks.
 type Sender struct {
 	serverHost   string
+	appLinkBase  string
 	allowedHosts []string
 	attempts     int
 	retryWait    time.Duration
@@ -115,6 +120,7 @@ func New(cfg Config) *Sender {
 	}
 	return &Sender{
 		serverHost:   strings.TrimRight(cfg.ServerHost, "/"),
+		appLinkBase:  cfg.AppLinkBase,
 		allowedHosts: allowedHosts,
 		attempts:     attempts,
 		retryWait:    retryWait,
@@ -134,7 +140,7 @@ func New(cfg Config) *Sender {
 
 // PipelineLink returns the page of a pipeline in the Crow UI.
 func (s *Sender) PipelineLink(repo *model.Repo, pipeline *model.Pipeline) string {
-	return fmt.Sprintf("%s/repos/%d/pipeline/%d", s.serverHost, repo.ID, pipeline.Number)
+	return applink.Wrap(s.appLinkBase, fmt.Sprintf("%s/repos/%d/pipeline/%d", s.serverHost, repo.ID, pipeline.Number))
 }
 
 func (s *Sender) isAllowedHost(host string) bool {

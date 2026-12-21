@@ -3,7 +3,7 @@
     <Input
       :model-value="modelValue"
       :placeholder="placeholder"
-      class="pr-8"
+      :class="{ 'pr-8': modelValue }"
       :aria-label="placeholder"
       v-bind="{ ...$attrs, class: undefined }"
       @update:model-value="handleUpdate"

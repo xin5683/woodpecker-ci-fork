@@ -35,7 +35,12 @@ describe('mergeCustomThemes', () => {
     const acme = themes[2];
     expect(acme.name).toBe('ACME');
     expect(acme.custom).toBe(true);
-    expect(acme.light).toEqual({ ...crowCiTheme.light, primary: '#7c3aed', sidebarPrimary: '#6d28d9' });
+    expect(acme.light).toEqual({
+      ...crowCiTheme.light,
+      primary: '#7c3aed',
+      sidebarPrimary: '#6d28d9',
+      mark: '#7c3aed',
+    });
     expect(acme.dark).toEqual(crowCiTheme.dark);
   });
 
@@ -49,7 +54,7 @@ describe('mergeCustomThemes', () => {
 
     expect(acme.name).toBe('acme');
     expect(acme.light).toEqual(claudeTheme.light);
-    expect(acme.dark).toEqual({ ...claudeTheme.dark, primary: '#a78bfa' });
+    expect(acme.dark).toEqual({ ...claudeTheme.dark, primary: '#a78bfa', mark: '#a78bfa' });
   });
 
   it('replaces a bundled theme in place and inherits from it', () => {
@@ -58,7 +63,33 @@ describe('mergeCustomThemes', () => {
     expect(themes.map((theme) => theme.id)).toEqual(['crow-ci', 'claude']);
     expect(themes[0].name).toBe(crowCiTheme.name);
     expect(themes[0].custom).toBe(true);
-    expect(themes[0].light).toEqual({ ...crowCiTheme.light, primary: '#7c3aed' });
+    expect(themes[0].light).toEqual({ ...crowCiTheme.light, primary: '#7c3aed', mark: '#7c3aed' });
+  });
+
+  it('takes marks in its own primary and the stock style without a named base', () => {
+    const [, , theme] = mergeCustomThemes(
+      bundled,
+      [{ id: 'acme', light: { primary: '#7c3aed' }, dark: { card: '#111111' } }],
+      'crow-ci',
+      anyColor,
+    );
+    expect(theme.light.mark).toBe('#7c3aed');
+    expect(theme.dark.mark).toBe(crowCiTheme.dark.mark);
+    expect(theme.style).toBeUndefined();
+  });
+
+  it('keeps the style of a base it names or a bundled theme it replaces', () => {
+    const [replaced, , named] = mergeCustomThemes(
+      bundled,
+      [
+        { id: 'crow-ci', light: { primary: '#7c3aed' } },
+        { id: 'acme', base: 'crow-ci' },
+      ],
+      'crow-ci',
+      anyColor,
+    );
+    expect(replaced.style).toEqual(crowCiTheme.style);
+    expect(named.style).toEqual(crowCiTheme.style);
   });
 
   it('falls back to the default theme for an unknown base', () => {

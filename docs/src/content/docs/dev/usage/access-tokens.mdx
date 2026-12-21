@@ -14,7 +14,7 @@ A request made with a token can do at most what both the token and your account 
 | --- | --- |
 | `repo:read` | Read repositories, pipelines, logs, cron jobs and organizations, and follow pipeline events. |
 | `repo:write` | Everything in `repo:read`, plus start, cancel, approve and restart pipelines, manage cron jobs and delete logs. |
-| `repo:admin` | Everything in `repo:write`, plus repository settings, secrets, registries, activation, deletion, repair, ownership changes, moves and settings import, and organization secrets, registries and agents. |
+| `repo:admin` | Everything in `repo:write`, plus repository settings, secrets, registries, activation, deletion, repair, webhook secret rotation, ownership changes, moves and settings import, and organization secrets, registries and agents. |
 | `user:read` | Read your account: profile, feed, repository and organization lists, linked forges, identities, integrations and access tokens. Also instance-wide lists open to every user (agents, autoscalers, global secret and registry names, metrics, the signature public key). |
 | `user:write` | Everything in `user:read`, plus change your account: integrations, linked forges and identities, and access tokens. |
 | `admin:read` | Read instance administration: users, all repositories, organizations, the queue, maintenance, agent and autoscaler logs, forge details and instance-wide metrics. |
@@ -30,7 +30,7 @@ The admin scopes are only available to users whose [roles](/dev/configuration/ro
 | Area | Read (`GET`) | Change (other methods) |
 | --- | --- | --- |
 | `/repos/{id}` pipelines, logs, branches, configs, cron jobs, approvals | `repo:read` | `repo:write` |
-| Repository settings, secrets, registries, import, ownership change, repair, move and deletion | `repo:admin` | `repo:admin` |
+| Repository settings, secrets, registries, import, ownership change, repair, webhook secret rotation, move and deletion | `repo:admin` | `repo:admin` |
 | Deleting a pipeline | | `repo:admin` |
 | Activating a repository (`POST /repos`) | | `repo:admin` |
 | Your watches of a repository (`/repos/{id}/watches`) | `repo:read` | `repo:read` |
@@ -38,6 +38,7 @@ The admin scopes are only available to users whose [roles](/dev/configuration/ro
 | `/orgs/{id}`, `/orgs/lookup/...`, organization permissions | `repo:read` | |
 | Organization secrets, registries and agents | `repo:admin` | `repo:admin` |
 | `/secret-targets/...` | `repo:admin` | `repo:admin`, plus `admin:write` for global secrets |
+| Your push devices (`/user/push-devices`) | | `user:read` |
 | `/user/...`, including `/user/access-tokens` | `user:read` | `user:write` |
 | `/agents`, `/autoscalers`, `/secrets`, `/registries` lists and details, `/metrics`, `/signature/public-key` | `user:read` | `admin:write` |
 | `/users`, `/entities`, `/orgs` list, `/repos` list, `/pipelines`, `/queue`, `/forges` changes, `/admin/...`, `/log-level`, `/debug/...`, agent and autoscaler log streams | `admin:read` | `admin:write` |
@@ -77,6 +78,21 @@ Activating a repository (`POST /repos`) needs a token without a limit.
 A token with `user:write` can create, change and delete access tokens, but only tokens that are no broader than itself.
 A new or changed token must not hold a scope the calling token lacks, and must stay within the calling token's organization or repository limit.
 The same applies to tokens it changes or deletes.
+
+## Signing in to the mobile app
+
+The Crow mobile app signs in with a personal access token.
+You can paste a token, or sign in through the browser when the server signs in through a forge, single sign-on or LDAP.
+
+For a browser sign-in, the app opens `/app-login` on the server.
+After you sign in, Crow asks whether to sign in the app on that device, and lists the scopes it grants: `repo:read`, `repo:write`, `repo:admin` and `user:read`.
+The app needs `repo:admin` to manage secrets and registries.
+When you approve, the app receives a token named `Crow mobile: <device>`, without an organization or repository limit.
+You revoke it like any other token under **API tokens** in your user settings.
+
+The app proves with a PKCE code verifier that it started the sign-in, and the one-time code it receives expires after five minutes.
+Crow stores pending codes in the database, so a browser sign-in works with several server replicas.
+Each replica counts failed exchanges per client IP in its own memory and answers with `429` after 20 failures within 15 minutes.
 
 ## Other credentials
 

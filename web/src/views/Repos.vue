@@ -36,10 +36,12 @@
             :selected-owners="selectedOwners"
             :show-all-repos="showAllRepos"
             :show-public-repos="showPublicRepos"
+            :show-hidden-repos="showHiddenRepos"
             :active-filter-count="activeFilterCount"
             @toggle-owner="toggleOwner"
             @toggle-show-all="showAllRepos = !showAllRepos"
             @toggle-show-public="showPublicRepos = !showPublicRepos"
+            @toggle-show-hidden="showHiddenRepos = !showHiddenRepos"
             @clear-filters="clearAllFilters"
           />
         </template>
@@ -91,6 +93,7 @@
                   :is-pinned="true"
                   :can-pin="true"
                   :show-drag-handle="true"
+                  :can-hide="canHide(repo.id)"
                   @toggle-pin="handleTogglePin(repo.id)"
                 />
               </VueDraggable>
@@ -105,6 +108,7 @@
               :repo="repo"
               :is-pinned="isPinned(repo.id)"
               :can-pin="canPin"
+              :can-hide="canHide(repo.id)"
               @toggle-pin="handleTogglePin(repo.id)"
             />
           </ListGrid>
@@ -119,6 +123,7 @@
               :repo="repo"
               :is-pinned="isAuthenticated && isPinned(repo.id)"
               :can-pin="isAuthenticated && canPin"
+              :can-hide="isAuthenticated && canHide(repo.id)"
               @toggle-pin="handleTogglePin(repo.id)"
             />
           </ListGrid>
@@ -171,6 +176,7 @@ const {
   selectedOwners,
   showAllRepos,
   showPublicRepos,
+  showHiddenRepos,
   activeFilterCount,
   filterReposByOwner,
   toggleOwner,
@@ -181,7 +187,10 @@ const { isPinned, canPin, togglePin, getPinnedRepos, getUnpinnedRepos, reorderPi
 // Sort state with localStorage persistence
 const { sortBy, onlyFailing, filterByStatus } = useRepoListControls();
 
-const allRepos = computed(() => repoStore.ownedRepos.map((r) => repoWithLastPipeline(r)));
+// Repos the user removed from their list come back only with the filter on.
+const allRepos = computed(() =>
+  repoStore.ownedRepos.filter((r) => showHiddenRepos.value || !r.hidden).map((r) => repoWithLastPipeline(r)),
+);
 
 // Extract unique owners from all repos (including user's own repos)
 const organizationOwners = computed(() => {
@@ -214,10 +223,10 @@ const {
   loading,
   error: loadError,
   reload,
-} = useAsyncData(() => repoStore.loadRepos(showAllRepos.value, showPublicRepos.value));
+} = useAsyncData(() => repoStore.loadRepos(showAllRepos.value, showPublicRepos.value, showHiddenRepos.value));
 
 // Reload repos when the source filters change
-watch([showAllRepos, showPublicRepos], reload);
+watch([showAllRepos, showPublicRepos, showHiddenRepos], reload);
 
 const hasActiveFilters = computed(() => search.value !== '' || onlyFailing.value || activeFilterCount.value > 0);
 
@@ -243,6 +252,11 @@ function handleTogglePin(repoId: number) {
       type: 'error',
     });
   }
+}
+
+// Only repos on the user's own list can be removed from it.
+function canHide(repoId: number) {
+  return repoStore.listedRepoIds.includes(repoId);
 }
 
 // Handle drag-and-drop reorder of pinned repos

@@ -6,12 +6,12 @@
       type="button"
       data-testid="graph-summary-chip"
       :data-state="item.state"
-      class="group flex items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:h-[44px]"
+      class="group flex items-center rounded-pill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:h-[44px]"
       :aria-pressed="spotlight === item.state"
       @click="emit('update:spotlight', spotlight === item.state ? null : item.state)"
     >
       <span
-        class="flex min-h-6 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs transition-colors group-hover:bg-accent/50"
+        class="flex min-h-6 items-center gap-1.5 rounded-pill border px-2.5 py-0.5 text-xs transition-colors group-hover:bg-accent/50"
         :class="spotlight === item.state ? 'border-foreground' : 'border-border'"
       >
         <PipelineGraphStateIcon :state="item.state" :size="12" />

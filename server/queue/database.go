@@ -27,6 +27,7 @@ import (
 
 	"codefloe.com/crowci/crow/v7/server/model"
 	"codefloe.com/crowci/crow/v7/server/store"
+	"codefloe.com/crowci/crow/v7/shared/constant"
 )
 
 // workflowIDFromTaskID parses a task ID as a workflow ID. Task IDs are
@@ -54,7 +55,9 @@ const (
 	// in. Agents renew every constant.TaskTimeout/3 (20s), so this allows many
 	// missed renewals. It catches tasks a restarted agent did not adopt: the
 	// agent keeps its ID and stays healthy, so the dead-agent check never fires.
-	leaseTimeoutDB = 5 * time.Minute
+	// Agents derive the point at which they give a workflow up from the same
+	// constant.
+	leaseTimeoutDB = constant.LeaseTimeout
 
 	// AdoptionGracePeriodDB is the time to wait for an agent to reclaim an orphaned task
 	// before resetting the assignment.
@@ -120,6 +123,12 @@ type DatabaseQueue struct {
 	// waiting for room on a full host.
 	hostAgents hostAgentCache
 	backfill   backfillTracker
+
+	// agentFilter rebuilds the filters of agents polling other server
+	// instances, so load-aware strategies can prefer them; nil disables that.
+	// deferrals tracks the tasks left for those agents.
+	agentFilter AgentFilterFn
+	deferrals   deferralTracker
 }
 
 // approvalGate captures the per-task approval cache entry.
@@ -138,7 +147,7 @@ type pollingInstance struct {
 }
 
 // NewDatabaseQueue creates a new database-backed queue for HA deployments.
-func NewDatabaseQueue(ctx context.Context, store store.Store, lockService LockService, instanceID string, processLeaderLockTTL time.Duration, strategy Strategy) Queue {
+func NewDatabaseQueue(ctx context.Context, store store.Store, lockService LockService, instanceID string, processLeaderLockTTL time.Duration, strategy Strategy, agentFilter AgentFilterFn) Queue {
 	q := &DatabaseQueue{
 		ctx:                  ctx,
 		store:                store,
@@ -151,6 +160,7 @@ func NewDatabaseQueue(ctx context.Context, store store.Store, lockService LockSe
 		assignTrigger:        make(chan struct{}, 1),
 		processLeaderLockTTL: processLeaderLockTTL,
 		strategy:             strategy.orDefault(),
+		agentFilter:          agentFilter,
 	}
 
 	log.Info().Str("instanceID", instanceID).Msg("Starting database queue for HA deployment (leaderless assignment)")
@@ -960,11 +970,13 @@ func (q *DatabaseQueue) tryBatchAssignment() {
 	}
 
 	// Per-agent load snapshot for the scheduler. running counts come from the DB
-	// (global), free slots from the locally-connected pollers. Because a live
-	// agent keeps one outstanding Poll per free slot, running + local pollers
-	// approximates the agent's total capacity, letting the scheduler balance by
-	// load fraction. capacity is fixed for the pass; running is incremented as we
+	// (global), and so does the capacity an agent registered with. Every server
+	// instance therefore computes the same load for an agent, which lets them
+	// agree on the least-loaded one. Agents without a known capacity fall back
+	// to running + local pollers: a live agent keeps one outstanding Poll per
+	// free slot. capacity is fixed for the pass; running is incremented as we
 	// assign so later tasks in the same batch observe the updated load.
+	agents := q.hostAgents.get(q.store)
 	runningPerAgent := make(map[int64]int)
 	for _, task := range tasks {
 		if task.AgentID != 0 {
@@ -975,15 +987,33 @@ func (q *DatabaseQueue) tryBatchAssignment() {
 	for _, inst := range instances {
 		pollersPerAgent[inst.agentID]++
 	}
-	capacityPerAgent := make(map[int64]int)
-	for agentID, pollers := range pollersPerAgent {
-		capacityPerAgent[agentID] = runningPerAgent[agentID] + pollers
+	registeredCapacity := make(map[int64]int, len(agents))
+	for _, agent := range agents {
+		if agent != nil && agent.Capacity > 0 {
+			registeredCapacity[agent.ID] = int(agent.Capacity)
+		}
 	}
+	capacityPerAgent := make(map[int64]int)
+	localAgents := make(map[int64]bool, len(pollersPerAgent))
+	for agentID, pollers := range pollersPerAgent {
+		localAgents[agentID] = true
+		capacityPerAgent[agentID] = runningPerAgent[agentID] + pollers
+		if registered := registeredCapacity[agentID]; registered > capacityPerAgent[agentID] {
+			capacityPerAgent[agentID] = registered
+		}
+	}
+
+	// Agents polling other server instances compete for the tasks too, so a
+	// load-aware strategy decides across all online agents rather than only
+	// the ones connected here (issue #1860). remoteReserved counts the tasks
+	// this pass left for each of them.
+	remotes := q.remoteAgents(agents, localAgents, runningPerAgent, time.Now())
+	remoteReserved := make(map[int64]int)
 
 	// Agents sharing a host budget only get a task while it fits the budget.
 	// running counts are global, so this accounts for workflows that agents on
 	// the same host run through other server instances too.
-	hosts := newHostCapacity(q.hostAgents.get(q.store), runningPerAgent)
+	hosts := newHostCapacity(agents, runningPerAgent)
 	pending := make(map[string]bool, len(tasks))
 	for _, task := range tasks {
 		if task.AgentID == 0 {
@@ -991,6 +1021,7 @@ func (q *DatabaseQueue) tryBatchAssignment() {
 		}
 	}
 	q.backfill.prune(pending)
+	q.deferrals.prune(pending)
 
 	usedInstance := make(map[string]bool)
 	remaining := len(instances)
@@ -1067,6 +1098,24 @@ func (q *DatabaseQueue) tryBatchAssignment() {
 
 		if len(candidates) == 0 && len(fullHosts) > 0 && q.backfill.blocked(task.ID) {
 			hosts.hold(fullHosts)
+		}
+
+		if len(candidates) == 0 {
+			continue
+		}
+
+		// Leave the task to another server instance when one of its agents
+		// is the better choice, for a bounded time.
+		if remote, ok := q.preferredRemoteAgent(task, candidates, remotes, remoteReserved, runningPerAgent, hosts); ok {
+			if q.deferrals.wait(task.ID) {
+				remoteReserved[remote]++
+				hosts.reserve(remote)
+				log.Debug().Str("taskID", task.ID).Int64("agentID", remote).
+					Msg("task left for an agent polling another server")
+				continue
+			}
+			log.Debug().Str("taskID", task.ID).Int64("agentID", remote).
+				Msg("agent polling another server did not take the task in time, assigning it here")
 		}
 
 		agentID, ok := selectAgent(candidates, q.strategy, &q.scheduler)
@@ -1149,6 +1198,7 @@ func (q *DatabaseQueue) tryBatchAssignment() {
 			runningPerAgent[instance.agentID]++
 			hosts.reserve(instance.agentID)
 			q.backfill.done(task.ID)
+			q.deferrals.done(task.ID)
 		} else {
 			// Delivery failed — reset the DB assignment so the task goes back to
 			// the unassigned pool immediately instead of waiting for orphan
@@ -1168,6 +1218,47 @@ func (q *DatabaseQueue) tryBatchAssignment() {
 	if assignmentsMade > 0 {
 		log.Info().Int("assignmentsMade", assignmentsMade).Msg("Completed batch task assignment")
 	}
+}
+
+// preferredRemoteAgent reports the agent polling another server instance that
+// the strategy picks for the task over every local candidate, if any. It runs
+// the strategy across the local candidates and the remote agents that accept
+// the task, have a free slot and fit their host's budget.
+func (q *DatabaseQueue) preferredRemoteAgent(task *model.Task, local []agentCandidate, remotes []remoteAgent, reserved, running map[int64]int, hosts *hostCapacity) (int64, bool) {
+	if len(remotes) == 0 {
+		return 0, false
+	}
+	all := make([]agentCandidate, len(local), len(local)+len(remotes))
+	copy(all, local)
+	remoteIDs := make(map[int64]bool)
+	for _, remote := range remotes {
+		load := running[remote.id] + reserved[remote.id]
+		if load >= remote.capacity || !hosts.fits(remote.id) {
+			continue
+		}
+		matched, _, priority := remote.accepts(task)
+		if !matched {
+			continue
+		}
+		_, grouped := hosts.load(remote.id)
+		all = append(all, agentCandidate{
+			agentID:  remote.id,
+			priority: priority,
+			running:  load,
+			capacity: remote.capacity,
+			grouped:  grouped,
+			hostLoad: hosts.hostLoad(remote.id, load, remote.capacity),
+		})
+		remoteIDs[remote.id] = true
+	}
+	if len(remoteIDs) == 0 {
+		return 0, false
+	}
+	agentID, ok := selectAgent(all, q.strategy, &q.scheduler)
+	if !ok || !remoteIDs[agentID] {
+		return 0, false
+	}
+	return agentID, true
 }
 
 // hostOverBudget recounts the workflows assigned to the agent's host group

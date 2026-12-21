@@ -31,9 +31,11 @@ import (
 	"codefloe.com/crowci/crow/v7/cli/internal"
 	"codefloe.com/crowci/crow/v7/cli/output"
 	crow "codefloe.com/crowci/crow/v7/crow-go/crow"
+	shared_utils "codefloe.com/crowci/crow/v7/shared/utils"
 )
 
-const perPage = 100
+// perPage is the most artifacts the server returns in one page.
+const perPage = 50
 
 // Command exports the artifact command set.
 var Command = &cli.Command{
@@ -85,12 +87,29 @@ func list(ctx context.Context, c *cli.Command) error {
 	return listWithClient(c, client, os.Stdout, os.Stderr)
 }
 
+// listAll requests the artifacts page by page until a page comes back short.
+func listAll(client crow.Client, repoID, pipelineID int64) (*crow.RepoArtifacts, error) {
+	all := &crow.RepoArtifacts{Entries: []*crow.Artifact{}}
+	for page := 1; page <= shared_utils.MaxPages; page++ {
+		result, err := client.RepoArtifactList(repoID, pipelineID, crow.ListOptions{Page: page, PerPage: perPage})
+		if err != nil {
+			return nil, err
+		}
+		all.Enabled = result.Enabled
+		all.Entries = append(all.Entries, result.Entries...)
+		if len(result.Entries) < perPage {
+			return all, nil
+		}
+	}
+	return nil, fmt.Errorf("artifact listing did not end after %d pages", shared_utils.MaxPages)
+}
+
 func listWithClient(c *cli.Command, client crow.Client, out, errOut io.Writer) error {
 	repoID, err := internal.ParseRepo(client, c.Args().First())
 	if err != nil {
 		return err
 	}
-	artifacts, err := client.RepoArtifactList(repoID, c.Int64("pipeline-id"), crow.ListOptions{Page: 1, PerPage: perPage})
+	artifacts, err := listAll(client, repoID, c.Int64("pipeline-id"))
 	if err != nil {
 		return err
 	}

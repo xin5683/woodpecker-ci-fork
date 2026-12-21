@@ -1,100 +1,120 @@
 <template>
-  <div class="min-h-screen w-full flex flex-col items-center justify-center bg-background text-foreground">
-    <div
-      class="rounded-lg py-8 md:py-12 px-8 md:px-16 flex flex-col items-center gap-4 w-[calc(100%-3rem)] max-w-lg border border-border bg-card text-foreground md:my-24 my-12"
-    >
-      <component :is="isDark ? CrowLogo : CrowLogoDark" class="h-20 w-20 mb-2" />
-      <!-- Different heading and message for linking mode -->
-      <template v-if="isLinkingMode">
-        <h1 class="heading-page text-center">{{ $t('link_forge_title') }}</h1>
-        <p class="mb-2 text-center text-muted-foreground">
-          {{ isLinkRequired ? $t('link_forge_required_message') : $t('link_forge_message') }}
-        </p>
-      </template>
-      <template v-else-if="isAddAccountMode">
-        <h1 class="heading-page text-center">{{ $t('account_switch.add') }}</h1>
-        <p class="mb-2 text-center text-muted-foreground">{{ $t('account_switch.add_message') }}</p>
-      </template>
-      <template v-else>
-        <h1 class="heading-page text-center">{{ $t('welcome_to_crow') }}</h1>
-        <p class="mb-2 text-center text-muted-foreground">
-          {{ appConfig.auth.forge_login ? $t('login_oauth_message') : $t('login_sso_message') }}
-        </p>
-      </template>
-      <div class="flex flex-col gap-2 w-full items-center">
-        <Button
-          v-if="showOidcButton"
-          size="lg"
-          class="h-11 w-full justify-center"
-          :disabled="oidcLoading"
-          @click="doOidcLogin"
-        >
-          <Icon v-if="oidcLoading" name="spinner" class="h-5 w-5 animate-spin" aria-hidden="true" />
-          <span v-else>{{ $t('sign_in_with', { name: appConfig.auth.oidc.name }) }}</span>
-        </Button>
-        <div v-if="showOidcButton && showLdapForm" class="flex items-center gap-2 w-full text-xs text-muted-foreground">
-          <span class="h-px flex-1 bg-border" />{{ $t('login_or') }}<span class="h-px flex-1 bg-border" />
-        </div>
-        <LdapLoginForm v-if="showLdapForm" :name="appConfig.auth.ldap.name" />
-        <div
-          v-if="(showOidcButton || showLdapForm) && showForgeButtons"
-          class="flex items-center gap-2 w-full text-xs text-muted-foreground"
-        >
-          <span class="h-px flex-1 bg-border" />{{ $t('login_or') }}<span class="h-px flex-1 bg-border" />
-        </div>
-        <template v-if="showForgeButtons">
-          <Button
-            v-for="forge in displayedForges"
-            :key="forge.id"
-            variant="outline"
-            size="lg"
-            class="h-11 w-full justify-center"
-            :disabled="loading === forge.id"
-            :aria-label="$t('sign_in_with', { name: forgeLabel(forge) })"
-            @click="doLogin(forge.id)"
+  <div class="grid min-h-screen w-full bg-background text-foreground lg:grid-cols-2">
+    <div class="flex min-w-0 flex-col px-6 py-6 md:px-12 md:py-8">
+      <div class="flex items-center gap-2">
+        <component :is="isDark ? CrowLogo : CrowLogoDark" class="size-7 shrink-0" aria-hidden="true" />
+        <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
+        <span class="heading-section font-label">crow</span>
+      </div>
+      <div class="flex flex-1 flex-col justify-center py-12">
+        <div class="mx-auto flex w-full max-w-sm flex-col gap-4">
+          <!-- Different heading and message for linking mode -->
+          <template v-if="isLinkingMode">
+            <h1 class="heading-page">{{ $t('link_forge_title') }}</h1>
+            <p class="mb-2 text-muted-foreground">
+              {{ isLinkRequired ? $t('link_forge_required_message') : $t('link_forge_message') }}
+            </p>
+          </template>
+          <template v-else-if="isAddAccountMode">
+            <h1 class="heading-page">{{ $t('account_switch.add') }}</h1>
+            <p class="mb-2 text-muted-foreground">{{ $t('account_switch.add_message') }}</p>
+          </template>
+          <template v-else>
+            <h1 class="heading-page">{{ $t('welcome_to_crow') }}</h1>
+            <p class="mb-2 text-muted-foreground">
+              {{ appConfig.auth.forge_login ? $t('login_oauth_message') : $t('login_sso_message') }}
+            </p>
+          </template>
+          <div class="flex w-full flex-col gap-2">
+            <Button
+              v-if="showOidcButton"
+              size="lg"
+              class="h-11 w-full justify-center"
+              :disabled="oidcLoading"
+              @click="doOidcLogin"
+            >
+              <Icon v-if="oidcLoading" name="spinner" class="h-5 w-5 animate-spin" aria-hidden="true" />
+              <span v-else>{{ $t('sign_in_with', { name: appConfig.auth.oidc.name }) }}</span>
+            </Button>
+            <div
+              v-if="showOidcButton && showLdapForm"
+              class="flex items-center gap-2 w-full text-xs text-muted-foreground"
+            >
+              <span class="h-px flex-1 bg-border" />{{ $t('login_or') }}<span class="h-px flex-1 bg-border" />
+            </div>
+            <LdapLoginForm v-if="showLdapForm" :name="appConfig.auth.ldap.name" />
+            <div
+              v-if="(showOidcButton || showLdapForm) && showForgeButtons"
+              class="flex items-center gap-2 w-full text-xs text-muted-foreground"
+            >
+              <span class="h-px flex-1 bg-border" />{{ $t('login_or') }}<span class="h-px flex-1 bg-border" />
+            </div>
+            <template v-if="showForgeButtons">
+              <Button
+                v-for="forge in displayedForges"
+                :key="forge.id"
+                :variant="onlySignInMethod ? 'default' : 'outline'"
+                size="lg"
+                class="h-11 w-full justify-center"
+                :disabled="loading === forge.id"
+                :aria-label="$t('sign_in_with', { name: forgeLabel(forge) })"
+                @click="doLogin(forge.id)"
+              >
+                <Icon v-if="loading === forge.id" name="spinner" class="h-5 w-5 animate-spin" aria-hidden="true" />
+                <span v-else class="flex items-center gap-2">
+                  <!-- the forge artwork follows the page mode, so a filled button sets it on the page color -->
+                  <span class="flex shrink-0" :class="{ 'bg-background p-0.5': onlySignInMethod }">
+                    <Icon v-if="hasBuiltInIcon(forge)" :name="forge.type as IconNames" size="1.5rem" />
+                    <img
+                      v-else
+                      :src="getFaviconUrl(forge)"
+                      alt=""
+                      class="h-6 w-6 shrink-0 object-contain"
+                      :style="{ colorScheme: isDark ? 'dark' : 'light' }"
+                      :data-forge-id="forge.id"
+                      @error="onFaviconError($event)"
+                    />
+                  </span>
+                  {{ $t('sign_in_with', { name: forgeLabel(forge) }) }}
+                </span>
+              </Button>
+            </template>
+          </div>
+          <!-- Logout link when linking a forge is mandatory -->
+          <div v-if="isLinkingMode && isLinkRequired" class="mt-2">
+            <a :href="`${appConfig.rootPath}/logout`" class="text-sm text-muted-foreground hover:underline">
+              {{ $t('logout') }}
+            </a>
+          </div>
+          <!-- Cancel link for linking mode -->
+          <div v-else-if="isLinkingMode" class="mt-2">
+            <router-link :to="{ name: 'user' }" class="text-sm text-muted-foreground hover:underline">
+              {{ $t('cancel') }}
+            </router-link>
+          </div>
+          <!-- Cancel link for add-account mode -->
+          <div v-else-if="isAddAccountMode" class="mt-2">
+            <router-link :to="{ name: 'home' }" class="text-sm text-muted-foreground hover:underline">
+              {{ $t('cancel') }}
+            </router-link>
+          </div>
+          <div
+            v-if="errorMessage"
+            role="alert"
+            class="w-full text-destructive bg-[var(--tint-failure)] rounded-lg py-2 px-3 mt-2"
           >
-            <Icon v-if="loading === forge.id" name="spinner" class="h-5 w-5 animate-spin" aria-hidden="true" />
-            <span v-else class="flex items-center gap-2">
-              <Icon v-if="hasBuiltInIcon(forge)" :name="forge.type as IconNames" size="1.5rem" />
-              <img
-                v-else
-                :src="getFaviconUrl(forge)"
-                alt=""
-                class="h-6 w-6 shrink-0 object-contain"
-                :style="{ colorScheme: isDark ? 'dark' : 'light' }"
-                :data-forge-id="forge.id"
-                @error="onFaviconError($event)"
-              />
-              {{ $t('sign_in_with', { name: forgeLabel(forge) }) }}
-            </span>
-          </Button>
-        </template>
+            <span class="whitespace-pre-line">{{ errorMessage }}</span>
+          </div>
+        </div>
       </div>
-      <!-- Logout link when linking a forge is mandatory -->
-      <div v-if="isLinkingMode && isLinkRequired" class="mt-2">
-        <a :href="`${appConfig.rootPath}/logout`" class="text-sm text-muted-foreground hover:underline">
-          {{ $t('logout') }}
-        </a>
-      </div>
-      <!-- Cancel link for linking mode -->
-      <div v-else-if="isLinkingMode" class="mt-2">
-        <router-link :to="{ name: 'user' }" class="text-sm text-muted-foreground hover:underline">
-          {{ $t('cancel') }}
-        </router-link>
-      </div>
-      <!-- Cancel link for add-account mode -->
-      <div v-else-if="isAddAccountMode" class="mt-2">
-        <router-link :to="{ name: 'home' }" class="text-sm text-muted-foreground hover:underline">
-          {{ $t('cancel') }}
-        </router-link>
-      </div>
-      <div
-        v-if="errorMessage"
-        role="alert"
-        class="w-full text-center text-destructive bg-destructive/10 rounded-lg py-2 px-3 mt-2"
-      >
-        <span class="whitespace-pre-line">{{ errorMessage }}</span>
-      </div>
+    </div>
+    <!-- A quiet brand panel beside the form on wide screens -->
+    <div aria-hidden="true" class="relative hidden overflow-hidden border-l border-border bg-muted lg:block">
+      <div class="login-dots absolute inset-0" />
+      <component
+        :is="isDark ? CrowLogo : CrowLogoDark"
+        class="absolute top-1/2 left-1/2 size-28 -translate-x-1/2 -translate-y-1/2 opacity-90"
+      />
     </div>
   </div>
 </template>
@@ -152,6 +172,10 @@ const displayedForges = computed(() => {
   }
   return forges.value;
 });
+// A single way in is the page's one call to action, so it takes the primary button.
+const onlySignInMethod = computed(
+  () => !showOidcButton.value && !showLdapForm.value && displayedForges.value.length === 1,
+);
 
 // Track favicon extension state per forge
 const faviconExts = ['svg', 'ico', 'png'] as const;
@@ -324,3 +348,12 @@ function onFaviconError(event: Event) {
 
 useCrowTitle(computed(() => [i18n.t('login')]));
 </script>
+
+<style scoped>
+/* A field of small squares in a light tint of the primary colour. */
+.login-dots {
+  background-color: color-mix(in oklab, var(--primary) 14%, transparent);
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Crect x='13' y='13' width='6' height='6'/%3E%3C/svg%3E");
+  mask-size: 32px 32px;
+}
+</style>

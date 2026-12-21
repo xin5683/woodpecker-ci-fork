@@ -16,12 +16,16 @@ package grpc
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 
 	"codefloe.com/crowci/crow/v7/pipeline/rpc"
+	"codefloe.com/crowci/crow/v7/pipeline/rpc/proto"
 	"codefloe.com/crowci/crow/v7/server/model"
 	store_mocks "codefloe.com/crowci/crow/v7/server/store/mocks"
 )
@@ -76,4 +80,21 @@ func TestInitRejectsUnassignedAgent(t *testing.T) {
 	err := s.Init(ctx, "42", rpc.WorkflowState{})
 	require.ErrorIs(t, err, errAgentNotAssigned)
 	assert.Equal(t, int64(2), workflow.AgentID, "Init must not reassign the workflow")
+}
+
+// An agent renewing the lease of a workflow the server took away gets a code
+// it can act on, so it cancels the workflow instead of running it twice.
+func TestExtendRejectsUnassignedAgentWithFailedPrecondition(t *testing.T) {
+	store := store_mocks.NewMockStore(t)
+	store.EXPECT().AgentFind(int64(1)).Return(&model.Agent{ID: 1, OwnerID: model.IDNotSet, LastWork: time.Now().Unix()}, nil).Once()
+	store.EXPECT().WorkflowLoad(int64(42)).Return(&model.Workflow{ID: 42, PipelineID: 8}, nil).Once()
+	store.EXPECT().GetPipeline(int64(8)).Return(&model.Pipeline{ID: 8, RepoID: 7}, nil).Once()
+	store.EXPECT().GetRepo(int64(7)).Return(&model.Repo{ID: 7}, nil).Once()
+	store.EXPECT().TaskGetAgentID("42", int64(1)).Return(false, nil).Once()
+	store.EXPECT().TaskGetCancelled("42").Return(false, true, nil).Once()
+	server := &CrowServer{peer: RPC{store: store}}
+
+	ctx := metadata.NewIncomingContext(t.Context(), metadata.Pairs("agent_id", "1"))
+	_, err := server.Extend(ctx, &proto.ExtendRequest{Id: "42"})
+	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
 }

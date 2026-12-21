@@ -7,7 +7,9 @@ Core server configuration variables.
 ## ADMIN
 
 - Name: `CROW_ADMIN`
-- Description: List of admin users. Applies to forge sign-in only; single sign-on uses [`CROW_OIDC_ADMIN_GROUPS`](/dev/configuration/env-vars/oidc/).
+- Description: List of admin users.
+  Applies to forge sign-in only.
+  Single sign-on uses [`CROW_OIDC_ADMIN_GROUPS`](/dev/configuration/env-vars/oidc/).
 - Default: none
 
 ---
@@ -27,6 +29,26 @@ Core server configuration variables.
 - Name: `CROW_HOST`
 - Description: Server fully qualified URL. Format: `<scheme>://<host>[/<prefix path>]`
 - Default: none
+
+---
+
+## APP_LINKS
+
+- Name: `CROW_APP_LINKS`
+- Description: Wrap the links to Crow in notification emails, notification webhooks and forge commit statuses in a forwarding page, so they open in the Crow mobile app on phones that have it, and in the browser everywhere else.
+  The Crow link goes after the `#` of the forwarding URL, which browsers never send to the forwarding host.
+  The server never contacts the forwarding host itself, but people following a link need to reach it, so leave this off when a firewall blocks the host.
+  `CI_PIPELINE_URL` in pipelines stays a plain link.
+- Default: `false`
+
+---
+
+## APP_LINKS_URL
+
+- Name: `CROW_APP_LINKS_URL`
+- Description: The forwarding page for [`CROW_APP_LINKS`](#app_links).
+  Crow appends `#u=` and the encoded Crow link.
+- Default: `https://crowci.com/o/`
 
 ---
 
@@ -75,7 +97,8 @@ Core server configuration variables.
 ## FORGE_LOGIN_DISABLED
 
 - Name: `CROW_FORGE_LOGIN_DISABLED`
-- Description: Disable forge OAuth sign-in; forge accounts can still be linked.
+- Description: Disable forge OAuth sign-in.
+  Forge accounts can still be linked.
   Requires [OIDC](/dev/configuration/oidc/) or [LDAP](/dev/configuration/ldap/) sign-in, otherwise the server refuses to start.
 - Default: `false`
 
@@ -108,7 +131,9 @@ Core server configuration variables.
 ## SERVER_WEBHOOK_HOST
 
 - Name: `CROW_EXPERT_WEBHOOK_HOST`
-- Description: Fully qualified Crow server URL called by forge's webhooks. Format: `<scheme>://<host>[/<prefix path>]`. For experts only!
+- Description: Fully qualified Crow server URL called by forge's webhooks.
+  Format: `<scheme>://<host>[/<prefix path>]`.
+  For experts only!
 - Default: none
 
 ---
@@ -148,7 +173,8 @@ Core server configuration variables.
 ## QUEUE_LOCK_TTL
 
 - Name: `CROW_QUEUE_LOCK_TTL`
-- Description: Time-to-live for the queue processing leader election lock in High Availability mode. If the leader node fails, other nodes must wait this duration before acquiring the lock.
+- Description: Time-to-live for the queue processing leader election lock in High Availability mode.
+  If the leader node fails, other nodes must wait this duration before acquiring the lock.
 - Default: `30s`
 
 ---
@@ -156,7 +182,8 @@ Core server configuration variables.
 ## CRON_LOCK_TTL
 
 - Name: `CROW_CRON_LOCK_TTL`
-- Description: Time-to-live for the cron scheduler leader election lock in High Availability mode. If the leader node fails, other nodes must wait this duration before acquiring the lock.
+- Description: Time-to-live for the cron scheduler leader election lock in High Availability mode.
+  If the leader node fails, other nodes must wait this duration before acquiring the lock.
 - Default: `90s`
 
 ---
@@ -164,7 +191,10 @@ Core server configuration variables.
 ## SCHEDULING_STRATEGY
 
 - Name: `CROW_SCHEDULING_STRATEGY`
-- Description: How the server distributes workflows across agents that are equally eligible (same labels, same priority). One of `least-loaded`, `pack`, `round-robin` or `random`. Applies to both the single-instance and High Availability queues. See [Scheduling strategy](/dev/configuration/agent#scheduling-strategy).
+- Description: How the server distributes workflows across agents that are equally eligible (same labels, same priority).
+  One of `least-loaded`, `pack`, `round-robin` or `random`.
+  Applies to both the single-instance and High Availability queues.
+  See [Scheduling strategy](/dev/configuration/agent#scheduling-strategy).
 - Default: `least-loaded`
 
 ---
@@ -172,7 +202,10 @@ Core server configuration variables.
 ## AGENT_AUTO_RESTART
 
 - Name: `CROW_AGENT_AUTO_RESTART`
-- Description: Restart agents that accept remote restarts (`CROW_AGENT_REMOTE_UPDATE=restart`) without an admin asking. One of `off`, `outdated` (agents on an older protocol version than the server) or `release` (agents on any other release). Each agent is asked at most once per server release. See [Rolling Restarts](/dev/configuration/agent#rolling-restarts).
+- Description: Restart agents that accept remote restarts (`CROW_AGENT_REMOTE_UPDATE=restart`) without an admin asking.
+  One of `off`, `outdated` (agents on an older protocol version than the server) or `release` (agents on any other release).
+  Each agent is asked at most once per server release.
+  See [Rolling Restarts](/dev/configuration/agent#rolling-restarts).
 - Default: `off`
 
 ---
@@ -180,7 +213,8 @@ Core server configuration variables.
 ## AGENT_AUTO_RESTART_MAX_PARALLEL
 
 - Name: `CROW_AGENT_AUTO_RESTART_MAX_PARALLEL`
-- Description: How many agents may drain for a queued or automatic restart at the same time. Restarts an admin requests for a single agent are not limited.
+- Description: How many agents may drain for a queued or automatic restart at the same time.
+  Restarts an admin requests for a single agent are not limited.
 - Default: `1`
 
 ---
@@ -188,7 +222,9 @@ Core server configuration variables.
 ## METRICS_PRESERVE_DELETED
 
 - Name: `CROW_METRICS_PRESERVE_DELETED`
-- Description: Keep a repository's or organization's pipelines and workflows when it is removed, so historic data stays in the metrics dashboard instead of disappearing. When disabled, removing a repo or org purges its pipelines and workflows (the pre-6.x behavior). See [Metrics dashboard](/dev/usage/metrics).
+- Description: Keep a repository's or organization's pipelines and workflows when it is removed, so historic data stays in the metrics dashboard instead of disappearing.
+  When disabled, removing a repo or org purges its pipelines and workflows (the pre-6.x behavior).
+  See [Metrics dashboard](/dev/usage/metrics).
 - Default: `true`
 
 ---
@@ -270,7 +306,8 @@ Core server configuration variables.
 - Name: `CROW_CUSTOM_THEMES`
 - Description: Comma-separated file paths or `http(s)://` URLs of CSS or JSON files with additional UI themes, offered to users next to the bundled themes.
   A theme with the id of a bundled theme replaces it.
-  Sources are read and validated at startup, and the server refuses to start if one is invalid; URLs that cannot be fetched are skipped with an error log.
+  Sources are read and validated at startup, and the server refuses to start if one is invalid.
+  URLs that cannot be fetched are skipped with an error log.
   See [Admin-provided themes](/dev/usage/appearance/#admin-provided-themes) for the formats.
 - Default: none
 
@@ -311,7 +348,9 @@ Core server configuration variables.
 ## CONTAINER_NAME_SCHEME
 
 - Name: `CROW_CONTAINER_NAME_SCHEME`
-- Description: Determines the naming scheme type for containers. Possible values are `descriptive` and `hash`. The `descriptive` scheme uses format `<owner>-<repo>-<pipeline>-<workflow>-<stepname>-<stepnumber>` for readability and uniqueness.
+- Description: Determines the naming scheme type for containers.
+  Possible values are `descriptive` and `hash`.
+  The `descriptive` scheme uses format `<owner>-<repo>-<pipeline>-<workflow>-<stepname>-<stepnumber>` for readability and uniqueness.
 - Default: `descriptive`
 
 ---
@@ -344,7 +383,8 @@ Core server configuration variables.
 ## PROCLOG_ENABLED
 
 - Name: `CROW_PROCLOG_ENABLED`
-- Description: Master switch for process logs. When `false`, ingest endpoints are unavailable, the SSE stream returns empty, and the janitor does not run.
+- Description: Master switch for process logs.
+  When `false`, ingest endpoints are unavailable, the SSE stream returns empty, and the janitor does not run.
 - Default: `true`
 
 ---
@@ -352,7 +392,8 @@ Core server configuration variables.
 ## PROCLOG_MAX_ROWS_PER_SOURCE
 
 - Name: `CROW_PROCLOG_MAX_ROWS_PER_SOURCE`
-- Description: Maximum process-log rows retained per (source_type, source_id). Older rows are trimmed by the janitor.
+- Description: Maximum process-log rows retained per source, the pair of `source_type` and `source_id`.
+  Older rows are trimmed by the janitor.
 - Default: `5000`
 
 ---
@@ -376,7 +417,8 @@ Core server configuration variables.
 ## APPROVAL_GATE_TIMEOUT_DEFAULT
 
 - Name: `CROW_APPROVAL_GATE_TIMEOUT_DEFAULT`
-- Description: Default workflow approval gate timeout applied when YAML omits `approval.timeout`. See [Approval gates](/dev/usage/approvals/).
+- Description: Default workflow approval gate timeout applied when YAML omits `approval.timeout`.
+  See [Approval gates](/dev/usage/approvals/).
 - Default: `24h`
 
 ---
@@ -384,7 +426,8 @@ Core server configuration variables.
 ## APPROVAL_GATE_TIMEOUT_MAX
 
 - Name: `CROW_APPROVAL_GATE_TIMEOUT_MAX`
-- Description: Hard upper bound on per-gate timeout. YAML values above this fail lint.
+- Description: Hard upper bound on per-gate timeout.
+  YAML values above this fail lint.
 - Default: `168h`
 
 ---
@@ -392,7 +435,8 @@ Core server configuration variables.
 ## APPROVAL_GATE_SWEEP_INTERVAL
 
 - Name: `CROW_APPROVAL_GATE_SWEEP_INTERVAL`
-- Description: How often the approval gate timeout sweeper runs. Clamped to a minimum of 5s.
+- Description: How often the approval gate timeout sweeper runs.
+  Clamped to a minimum of 5s.
 - Default: `30s`
 
 ---
@@ -400,7 +444,10 @@ Core server configuration variables.
 ## QUEUE_STUCK_THRESHOLD
 
 - Name: `CROW_QUEUE_STUCK_THRESHOLD`
-- Description: How long a workflow may wait in the queue before it is listed as stuck in **Admin Settings > Queue**. `0` disables the age check; workflows blocked on failed dependencies are still listed and skipped. See [stuck workflows](/dev/configuration/server/#stuck-workflows).
+- Description: How long a workflow may wait in the queue before it is listed as stuck in **Admin Settings > Queue**.
+  `0` disables the age check.
+  Workflows blocked on failed dependencies are still listed and skipped.
+  See [stuck workflows](/dev/configuration/server/#stuck-workflows).
 - Default: `1h`
 
 ---
@@ -408,5 +455,6 @@ Core server configuration variables.
 ## QUEUE_STUCK_NOTIFY
 
 - Name: `CROW_QUEUE_STUCK_NOTIFY`
-- Description: Email the user who triggered a pipeline once one of its workflows has waited longer than `CROW_QUEUE_STUCK_THRESHOLD`. Requires SMTP.
+- Description: Email the user who triggered a pipeline once one of its workflows has waited longer than `CROW_QUEUE_STUCK_THRESHOLD`.
+  Requires SMTP.
 - Default: `false`

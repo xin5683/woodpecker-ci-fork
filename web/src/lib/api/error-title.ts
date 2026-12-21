@@ -55,6 +55,7 @@ const WRITE_ACTIONS: [RegExp, WriteTitle][] = [
   [/^PATCH repos\/\d+$/, (t, params) => t('errors.write.save_repo_settings', params)],
   [/^DELETE repos\/\d+$/, (t, params) => t('errors.write.delete_repo', params)],
   [/^POST repos\/\d+\/repair$/, (t, params) => t('errors.write.repair_repo', params)],
+  [/^POST repos\/\d+\/rotate-webhook-secret$/, (t, params) => t('errors.write.rotate_webhook_secret', params)],
   [/^POST repos\/\d+\/import-settings$/, (t, params) => t('errors.write.import_settings', params)],
   [/^POST repos\/\d+\/pipelines$/, (t, params) => t('errors.write.run_pipeline', params)],
   [/^POST repos\/\d+\/pipelines\/(?<number>\d+)\/cancel$/, (t, params) => t('errors.write.cancel_pipeline', params)],

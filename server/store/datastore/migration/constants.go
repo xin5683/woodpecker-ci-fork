@@ -133,6 +133,11 @@ var newMigrationIDs = []string{
 	"crow-add-task-lease",
 	"crow-add-notify-webhooks",
 	"crow-add-repo-skipped-pr-status",
+	"crow-notify-webhooks-trigger-events",
+	"crow-add-perm-member-hidden",
+	"crow-add-agent-workflow-budget",
+	"crow-add-app-login-codes",
+	"crow-add-push-devices",
 }
 
 // allKnownMigrations returns a combined list of all known migration IDs.

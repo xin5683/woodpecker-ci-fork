@@ -78,7 +78,7 @@ func (w *LineWriter) write(p []byte, defaultLogType int) (n int, err error) {
 	w.Lock()
 	defer w.Unlock()
 
-	// Check for stream tag byte (added by Docker backend's taggedWriter)
+	// Check for stream tag byte (added by the backends via common.TaggedWriter)
 	// 0x01 = stdout, 0x02 = stderr
 	logType := defaultLogType
 	data := p

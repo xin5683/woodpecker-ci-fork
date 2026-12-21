@@ -78,7 +78,7 @@ func TestUserIdentities(t *testing.T) {
 
 func TestDeleteUserRemovesIdentities(t *testing.T) {
 	// Same tables as TestUsers, because DeleteUser also deletes the personal org with its repos and secrets.
-	store, closer := newTestStore(t, new(model.User), new(model.Org), new(model.Secret), new(model.Repo), new(model.Perm), new(model.UserForge), new(model.UserIdentity), new(model.PipelineWatch), new(model.NotifyWebhook))
+	store, closer := newTestStore(t, new(model.User), new(model.Org), new(model.Secret), new(model.Repo), new(model.Perm), new(model.UserForge), new(model.UserIdentity), new(model.PipelineWatch), new(model.NotifyWebhook), new(model.PushDevice))
 	defer closer()
 
 	user := &model.User{Login: "jane", Hash: "hash-jane"}

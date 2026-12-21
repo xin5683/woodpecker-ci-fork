@@ -14,7 +14,7 @@
           >
             <img :src="logoSrc" alt="" class="size-7 shrink-0" />
             <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
-            <span class="heading-section group-data-[collapsible=icon]:hidden">crow</span>
+            <span class="heading-section font-label group-data-[collapsible=icon]:hidden">crow</span>
           </router-link>
           <SidebarTrigger
             v-if="!isMobile"
@@ -41,7 +41,7 @@
           <SidebarMenuItem>
             <SidebarMenuButton
               :tooltip="$t('nav_search')"
-              class="bg-sidebar shadow-xs ring-1 ring-sidebar-border hover:bg-sidebar focus-visible:ring-sidebar-ring"
+              class="bg-sidebar shadow-xs ring-1 ring-input hover:bg-sidebar focus-visible:ring-sidebar-ring"
               @click="openCommandPalette"
             >
               <Icon name="ph:magnifying-glass" class="size-4" />
@@ -72,7 +72,9 @@
                   <CollapsibleTrigger
                     class="w-full cursor-pointer hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground"
                   >
-                    <span class="truncate">{{ group.label }}</span>
+                    <span class="flex min-w-0 items-center" :class="{ 'brand-mark': group.items.some(isActive) }"
+                      ><span class="truncate">{{ group.label }}</span></span
+                    >
                     <span
                       v-if="!isGroupOpen(group.id) && group.items.some(isActive)"
                       class="ml-2 size-1.5 shrink-0 rounded-full bg-sidebar-primary"

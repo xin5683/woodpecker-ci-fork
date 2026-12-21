@@ -30,7 +30,7 @@ function renderPage(html: string) {
 describe('useRouteFocus', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    document.title = 'Page · Crow';
+    document.title = 'Page | Crow';
     renderPage('<h1>Old</h1>');
   });
 
@@ -78,7 +78,7 @@ describe('useRouteFocus', () => {
     vi.advanceTimersByTime(100);
 
     expect(document.activeElement?.id).toBe('log');
-    expect(announcement.value).toBe('Page · Crow');
+    expect(announcement.value).toBe('Page | Crow');
   });
 
   it('skips the first load and failed navigations', () => {

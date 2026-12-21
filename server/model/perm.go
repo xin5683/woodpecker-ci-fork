@@ -21,12 +21,19 @@ import "github.com/uptrace/bun"
 type Perm struct {
 	bun.BaseModel `bun:"table:perms"`
 
-	UserID  int64 `json:"-"       bun:"user_id,notnull,unique:s"`
-	RepoID  int64 `json:"-"       bun:"repo_id,notnull,unique:s"`
-	Repo    *Repo `json:"-"       bun:"-"`
-	Pull    bool  `json:"pull"    bun:"pull"`
-	Push    bool  `json:"push"    bun:"push"`
-	Admin   bool  `json:"admin"   bun:"admin"`
+	UserID int64 `json:"-"       bun:"user_id,notnull,unique:s"`
+	RepoID int64 `json:"-"       bun:"repo_id,notnull,unique:s"`
+	Repo   *Repo `json:"-"       bun:"-"`
+	Pull   bool  `json:"pull"    bun:"pull"`
+	Push   bool  `json:"push"    bun:"push"`
+	Admin  bool  `json:"admin"   bun:"admin"`
+	// Member is set when the user has access to the repo on the forge in its
+	// own right (owner, collaborator, team or org member) or enabled it in
+	// Crow, as opposed to access gained from visiting a public repo or from
+	// being an admin. Only member repos are listed in the user's repo list.
+	Member bool `json:"-" bun:"member"`
+	// Hidden is set when the user removed the repo from their repo list.
+	Hidden  bool  `json:"-"       bun:"hidden"`
 	Synced  int64 `json:"synced"  bun:"synced"`
 	Created int64 `json:"created" bun:",nullzero"`
 	Updated int64 `json:"updated" bun:",nullzero"`

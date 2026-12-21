@@ -22,6 +22,13 @@
         <DropdownMenuCheckboxItem :model-value="showPublicRepos" @update:model-value="$emit('toggleShowPublic')">
           {{ $t('repositories.filter.show_public') }}
         </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem
+          :model-value="showHiddenRepos"
+          :disabled="showAllRepos"
+          @update:model-value="$emit('toggleShowHidden')"
+        >
+          {{ $t('repositories.filter.show_hidden') }}
+        </DropdownMenuCheckboxItem>
       </div>
 
       <!-- Owner Filter Section -->
@@ -74,6 +81,7 @@ interface Props {
   selectedOwners: string[];
   showAllRepos: boolean;
   showPublicRepos: boolean;
+  showHiddenRepos: boolean;
   activeFilterCount: number;
 }
 
@@ -81,6 +89,7 @@ interface Emits {
   (event: 'toggleOwner', owner: string): void;
   (event: 'toggleShowAll'): void;
   (event: 'toggleShowPublic'): void;
+  (event: 'toggleShowHidden'): void;
   (event: 'clearFilters'): void;
 }
 

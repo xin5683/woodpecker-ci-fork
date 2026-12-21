@@ -27,6 +27,10 @@ type DBOpts struct {
 	MaxIdleConns    int
 	MaxOpenConns    int
 	ConnMaxLifetime time.Duration
+	ConnMaxIdleTime time.Duration
+	// Metrics registers the pool statistics (sql.DBStats) with the default
+	// Prometheus registry.
+	Metrics bool
 }
 
 // Opts are options for a new database connection.

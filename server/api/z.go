@@ -21,15 +21,28 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
+	"codefloe.com/crowci/crow/v7/server"
 	"codefloe.com/crowci/crow/v7/version"
 )
 
 // Version serves the server version (registered on the base route, not the API).
+// With app links enabled it also names their forwarding page, so the mobile
+// app copies links in the same form as the server sends them. The app_login
+// field tells the app that it can sign in through the browser.
 func Version(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{
+	body := gin.H{
 		"source":  "https://codefloe.com/crowci/crow",
 		"version": version.String(),
-	})
+		// The mobile app may sign in through the browser, see PostAppLoginCode.
+		"app_login": true,
+	}
+	if base := server.Config.Server.AppLinkBase; base != "" {
+		body["app_links"] = base
+	}
+	if server.Config.Services.Push != nil {
+		body["push"] = true
+	}
+	c.JSON(http.StatusOK, body)
 }
 
 // LogLevel serves the current log level (registered on the base route, not the API).

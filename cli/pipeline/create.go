@@ -31,15 +31,66 @@ var pipelineCreateCmd = &cli.Command{
 	ArgsUsage:                 "<repo-id|repo-full-name>",
 	Action:                    pipelineCreate,
 	DisableSliceFlagSeparator: true,
-	Flags: append(common.OutputFlags("table"), []cli.Flag{
+	Flags:                     pipelineCreateFlags(),
+	MutuallyExclusiveFlags:    pipelineCreateRefFlags(),
+}
+
+func pipelineCreate(ctx context.Context, c *cli.Command) error {
+	repoIDOrFullName := c.Args().First()
+	client, err := internal.NewClient(ctx, c)
+	if err != nil {
+		return err
+	}
+	repoID, err := internal.ParseRepo(client, repoIDOrFullName)
+	if err != nil {
+		return err
+	}
+
+	pipeline, err := client.PipelineCreate(repoID, pipelineCreateOptions(c))
+	if err != nil {
+		return err
+	}
+
+	return pipelineOutput(c, []*crow.Pipeline{pipeline})
+}
+
+// pipelineCreateOptions builds the request body from the command's flags.
+func pipelineCreateOptions(c *cli.Command) *crow.PipelineOptions {
+	variables := make(map[string]string)
+	for _, vaz := range c.StringSlice("var") {
+		before, after, _ := strings.Cut(vaz, "=")
+		if before != "" && after != "" {
+			variables[before] = after
+		}
+	}
+
+	return &crow.PipelineOptions{
+		Branch:    c.String("branch"),
+		Tag:       c.String("tag"),
+		Variables: variables,
+		Workflows: c.StringSlice("workflow"),
+	}
+}
+
+// pipelineCreateFlags returns new flag instances, as a flag keeps its value
+// from one run to the next.
+func pipelineCreateFlags() []cli.Flag {
+	return append(common.OutputFlags("table"), []cli.Flag{
 		&cli.StringSliceFlag{
 			Name:  "var",
 			Usage: "key=value",
 		},
-	}...),
-	// Exactly one of the two, matching the server: a pipeline runs against a
-	// branch or a tag, never both.
-	MutuallyExclusiveFlags: []cli.MutuallyExclusiveFlags{
+		&cli.StringSliceFlag{
+			Name:  "workflow",
+			Usage: "name of a workflow to run, repeat for more; runs every matching workflow when not set",
+		},
+	}...)
+}
+
+// pipelineCreateRefFlags requires exactly one of --branch and --tag, matching
+// the server: a pipeline runs against a branch or a tag, never both.
+func pipelineCreateRefFlags() []cli.MutuallyExclusiveFlags {
+	return []cli.MutuallyExclusiveFlags{
 		{
 			Required: true,
 			Flags: [][]cli.Flag{
@@ -57,39 +108,5 @@ var pipelineCreateCmd = &cli.Command{
 				},
 			},
 		},
-	},
-}
-
-func pipelineCreate(ctx context.Context, c *cli.Command) error {
-	repoIDOrFullName := c.Args().First()
-	client, err := internal.NewClient(ctx, c)
-	if err != nil {
-		return err
 	}
-	repoID, err := internal.ParseRepo(client, repoIDOrFullName)
-	if err != nil {
-		return err
-	}
-
-	variables := make(map[string]string)
-
-	for _, vaz := range c.StringSlice("var") {
-		before, after, _ := strings.Cut(vaz, "=")
-		if before != "" && after != "" {
-			variables[before] = after
-		}
-	}
-
-	options := &crow.PipelineOptions{
-		Branch:    c.String("branch"),
-		Tag:       c.String("tag"),
-		Variables: variables,
-	}
-
-	pipeline, err := client.PipelineCreate(repoID, options)
-	if err != nil {
-		return err
-	}
-
-	return pipelineOutput(c, []*crow.Pipeline{pipeline})
 }

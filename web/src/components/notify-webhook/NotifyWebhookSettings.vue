@@ -180,34 +180,40 @@
             <p v-if="form.events.length === 0" class="text-sm text-destructive">
               {{ $t('notify_webhooks.events_required') }}
             </p>
+            <p
+              v-else-if="coversPullRequests"
+              class="text-sm text-muted-foreground"
+              data-testid="notify-webhook-pull-hint"
+            >
+              {{
+                onlyPullRequests ? $t('notify_webhooks.pull_request_events') : $t('notify_webhooks.pull_request_mixed')
+              }}
+            </p>
           </fieldset>
 
           <fieldset class="flex flex-col gap-2">
             <legend class="mb-2 text-sm font-medium">{{ $t('notify_webhooks.pipelines') }}</legend>
-            <div class="grid gap-3 sm:grid-cols-[11rem_1fr]">
-              <div class="flex flex-col gap-2">
-                <Label for="notify-webhook-trigger" class="text-muted-foreground">
-                  {{ $t('notify_webhooks.trigger') }}
-                </Label>
-                <Select v-model="triggerValue" @update:model-value="form.target = ''">
-                  <SelectTrigger id="notify-webhook-trigger" class="w-full" data-testid="notify-webhook-trigger">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem v-for="tr in triggers" :key="tr.value" :value="tr.value">{{ tr.label }}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div v-if="currentTrigger.target" class="flex flex-col gap-2">
-                <Label for="notify-webhook-target" class="text-muted-foreground">{{ currentTrigger.target }}</Label>
-                <Input
-                  id="notify-webhook-target"
-                  v-model="form.target"
-                  maxlength="255"
-                  :placeholder="$t('notify_webhooks.target_any')"
-                  data-testid="notify-webhook-target"
+            <div class="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
+              <div v-for="tr in triggers" :key="tr.value" class="flex items-center gap-3">
+                <Checkbox
+                  :id="`notify-webhook-trigger-${tr.value}`"
+                  :checked="form.triggers.includes(tr.value)"
+                  :data-testid="`notify-webhook-trigger-${tr.value}`"
+                  @update:checked="(v) => toggleTrigger(tr.value, v === true)"
                 />
+                <Label :for="`notify-webhook-trigger-${tr.value}`" class="font-normal">{{ tr.label }}</Label>
               </div>
+            </div>
+            <p class="text-sm text-muted-foreground">{{ $t('notify_webhooks.triggers_hint') }}</p>
+            <div v-if="targetLabel" class="mt-2 flex flex-col gap-2">
+              <Label for="notify-webhook-target" class="text-muted-foreground">{{ targetLabel }}</Label>
+              <Input
+                id="notify-webhook-target"
+                v-model="form.target"
+                maxlength="255"
+                :placeholder="$t('notify_webhooks.target_any')"
+                data-testid="notify-webhook-target"
+              />
             </div>
           </fieldset>
 
@@ -300,16 +306,13 @@ const apiClient = useApiClient();
 const { notify } = useNotifications();
 const date = useDate();
 
-// a select item cannot have an empty value, so "every event" has its own
-const ALL_TRIGGERS = 'all';
-
 interface Form {
   name: string;
   url: string;
   secret: string;
   format: NotifyWebhookFormat;
   events: NotificationEvent[];
-  trigger: string;
+  triggers: string[];
   target: string;
   enabled: boolean;
 }
@@ -346,33 +349,34 @@ const formats = computed<{ value: NotifyWebhookFormat; label: string; hint: stri
   },
 ]);
 
-const events = computed<{ value: NotificationEvent; label: string }[]>(() => [
-  { value: 'failure', label: t('repo.watch.event_failure') },
-  { value: 'success', label: t('repo.watch.event_success') },
-  { value: 'status_change', label: t('repo.watch.event_status_change') },
-]);
+const PULL_REQUEST = 'pull_request';
 
-const triggers = computed<{ value: string; label: string; target?: string }[]>(() => [
-  { value: ALL_TRIGGERS, label: t('notify_webhooks.trigger_all') },
+// kind is what a target matches; triggers of one kind share a target
+const triggers = computed<{ value: string; label: string; kind?: 'branch' | 'cron' | 'environment' }[]>(() => [
   {
     value: 'push',
     label: t('repo.settings.notifications.events.push.label'),
-    target: t('repo.settings.notifications.events.push.target'),
+    kind: 'branch',
+  },
+  {
+    value: PULL_REQUEST,
+    label: t('notify_webhooks.trigger_pull_request'),
+    kind: 'branch',
   },
   {
     value: 'manual',
     label: t('repo.settings.notifications.events.manual.label'),
-    target: t('repo.settings.notifications.events.manual.target'),
+    kind: 'branch',
   },
   {
     value: 'cron',
     label: t('repo.settings.notifications.events.cron.label'),
-    target: t('repo.settings.notifications.events.cron.target'),
+    kind: 'cron',
   },
   {
     value: 'deployment',
     label: t('repo.settings.notifications.events.deployment.label'),
-    target: t('repo.settings.notifications.events.deployment.target'),
+    kind: 'environment',
   },
   { value: 'tag', label: t('repo.settings.notifications.events.tag.label') },
   { value: 'release', label: t('repo.settings.notifications.events.release.label') },
@@ -386,15 +390,38 @@ const editing = ref<NotifyWebhook | null>(null);
 const confirmDelete = ref<NotifyWebhook | null>(null);
 const removeSecret = ref(false);
 const form = ref<Form>(emptyForm());
+const coversPullRequests = computed(() => form.value.triggers.includes(PULL_REQUEST));
+const onlyPullRequests = computed(() => form.value.triggers.length === 1 && coversPullRequests.value);
 
-const triggerValue = computed({
-  get: () => form.value.trigger,
-  set: (v: string) => (form.value.trigger = v),
+// pull requests keep no broken or fixed state, so they cannot send status changes
+const events = computed(() => {
+  const all: { value: NotificationEvent; label: string }[] = [
+    { value: 'failure', label: t('repo.watch.event_failure') },
+    { value: 'success', label: t('repo.watch.event_success') },
+    { value: 'status_change', label: t('repo.watch.event_status_change') },
+  ];
+  return onlyPullRequests.value ? all.filter((ev) => ev.value !== 'status_change') : all;
+});
+
+// the label of the target field, or empty when the triggers share no target
+const targetLabel = computed(() => {
+  const kinds = new Set(form.value.triggers.map((v) => triggers.value.find((tr) => tr.value === v)?.kind));
+  if (kinds.size !== 1) return '';
+  switch ([...kinds][0]) {
+    case 'branch':
+      if (onlyPullRequests.value) return t('notify_webhooks.target_branch');
+      return coversPullRequests.value
+        ? t('notify_webhooks.target_branch_mixed')
+        : t('repo.settings.notifications.events.push.target');
+    case 'cron':
+      return t('repo.settings.notifications.events.cron.target');
+    case 'environment':
+      return t('repo.settings.notifications.events.deployment.target');
+    default:
+      return '';
+  }
 });
 const currentFormat = computed(() => formats.value.find((f) => f.value === form.value.format) ?? formats.value[0]);
-const currentTrigger = computed(
-  () => triggers.value.find((tr) => tr.value === form.value.trigger) ?? triggers.value[0],
-);
 const canSave = computed(
   () =>
     form.value.name.trim() !== '' &&
@@ -409,7 +436,7 @@ function emptyForm(): Form {
     secret: '',
     format: 'discord',
     events: ['failure'],
-    trigger: ALL_TRIGGERS,
+    triggers: [],
     target: '',
     enabled: true,
   };
@@ -431,13 +458,22 @@ function eventLabel(event: NotificationEvent): string {
 }
 
 function coverage(hook: NotifyWebhook): string {
-  if (!hook.trigger_event) return t('notify_webhooks.covers_all');
-  const label = triggers.value.find((tr) => tr.value === hook.trigger_event)?.label ?? hook.trigger_event;
+  if (hook.trigger_events.length === 0) return t('notify_webhooks.covers_all');
+  const label = hook.trigger_events
+    .map((v) => triggers.value.find((tr) => tr.value === v)?.label ?? v)
+    .join(t('notify_webhooks.list_separator'));
   return hook.target ? t('notify_webhooks.trigger_target', { trigger: label, target: hook.target }) : label;
 }
 
 function toggleEvent(event: NotificationEvent, on: boolean) {
   form.value.events = on ? [...new Set([...form.value.events, event])] : form.value.events.filter((e) => e !== event);
+}
+
+function toggleTrigger(trigger: string, on: boolean) {
+  const order = triggers.value.map((tr) => tr.value);
+  const next = on ? [...new Set([...form.value.triggers, trigger])] : form.value.triggers.filter((v) => v !== trigger);
+  form.value.triggers = next.toSorted((a, b) => order.indexOf(a) - order.indexOf(b));
+  if (onlyPullRequests.value) form.value.events = form.value.events.filter((e) => e !== 'status_change');
 }
 
 function startAdd() {
@@ -454,7 +490,7 @@ function startEdit(hook: NotifyWebhook) {
     secret: '',
     format: hook.format,
     events: [...hook.events],
-    trigger: hook.trigger_event || ALL_TRIGGERS,
+    triggers: [...hook.trigger_events],
     target: hook.target,
     enabled: hook.enabled,
   };
@@ -486,14 +522,13 @@ async function load() {
 const { doSubmit: save, isLoading: isSaving } = useAsyncAction(async () => {
   if (!canSave.value) return;
   const f = form.value;
-  const trigger = f.trigger === ALL_TRIGGERS ? '' : f.trigger;
-  const target = currentTrigger.value.target ? f.target.trim() : '';
+  const target = targetLabel.value ? f.target.trim() : '';
   if (dialog.value === 'edit' && editing.value) {
     const patch: NotifyWebhookPatch = {
       name: f.name.trim(),
       format: f.format,
       events: f.events,
-      trigger_event: trigger,
+      trigger_events: f.triggers,
       target,
       enabled: f.enabled,
     };
@@ -508,7 +543,7 @@ const { doSubmit: save, isLoading: isSaving } = useAsyncAction(async () => {
       secret: f.format === 'crow' && f.secret !== '' ? f.secret : undefined,
       format: f.format,
       events: f.events,
-      trigger_event: trigger,
+      trigger_events: f.triggers,
       target,
       enabled: f.enabled,
     });

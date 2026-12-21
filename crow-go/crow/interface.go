@@ -70,6 +70,11 @@ type Client interface {
 	// RepoRepair repairs the repository hooks.
 	RepoRepair(repoID int64) error
 
+	// RepoRotateWebhookSecret replaces the webhook secret of the repository and
+	// registers the forge webhook again, which revokes the webhook URL issued
+	// before.
+	RepoRotateWebhookSecret(repoID int64) error
+
 	// RepoDel deletes a repository.
 	RepoDel(repoID int64) error
 

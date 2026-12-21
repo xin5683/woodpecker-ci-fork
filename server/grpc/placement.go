@@ -66,7 +66,7 @@ func NewPlacementChecker(agents []*model.Agent, autoscalers []*model.Autoscaler,
 	for _, agent := range agents {
 		checker.agents = append(checker.agents, placementAgent{
 			name:    agent.Name,
-			accepts: newFilterFunc(agentPollFilter(agent), agent.CustomLabels, agent.Priority, zerolog.Nop()),
+			accepts: AgentFilter(agent),
 			online: agent.WorkflowPollingHealthy && agent.LastContact > 0 &&
 				now.Sub(time.Unix(agent.LastContact, 0)) < agentOfflineAfter,
 			disabled: agent.NoSchedule,
@@ -75,6 +75,13 @@ func NewPlacementChecker(agents []*model.Agent, autoscalers []*model.Autoscaler,
 		})
 	}
 	return checker
+}
+
+// AgentFilter rebuilds the filter an agent polls with from its stored record,
+// so the database queue can tell which tasks agents connected to other server
+// instances accept. It does not log rejections.
+func AgentFilter(agent *model.Agent) queue.FilterFn {
+	return newFilterFunc(agentPollFilter(agent), agent.CustomLabels, agent.Priority, zerolog.Nop())
 }
 
 // agentPollFilter rebuilds the filter an agent sends when it polls, see

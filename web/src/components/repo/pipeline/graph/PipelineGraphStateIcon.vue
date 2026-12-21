@@ -13,7 +13,7 @@
       <path
         d="M4.6 8.3l2.2 2.2 4.6-4.8"
         fill="none"
-        stroke="white"
+        style="stroke: var(--graph-glyph)"
         stroke-width="1.8"
         stroke-linecap="round"
         stroke-linejoin="round"
@@ -24,7 +24,7 @@
       <path
         d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2"
         fill="none"
-        stroke="white"
+        style="stroke: var(--graph-glyph)"
         stroke-width="1.8"
         stroke-linecap="round"
       />
@@ -50,17 +50,17 @@
     </template>
     <template v-else-if="state === 'warning'">
       <circle cx="8" cy="8" r="8" fill="currentColor" />
-      <rect x="7" y="3.6" width="2" height="5.8" rx="1" fill="white" />
-      <circle cx="8" cy="11.6" r="1.15" fill="white" />
+      <rect x="7" y="3.6" width="2" height="5.8" rx="1" style="fill: var(--graph-glyph)" />
+      <circle cx="8" cy="11.6" r="1.15" style="fill: var(--graph-glyph)" />
     </template>
     <template v-else-if="state === 'cancelled'">
       <circle cx="8" cy="8" r="8" fill="currentColor" />
-      <rect x="5.2" y="5.2" width="5.6" height="5.6" rx="1" fill="white" />
+      <rect x="5.2" y="5.2" width="5.6" height="5.6" rx="1" style="fill: var(--graph-glyph)" />
     </template>
     <template v-else>
       <circle cx="8" cy="8" r="8" fill="currentColor" />
-      <rect x="5.2" y="4.7" width="2" height="6.6" rx="0.6" fill="white" />
-      <rect x="8.8" y="4.7" width="2" height="6.6" rx="0.6" fill="white" />
+      <rect x="5.2" y="4.7" width="2" height="6.6" rx="0.6" style="fill: var(--graph-glyph)" />
+      <rect x="8.8" y="4.7" width="2" height="6.6" rx="0.6" style="fill: var(--graph-glyph)" />
     </template>
   </svg>
 </template>

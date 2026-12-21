@@ -156,7 +156,7 @@ const iconMap: Record<string, keyof typeof phosphorIcons> = {
   'mdi-wind-power-outline': 'ph:wind',
   'email-outline': 'ph:envelope',
   graph: 'ph:chart-bar',
-  spinner: 'ph:spinner-gap',
+  spinner: 'ph:circle-notch',
   login: 'ph:sign-in',
   logout: 'ph:sign-out',
   calendar: 'ph:calendar',

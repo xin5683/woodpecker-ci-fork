@@ -96,100 +96,100 @@
   background-color: #ffffff;
 }
 
-.dark .ansi-black-fg {
+:is(.dark, .log-theme-dark) .ansi-black-fg:not(.log-theme-light *) {
   color: #666666;
 }
-.dark .ansi-red-fg {
+:is(.dark, .log-theme-dark) .ansi-red-fg:not(.log-theme-light *) {
   color: #ff7070;
 }
-.dark .ansi-green-fg {
+:is(.dark, .log-theme-dark) .ansi-green-fg:not(.log-theme-light *) {
   color: #b0f986;
 }
-.dark .ansi-yellow-fg {
+:is(.dark, .log-theme-dark) .ansi-yellow-fg:not(.log-theme-light *) {
   color: #c6c502;
 }
-.dark .ansi-blue-fg {
+:is(.dark, .log-theme-dark) .ansi-blue-fg:not(.log-theme-light *) {
   color: #8db7e0;
 }
-.dark .ansi-magenta-fg {
+:is(.dark, .log-theme-dark) .ansi-magenta-fg:not(.log-theme-light *) {
   color: #f271fb;
 }
-.dark .ansi-cyan-fg {
+:is(.dark, .log-theme-dark) .ansi-cyan-fg:not(.log-theme-light *) {
   color: #6bf7ff;
 }
-.dark .ansi-white-fg {
+:is(.dark, .log-theme-dark) .ansi-white-fg:not(.log-theme-light *) {
   color: #9ca3af;
 }
-.dark .ansi-bright-black-fg {
+:is(.dark, .log-theme-dark) .ansi-bright-black-fg:not(.log-theme-light *) {
   color: #838887;
 }
-.dark .ansi-bright-red-fg {
+:is(.dark, .log-theme-dark) .ansi-bright-red-fg:not(.log-theme-light *) {
   color: #ff3333;
 }
-.dark .ansi-bright-green-fg {
+:is(.dark, .log-theme-dark) .ansi-bright-green-fg:not(.log-theme-light *) {
   color: #00ff00;
 }
-.dark .ansi-bright-yellow-fg {
+:is(.dark, .log-theme-dark) .ansi-bright-yellow-fg:not(.log-theme-light *) {
   color: #fffc67;
 }
-.dark .ansi-bright-blue-fg {
+:is(.dark, .log-theme-dark) .ansi-bright-blue-fg:not(.log-theme-light *) {
   color: #6871ff;
 }
-.dark .ansi-bright-magenta-fg {
+:is(.dark, .log-theme-dark) .ansi-bright-magenta-fg:not(.log-theme-light *) {
   color: #ff76ff;
 }
-.dark .ansi-bright-cyan-fg {
+:is(.dark, .log-theme-dark) .ansi-bright-cyan-fg:not(.log-theme-light *) {
   color: #60fcff;
 }
-.dark .ansi-bright-white-fg {
+:is(.dark, .log-theme-dark) .ansi-bright-white-fg:not(.log-theme-light *) {
   color: #e6e3e3;
 }
 
-.dark .ansi-black-bg {
+:is(.dark, .log-theme-dark) .ansi-black-bg:not(.log-theme-light *) {
   background-color: #666666;
 }
-.dark .ansi-red-bg {
+:is(.dark, .log-theme-dark) .ansi-red-bg:not(.log-theme-light *) {
   background-color: #ff7070;
 }
-.dark .ansi-green-bg {
+:is(.dark, .log-theme-dark) .ansi-green-bg:not(.log-theme-light *) {
   background-color: #b0f986;
 }
-.dark .ansi-yellow-bg {
+:is(.dark, .log-theme-dark) .ansi-yellow-bg:not(.log-theme-light *) {
   background-color: #c6c502;
 }
-.dark .ansi-blue-bg {
+:is(.dark, .log-theme-dark) .ansi-blue-bg:not(.log-theme-light *) {
   background-color: #8db7e0;
 }
-.dark .ansi-magenta-bg {
+:is(.dark, .log-theme-dark) .ansi-magenta-bg:not(.log-theme-light *) {
   background-color: #f271fb;
 }
-.dark .ansi-cyan-bg {
+:is(.dark, .log-theme-dark) .ansi-cyan-bg:not(.log-theme-light *) {
   background-color: #6bf7ff;
 }
-.dark .ansi-white-bg {
+:is(.dark, .log-theme-dark) .ansi-white-bg:not(.log-theme-light *) {
   background-color: #9ca3af;
 }
-.dark .ansi-bright-black-bg {
+:is(.dark, .log-theme-dark) .ansi-bright-black-bg:not(.log-theme-light *) {
   background-color: #838887;
 }
-.dark .ansi-bright-red-bg {
+:is(.dark, .log-theme-dark) .ansi-bright-red-bg:not(.log-theme-light *) {
   background-color: #ff3333;
 }
-.dark .ansi-bright-green-bg {
+:is(.dark, .log-theme-dark) .ansi-bright-green-bg:not(.log-theme-light *) {
   background-color: #00ff00;
 }
-.dark .ansi-bright-yellow-bg {
+:is(.dark, .log-theme-dark) .ansi-bright-yellow-bg:not(.log-theme-light *) {
   background-color: #fffc67;
 }
-.dark .ansi-bright-blue-bg {
+:is(.dark, .log-theme-dark) .ansi-bright-blue-bg:not(.log-theme-light *) {
   background-color: #6871ff;
 }
-.dark .ansi-bright-magenta-bg {
+:is(.dark, .log-theme-dark) .ansi-bright-magenta-bg:not(.log-theme-light *) {
   background-color: #ff76ff;
 }
-.dark .ansi-bright-cyan-bg {
+:is(.dark, .log-theme-dark) .ansi-bright-cyan-bg:not(.log-theme-light *) {
   background-color: #60fcff;
 }
-.dark .ansi-bright-white-bg {
+:is(.dark, .log-theme-dark) .ansi-bright-white-bg:not(.log-theme-light *) {
   background-color: #e6e3e3;
 }

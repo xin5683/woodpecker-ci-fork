@@ -537,3 +537,60 @@ func (_c *MockIntegrationStore_IntegrationUpdate_Call) RunAndReturn(run func(int
 	_c.Call.Return(run)
 	return _c
 }
+
+// IntegrationUpdateConfig provides a mock function for the type MockIntegrationStore
+func (_mock *MockIntegrationStore) IntegrationUpdateConfig(id int64, config string) error {
+	ret := _mock.Called(id, config)
+
+	if len(ret) == 0 {
+		panic("no return value specified for IntegrationUpdateConfig")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(int64, string) error); ok {
+		r0 = returnFunc(id, config)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockIntegrationStore_IntegrationUpdateConfig_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IntegrationUpdateConfig'
+type MockIntegrationStore_IntegrationUpdateConfig_Call struct {
+	*mock.Call
+}
+
+// IntegrationUpdateConfig is a helper method to define mock.On call
+//   - id int64
+//   - config string
+func (_e *MockIntegrationStore_Expecter) IntegrationUpdateConfig(id any, config any) *MockIntegrationStore_IntegrationUpdateConfig_Call {
+	return &MockIntegrationStore_IntegrationUpdateConfig_Call{Call: _e.mock.On("IntegrationUpdateConfig", id, config)}
+}
+
+func (_c *MockIntegrationStore_IntegrationUpdateConfig_Call) Run(run func(id int64, config string)) *MockIntegrationStore_IntegrationUpdateConfig_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 int64
+		if args[0] != nil {
+			arg0 = args[0].(int64)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIntegrationStore_IntegrationUpdateConfig_Call) Return(err error) *MockIntegrationStore_IntegrationUpdateConfig_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockIntegrationStore_IntegrationUpdateConfig_Call) RunAndReturn(run func(id int64, config string) error) *MockIntegrationStore_IntegrationUpdateConfig_Call {
+	_c.Call.Return(run)
+	return _c
+}

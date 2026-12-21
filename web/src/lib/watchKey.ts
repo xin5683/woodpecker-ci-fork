@@ -23,7 +23,7 @@ export function watchKeyFor(
 export function watchLabel(event: string, target: string): string {
   switch (event) {
     case 'cron':
-      return `cron · ${target}`;
+      return `cron: ${target}`;
     case 'deployment':
       return `deploy → ${target}`;
     case 'tag':

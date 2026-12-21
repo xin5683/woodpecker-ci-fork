@@ -232,7 +232,7 @@ watch(tasksMode, (mode) => {
 
 const loadError = ref<unknown>();
 const notFound = computed(() => Number.isNaN(id) || isNotFoundError(loadError.value));
-const agentMeta = computed(() => [agent.value?.platform, agent.value?.backend].filter(Boolean).join(' • '));
+const agentMeta = computed(() => [agent.value?.platform, agent.value?.backend].filter(Boolean).join(', '));
 
 async function loadAgent() {
   loadError.value = undefined;

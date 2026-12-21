@@ -50,6 +50,7 @@ export const THEMES: ThemeDefinition[] = mergeCustomThemes(
       statusRunning: '#075985',
       statusNeutral: '#475569',
       statusDeclined: '#6b21a8',
+      mark: theme.light.primary,
       ...theme.light,
       destructive: theme.light.statusFailure ?? '#b91c1c',
       destructiveForeground: '#ffffff',
@@ -62,9 +63,10 @@ export const THEMES: ThemeDefinition[] = mergeCustomThemes(
       statusRunning: '#7dd3fc',
       statusNeutral: '#9ca3af',
       statusDeclined: '#d8b4fe',
+      mark: theme.dark.primary,
       ...theme.dark,
-      destructive: '#f87171',
-      destructiveForeground: '#111827',
+      destructive: theme.dark.statusFailure ?? '#f87171',
+      destructiveForeground: theme.dark.statusFailure === undefined ? '#111827' : theme.dark.destructiveForeground,
     },
   })),
   globalThis.window?.CROW_CUSTOM_THEMES ?? [],
@@ -94,10 +96,10 @@ export function getTheme(id: string): ThemeDefinition {
   return theme;
 }
 
-export { CSS_VAR_MAP } from './css-vars';
+export { CSS_VAR_MAP, STYLE_VAR_MAP } from './css-vars';
 export type { CustomThemeConfig } from './custom';
 export { parseThemeOverrides, themesToCss } from './overrides';
 
 // Re-export types
 export type { ThemeMode, ThemeOverrides, ThemeOverridesParseResult } from './overrides';
-export type { ThemeColorVariables, ThemeDefinition, ThemeOption } from './types';
+export type { ThemeColorVariables, ThemeDefinition, ThemeOption, ThemeStyle } from './types';

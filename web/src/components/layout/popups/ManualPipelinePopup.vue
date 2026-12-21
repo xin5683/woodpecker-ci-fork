@@ -192,7 +192,11 @@ import Icon from '~/components/atomic/Icon.vue';
 import WorkflowSelector from '~/components/form/WorkflowSelector.vue';
 import ErrorState from '~/components/layout/ErrorState.vue';
 import FormErrorAlert from '~/components/layout/FormErrorAlert.vue';
-import { getSelectedWorkflowDefault, groupManualVariables } from '~/components/layout/popups/manualVariableGroups';
+import {
+  getSelectedWorkflowDefault,
+  groupManualVariables,
+  mismatchedPattern,
+} from '~/components/layout/popups/manualVariableGroups';
 import ManualVariablesPanel from '~/components/layout/popups/ManualVariablesPanel.vue';
 import { Button } from '~/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '~/components/ui/command';
@@ -331,8 +335,17 @@ const requiredVariablesValid = computed(() =>
   grouped.value.all.every((v) => !v.required || (variableValues.value[v.name] ?? '') !== ''),
 );
 
+const variablePatternsValid = computed(() =>
+  grouped.value.all.every((v) => mismatchedPattern(v, variableValues.value[v.name] ?? '') === undefined),
+);
+
 const isFormValid = computed(() => {
-  return selectedRef.value !== null && selectedWorkflows.value.size > 0 && requiredVariablesValid.value;
+  return (
+    selectedRef.value !== null &&
+    selectedWorkflows.value.size > 0 &&
+    requiredVariablesValid.value &&
+    variablePatternsValid.value
+  );
 });
 
 // The request carries either a branch or a tag, never both: the server rejects

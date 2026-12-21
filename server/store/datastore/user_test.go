@@ -26,7 +26,7 @@ import (
 )
 
 func TestUsers(t *testing.T) {
-	store, closer := newTestStore(t, new(model.User), new(model.Org), new(model.Secret), new(model.Repo), new(model.Perm), new(model.UserForge), new(model.UserIdentity), new(model.PipelineWatch), new(model.WatchWorkflowState), new(model.NotifyWebhook))
+	store, closer := newTestStore(t, new(model.User), new(model.Org), new(model.Secret), new(model.Repo), new(model.Perm), new(model.UserForge), new(model.UserIdentity), new(model.PipelineWatch), new(model.WatchWorkflowState), new(model.NotifyWebhook), new(model.PushDevice))
 	defer closer()
 
 	count, err := store.GetUserCount()
@@ -210,7 +210,7 @@ func TestCreateUserWithExistingOrg(t *testing.T) {
 }
 
 func TestUserRolesRoundTrip(t *testing.T) {
-	store, closer := newTestStore(t, new(model.User), new(model.Org), new(model.Secret), new(model.Repo), new(model.Perm), new(model.UserForge), new(model.UserIdentity), new(model.PipelineWatch), new(model.WatchWorkflowState), new(model.NotifyWebhook))
+	store, closer := newTestStore(t, new(model.User), new(model.Org), new(model.Secret), new(model.Repo), new(model.Perm), new(model.UserForge), new(model.UserIdentity), new(model.PipelineWatch), new(model.WatchWorkflowState), new(model.NotifyWebhook), new(model.PushDevice))
 	defer closer()
 
 	u := &model.User{Login: "roles", Hash: "h-roles", Roles: model.JSONSliceString{"auditor", "operator"}}
@@ -228,7 +228,7 @@ func TestUserRolesRoundTrip(t *testing.T) {
 }
 
 func TestDeleteUser_RemovesWatches(t *testing.T) {
-	store, closer := newTestStore(t, new(model.User), new(model.Org), new(model.Secret), new(model.Repo), new(model.Perm), new(model.UserForge), new(model.UserIdentity), new(model.PipelineWatch), new(model.WatchWorkflowState), new(model.NotifyWebhook))
+	store, closer := newTestStore(t, new(model.User), new(model.Org), new(model.Secret), new(model.Repo), new(model.Perm), new(model.UserForge), new(model.UserIdentity), new(model.PipelineWatch), new(model.WatchWorkflowState), new(model.NotifyWebhook), new(model.PushDevice))
 	defer closer()
 
 	user := &model.User{Login: "joe", Hash: "hash-joe", Email: "joe@example.com"}

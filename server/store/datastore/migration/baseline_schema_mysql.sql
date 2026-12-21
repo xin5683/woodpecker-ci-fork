@@ -365,16 +365,28 @@ CREATE TABLE IF NOT EXISTS notify_webhooks (
     secret TEXT,
     format VARCHAR(20) NOT NULL,
     events TEXT,
-    trigger_event VARCHAR(50) NOT NULL,
+    trigger_events TEXT,
     target VARCHAR(255) NOT NULL,
     enabled BOOLEAN NOT NULL,
     last_delivery BIGINT NOT NULL DEFAULT 0,
     last_status INTEGER NOT NULL DEFAULT 0,
     last_error VARCHAR(500) NOT NULL,
+    last_sent VARCHAR(64) NOT NULL DEFAULT '',
     created BIGINT NOT NULL DEFAULT 0,
     updated BIGINT NOT NULL DEFAULT 0,
     INDEX idx_notify_webhooks_repo_id (repo_id),
     INDEX idx_notify_webhooks_org_id (org_id)
+);
+
+CREATE TABLE IF NOT EXISTS push_devices (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    token VARCHAR(255) NOT NULL UNIQUE,
+    platform VARCHAR(20) NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    created BIGINT NOT NULL DEFAULT 0,
+    updated BIGINT NOT NULL DEFAULT 0,
+    INDEX idx_push_devices_user_id (user_id)
 );
 
 CREATE TABLE IF NOT EXISTS log_entries (
@@ -457,6 +469,8 @@ CREATE TABLE IF NOT EXISTS perms (
     pull BOOLEAN,
     push BOOLEAN,
     admin BOOLEAN,
+    member BOOLEAN NOT NULL DEFAULT false,
+    hidden BOOLEAN NOT NULL DEFAULT false,
     synced INTEGER,
     created INTEGER,
     updated INTEGER,
@@ -485,6 +499,8 @@ CREATE TABLE IF NOT EXISTS agents (
     no_schedule BOOLEAN,
     retired BOOLEAN NOT NULL DEFAULT FALSE,
     retire_on_exit BOOLEAN NOT NULL DEFAULT FALSE,
+    max_lifetime_workflows INTEGER NOT NULL DEFAULT 0,
+    workflows_claimed INTEGER NOT NULL DEFAULT 0,
     priority INTEGER DEFAULT 0,
     custom_labels TEXT,
     limit_mem INTEGER,
@@ -682,6 +698,16 @@ CREATE TABLE IF NOT EXISTS maintenance_logs (
     duration INTEGER,
     details TEXT,
     created INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS app_login_codes (
+    code_hash VARCHAR(64) PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    code_challenge VARCHAR(64) NOT NULL,
+    device VARCHAR(255) NOT NULL,
+    expires BIGINT NOT NULL,
+    created BIGINT NOT NULL,
+    INDEX idx_app_login_codes_user_id (user_id)
 );
 
 -- Indexes are declared inline within each CREATE TABLE above.

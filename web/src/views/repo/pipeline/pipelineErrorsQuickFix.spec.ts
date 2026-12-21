@@ -5,6 +5,7 @@ import type { PipelineError, SecretWithOrg } from '~/lib/api/types';
 
 import {
   addQuickFixEventToSecret,
+  getErrorSecretName,
   getSecretEventQuickFix,
   resolveScopedSecretForQuickFix,
 } from './pipelineErrorsQuickFix';
@@ -38,6 +39,25 @@ describe('pipelineErrorsQuickFix', () => {
     };
 
     expect(getSecretEventQuickFix(error)).toBeNull();
+  });
+
+  it('names the secret of a compiler error without an event to fix', () => {
+    const error: PipelineError = {
+      type: 'compiler',
+      message: 'Secret "ssh_key" is not allowed to be used with image "alpine" by step "push"',
+      is_warning: false,
+      data: { step: 'push', secret_name: 'ssh_key' },
+    };
+
+    expect(getErrorSecretName(error)).toBe('ssh_key');
+    expect(getSecretEventQuickFix(error)).toBeNull();
+  });
+
+  it('names no secret for errors without one', () => {
+    const error: PipelineError = { type: 'compiler', message: 'plain', is_warning: false, data: { step: 'test' } };
+
+    expect(getErrorSecretName(error)).toBeNull();
+    expect(getErrorSecretName({ type: 'linter', message: 'x', is_warning: false })).toBeNull();
   });
 
   it('resolves secrets using repo, then org, then global precedence', () => {

@@ -759,6 +759,9 @@ func (c *client) Extend(ctx context.Context, workflowID string) (err error) {
 			codes.Unavailable:
 			// non-fatal errors
 			log.Warn().Err(err).Msgf("grpc error: extend(): code: %v", status.Code(err))
+		case codes.FailedPrecondition:
+			// The server gave the workflow to another agent or queued it again.
+			return fmt.Errorf("%w: %s", rpc.ErrNotAssigned, status.Convert(err).Message())
 		default:
 			log.Error().Err(err).Msgf("grpc error: extend(): code: %v", status.Code(err))
 			return err

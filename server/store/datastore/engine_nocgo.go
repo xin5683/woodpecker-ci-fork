@@ -44,6 +44,7 @@ func configureSQL(sqldb *sql.DB, opts *store.Opts) error {
 	sqldb.SetMaxOpenConns(opts.DB.MaxOpenConns)
 	sqldb.SetMaxIdleConns(opts.DB.MaxIdleConns)
 	sqldb.SetConnMaxLifetime(opts.DB.ConnMaxLifetime)
+	sqldb.SetConnMaxIdleTime(opts.DB.ConnMaxIdleTime)
 
 	return nil
 }

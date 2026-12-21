@@ -50,14 +50,26 @@ func (wrapper *EncryptedUserForgeStore) EnableEncryption() error {
 	if err != nil {
 		return fmt.Errorf("failed to enable user forge encryption: %w", err)
 	}
+	changed := 0
 	for _, userForge := range userForges {
-		if err := wrapper.encrypt(userForge); err != nil {
-			return err
+		associatedData := strconv.FormatInt(userForge.ID, 10)
+		access, err := encryptIfPlaintext(wrapper.encryption, &userForge.AccessToken, associatedData+":access")
+		if err != nil {
+			return fmt.Errorf("failed to encrypt user forge %d: %w", userForge.ID, err)
+		}
+		refresh, err := encryptIfPlaintext(wrapper.encryption, &userForge.RefreshToken, associatedData+":refresh")
+		if err != nil {
+			return fmt.Errorf("failed to encrypt user forge %d: %w", userForge.ID, err)
+		}
+		if !access && !refresh {
+			continue
 		}
 		if err := wrapper._save(userForge); err != nil {
 			return err
 		}
+		changed++
 	}
+	logEncryptedOnEnable("user forge", changed, len(userForges))
 	log.Info().Msg("User forge encryption enabled successfully")
 	return nil
 }

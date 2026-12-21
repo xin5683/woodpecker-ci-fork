@@ -21,8 +21,43 @@ export function getSelectedWorkflowDefault(variable: ManualVariable): string {
   return variable.default ?? '';
 }
 
+// Compiled patterns by source, `null` for a pattern the browser cannot compile.
+const patternCache = new Map<string, RegExp | null>();
+
+function compilePattern(pattern: string): RegExp | null {
+  let re = patternCache.get(pattern);
+  if (re !== undefined) return re;
+  try {
+    // Compile the pattern on its own first, so that a pattern such as `a)|(b`
+    // cannot escape the anchors added below.
+    const standalone = new RegExp(pattern);
+    re = new RegExp(`^(?:${standalone.source})$`);
+  } catch {
+    // The server validates with Go's RE2, whose syntax differs from
+    // JavaScript's in places; leave such a pattern to the server.
+    re = null;
+  }
+  patternCache.set(pattern, re);
+  return re;
+}
+
+export function variablePatterns(variable: ManualVariable): string[] {
+  return variable.patterns ?? (variable.pattern !== undefined && variable.pattern !== '' ? [variable.pattern] : []);
+}
+
+// Returns the first pattern the value does not match. An empty value is not
+// checked: whether it is allowed is up to `required`.
+export function mismatchedPattern(variable: ManualVariable, value: string): string | undefined {
+  if (value === '') return undefined;
+  return variablePatterns(variable).find((pattern) => {
+    const re = compilePattern(pattern);
+    return re !== null && !re.test(value);
+  });
+}
+
 function mergeShared(a: ManualVariable, b: ManualVariable): ManualVariable {
   const options = [...new Set([...(a.options ?? []), ...(b.options ?? [])])];
+  const patterns = [...new Set([...variablePatterns(a), ...variablePatterns(b)])];
   return {
     name: a.name,
     // First non-empty wins: `?? ''` collapses undefined, `||` then skips empty strings.
@@ -30,6 +65,7 @@ function mergeShared(a: ManualVariable, b: ManualVariable): ManualVariable {
     default: (a.default ?? '') || (b.default ?? ''),
     required: a.required || b.required,
     options: options.length > 0 ? options : undefined,
+    patterns: patterns.length > 0 ? patterns : undefined,
   };
 }
 

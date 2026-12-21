@@ -22,10 +22,12 @@ CROW_AGENT_SECRET=<token>
 CROW_MAX_WORKFLOWS=4
 ```
 
-By default, agents execute one workflow at a time. Increase based on available resources.
+By default, agents execute one workflow at a time.
+Increase based on available resources.
 
 :::note
-A pipeline often consists of multiple workflows. Match this setting to your environment's capacity.
+A pipeline often consists of multiple workflows.
+Match this setting to your environment's capacity.
 :::
 
 When several agents share a machine, a [host file](#sharing-a-host-between-agents) caps what they run together.
@@ -41,7 +43,7 @@ CROW_AGENT_MAX_LIFETIME_WORKFLOWS=1
 The default of `0` keeps the usual behaviour, where an agent serves workflows until it is stopped.
 
 This is the ephemeral-runner model: a value of `1` gives every job a machine that has never run anyone else's pipeline.
-It is what a public instance needs, because an agent host is otherwise reused between workflows, and whatever a pull request from a stranger leaves behind — a poisoned build cache, a background process, a modified toolchain — is still there for the next repository's job.
+It is what a public instance needs, because an agent host is otherwise reused between workflows, and whatever a pull request from a stranger leaves behind (a poisoned build cache, a background process, a modified toolchain) is still there for the next repository's job.
 
 :::caution
 The supervisor must not restart the agent.
@@ -52,7 +54,8 @@ Details worth knowing:
 
 - Waiting for work costs nothing: an agent that polls an empty queue for an hour still has its full budget when a workflow finally arrives.
 - `CROW_MAX_WORKFLOWS` is capped at the lifetime budget, since an agent that retires after one workflow can never use more than one slot.
-- A workflow adopted from a previous agent on the same machine is charged against the budget. Its containers already ran there, which is the contamination the budget is counting.
+- A workflow adopted from a previous agent on the same machine is charged against the budget.
+  Its containers already ran there, which is the contamination the budget is counting.
 
 Whether the agent disappears from the server on retirement depends on how it registered:
 
@@ -62,15 +65,52 @@ Whether the agent disappears from the server on retirement depends on how it reg
 | Individual token, default                            | The record stays reusable. A replacement process can register with the same token.           |
 | Individual token created with `retire_on_exit: true` | The server permanently retires the record. Its creator removes the machine, then the record. |
 
-`retire_on_exit` is a creation-only option on `POST /api/v1/agents` and `POST /api/v1/orgs/{org_id}/agents`, not an agent environment setting. It defaults to `false` for both new and existing registrations. The autoscaler enables it when creating disposable worker records. Manual operators can opt in when each replacement gets a new record and token.
+`retire_on_exit` is a creation-only option on `POST /api/v1/agents` and `POST /api/v1/orgs/{org_id}/agents`, not an agent environment setting.
+It defaults to `false` for both new and existing registrations.
+The autoscaler enables it when creating disposable worker records.
+Manual operators can opt in when each replacement gets a new record and token.
 
-An opted-in retired record cannot register again or receive more work. Health reports and ordinary agent updates cannot change its retirement policy or clear retirement. The UI labels it **Retired**, and server maintenance preserves it until its owner removes the machine and deletes the record.
+An opted-in retired record cannot register again or receive more work.
+Health reports and ordinary agent updates cannot change its retirement policy or clear retirement.
+The UI labels it **Retired**, and server maintenance preserves it until its owner removes the machine and deletes the record.
 
-The agent drains queued logs before reporting retirement. A failed log batch is logged and discarded under the existing delivery policy; it does not suppress retirement once the drain finishes. If draining times out while logs may still be queued, retirement is not reported and inactivity cleanup remains the fallback.
+### Server-Enforced Workflow Budget
 
-If the machines come from the [autoscaler](/dev/configuration/autoscaler/), pair the lifetime budget with a provider that gives each agent its own VM. An autoscaler that understands the API's `retired` flag can remove a retired VM on its next reconciliation once no tasks remain, without waiting through the idle timeout. It must retain the record and its capacity slot if VM deletion fails.
+`CROW_AGENT_MAX_LIFETIME_WORKFLOWS` is a promise the agent keeps.
+On a single-use machine, though, the untrusted pipeline runs on the same machine as the agent and can read its token.
+A step that copies the token could start its own agent process with it and claim more workflows, and the copy would never retire.
 
-Older servers do not support the retirement notification. The agent falls back to unregistering, and managed workers retain the previous timeout-based cleanup behavior. If the server cannot be reached during retirement, inactivity cleanup remains the fallback. The no-restart requirement applies in either case.
+To close that gap, create the agent record with `max_lifetime_workflows`, which the server enforces for the token itself:
+
+```json
+{ "name": "worker-1", "retire_on_exit": true, "max_lifetime_workflows": 1 }
+```
+
+The server hands the record at most that many workflows, however many processes poll with its token.
+Each poll reserves one workflow from the budget before it asks the queue for work, and returns the reservation if it ends without a workflow, so waiting for work costs nothing here either.
+Once the budget is spent, a poll fails with `agent has used its workflow budget; provision a fresh worker` and receives no work.
+
+`max_lifetime_workflows` is creation-only, like `retire_on_exit`, and defaults to `0`, which means no limit.
+Ordinary agent updates cannot raise or reset it.
+The API reports the budget and how much of it is used as `max_lifetime_workflows` and `workflows_claimed`.
+Set the agent's `CROW_AGENT_MAX_LIFETIME_WORKFLOWS` to the same value, so the agent retires when the server stops handing it work.
+The server counts only workflows it hands out, so a workflow the agent adopts from a previous process on the same machine is charged against the agent's own budget but not against the server's.
+
+The budget limits how much work a copied token can claim.
+It does not hide the token from the pipeline: until the workflow finishes, the copy can still act as the agent for the workflow it already holds.
+
+The agent drains queued logs before reporting retirement.
+A failed log batch is logged and discarded under the existing delivery policy.
+It does not suppress retirement once the drain finishes.
+If draining times out while logs may still be queued, retirement is not reported and inactivity cleanup remains the fallback.
+
+If the machines come from the [autoscaler](/dev/configuration/autoscaler/), pair the lifetime budget with a provider that gives each agent its own VM. An autoscaler that understands the API's `retired` flag can remove a retired VM on its next reconciliation once no tasks remain, without waiting through the idle timeout.
+It must retain the record and its capacity slot if VM deletion fails.
+
+Older servers do not support the retirement notification.
+The agent falls back to unregistering, and managed workers retain the previous timeout-based cleanup behavior.
+If the server cannot be reached during retirement, inactivity cleanup remains the fallback.
+The no-restart requirement applies in either case.
 
 ## Workflow Filtering
 
@@ -82,7 +122,8 @@ Crow routes workflows to agents using two mechanisms:
 | Priority | Prefer agents with higher priority when multiple match |
 
 :::caution
-Label filtering takes precedence. If an agent is excluded by labels, priority has no effect.
+Label filtering takes precedence.
+If an agent is excluded by labels, priority has no effect.
 :::
 
 ### Labels
@@ -121,24 +162,30 @@ Priority is honored in both single-instance and High Availability deployments.
 ### Scheduling strategy
 
 Labels and priority narrow the set of eligible agents.
-When several agents remain eligible (matching labels, tied on the highest priority), the server picks one according to the `CROW_SCHEDULING_STRATEGY` server setting:
+When several agents remain eligible (matching labels, tied on the highest priority), the server chooses one according to the `CROW_SCHEDULING_STRATEGY` server setting:
 
 | Strategy       | Behavior                                                                                             |
 | -------------- | ---------------------------------------------------------------------------------------------------- |
 | `least-loaded` | Assign to the agent with the lowest current load (running workflows relative to its slots). Default. |
 | `pack`         | Concentrate work on the fewest agents by filling the busiest agent that still has a free slot first. |
 | `round-robin`  | Cycle through eligible agents in a stable order, ignoring current load.                              |
-| `random`       | Pick a uniformly random eligible agent.                                                              |
+| `random`       | Choose a uniformly random eligible agent.                                                            |
 
 `least-loaded` spreads builds evenly and is the best default for even utilization.
 `pack` pairs well with the [autoscaler](/dev/configuration/autoscaler): keeping idle agents empty lets them be scaled down.
 An agent's number of slots is its [parallel workflow](#parallel-workflows) capacity, so load balancing scales proportionally to each agent's capacity.
 
+With several server replicas in a [High Availability](/dev/configuration/server#high-availability) setup, each agent polls one replica.
+`least-loaded` and `pack` still decide across all online agents: when an agent polling another replica is the better choice, the replica that runs the assignment leaves the task to that replica.
+If no other replica takes the task within 10 seconds, for example because that agent stopped polling, the replica assigns it to its own agents.
+`round-robin` and `random` choose among the agents polling the replica that assigns the task.
+
 ## Agent Types
 
 ### Global Agents
 
-Admin-managed agents that process all workflows. Configure via environment variables on the agent.
+Admin-managed agents that process all workflows.
+Configure via environment variables on the agent.
 
 #### System Agents (shared secret)
 
@@ -208,8 +255,8 @@ Admins choose an agent's scope in the **Add agent** dialog.
 **Specific organizations** scopes the agent to one or more selected orgs.
 
 Org admins can manage agents scoped to their organization from the org's agent settings page.
-Deleting a multi-org agent there removes it from that organization only;
-it is fully deleted when that was its last remaining organization.
+Deleting a multi-org agent there removes it from that organization only.
+The agent is fully deleted when that was its last remaining organization.
 
 ## Reported Host Resources
 
@@ -227,7 +274,7 @@ An agent that drives a remote Docker daemon reports the daemon's machine.
 | kubernetes | nothing, since workloads are spread across nodes |
 
 Values are read once when the agent starts and refreshed whenever it re-registers.
-Agents older than the server simply report nothing, and the totals stay hidden for them.
+Agents older than the server report nothing, and the totals stay hidden for them.
 
 ## Sharing a Host Between Agents
 
@@ -260,7 +307,8 @@ ledger: /var/lib/crow-host-ledger
 ```
 
 `mem` accepts the same units as `CROW_BACKEND_DOCKER_LIMIT_MEM`, and `cpus` may be fractional.
-A file must set at least one of them; a resource left out is unlimited.
+A file must set at least one of them.
+A resource left out is unlimited.
 Unknown keys are rejected, so a typo cannot silently drop a limit.
 
 Agents that run in a container read the host's file, not one inside their container, and need no mount for it.
@@ -279,11 +327,15 @@ A server only knows its own agents, so the agents share what they run through th
 
 - Every agent with a host file keeps one entry there with the workflows it runs and what they reserve, and rewrites it every minute so entries of agents that died go stale after three minutes.
 - Agents report the entries of the other agents in their group to their server, which counts the workflows of other servers against the budget.
-- Before an agent starts a workflow, it books it in the ledger and reads everyone's entries. When the host is over its budget, it gives the room back and holds the workflow, renewing its lease, until there is room. Two servers handing out work for the last room at the same moment therefore cannot both start it.
+- Before an agent starts a workflow, it books it in the ledger and reads everyone's entries.
+  When the host is over its budget, it gives the room back and keeps the workflow waiting, renewing its lease, until there is room.
+  Two servers handing out work for the last room at the same moment therefore cannot both start it.
 
-A held workflow stays pending in the UI and can be canceled; its timeout only starts once it runs.
+A held workflow stays pending in the UI and can be canceled.
+Its timeout only starts once it runs.
 
-The directory defaults to `/var/lib/crow-host-ledger` on Linux, `/var/db/crow-host-ledger` on macOS and `C:\ProgramData\crow\ledger` on Windows; `ledger` in the host file changes it.
+The directory defaults to `/var/lib/crow-host-ledger` on Linux, `/var/db/crow-host-ledger` on macOS and `C:\ProgramData\crow\ledger` on Windows.
+`ledger` in the host file changes it.
 The host admin creates it once.
 Docker and Podman agents reach it through the engine as root, like the host file, using one never-started container per directory that all agents on the engine share, so a root-only directory is enough for them:
 
@@ -291,7 +343,8 @@ Docker and Podman agents reach it through the engine as root, like the host file
 sudo install -d -m 0755 /var/lib/crow-host-ledger
 ```
 
-Agents running natively as another user (local, Tart) need write access through a group; the sticky bit keeps them from changing each other's entries:
+Agents running natively as another user (local, Tart) need write access through a group.
+The sticky bit keeps them from changing each other's entries:
 
 ```sh
 sudo groupadd --system crow-agents
@@ -321,7 +374,8 @@ CROW_WORKFLOW_CPUS=4
 
 They default to the backend's per-container limits on Docker (`CROW_BACKEND_DOCKER_LIMIT_MEM`, `CROW_BACKEND_DOCKER_LIMIT_CPU_QUOTA`) and to the VM size on Tart and Hyper-V.
 An agent on a host whose file limits a resource refuses to start without a reservation for it, since its workflows could not be accounted for.
-Changing the reservation means restarting the agent; a [remote restart](#remote-restarts) waits until the agent runs no workflow.
+Changing the reservation means restarting the agent.
+A [remote restart](#remote-restarts) waits until the agent runs no workflow.
 
 The Docker limits apply to each container, and a workflow running services or parallel steps runs several containers at once.
 Set `CROW_WORKFLOW_MEM` to what the largest workflow uses in total, not to the per-container limit.
@@ -333,15 +387,21 @@ A workflow that reserves more than the whole budget only runs while nothing else
 An agent cannot leave the budget of a host that has a host file:
 
 - **Missing workflow size:** an agent refuses to start when the file limits a resource it reserves nothing from.
-- **Unreadable file:** an agent refuses to start when it cannot read or parse the file, rather than running without it. Later read errors keep the last good budget.
+- **Unreadable file:** an agent refuses to start when it cannot read or parse the file, rather than running without it.
+  Later read errors keep the last good budget.
 - **Another owner:** when global agents, which only admins create, share a host budget, an organization's agent on that machine joins the same group, so registering an agent with an organization token does not escape it.
-- **Not seeing the file:** agents report their machine id even without a host file. An agent that reports none while a global agent or an agent of the same owner on its machine reports a group does not see the file. It gets no work until it does, and what it already runs counts against the group at the group's largest reservation. The agent page shows a warning for it.
-- **Old agents:** agents older than this feature report no machine at all, so the server cannot tell where they run. While host groups are in use, the agent page flags them, and they keep running without limits until updated.
+- **Not seeing the file:** agents report their machine id even without a host file.
+  An agent that reports none while a global agent or an agent of the same owner on its machine reports a group does not see the file.
+  It gets no work until it does, and what it already runs counts against the group at the group's largest reservation.
+  The agent page shows a warning for it.
+- **Old agents:** agents older than this feature report no machine at all, so the server cannot tell where they run.
+  While host groups are in use, the agent page flags them, and they keep running without limits until updated.
 
 The server can only spot an agent that does not see the file once another agent on the machine does, so start the agents that see the file first.
 
 Agents report their host capacity themselves, so the server limits whom a report can affect.
-Only global agents set the budget of a group that spans owners; an organization's agent in it shares the budget but cannot change it, and each of its workflows counts as at least the largest reservation the global agents report.
+Only global agents set the budget of a group that spans owners.
+An organization's agent in it shares the budget but cannot change it, and each of its workflows counts as at least the largest reservation the global agents report.
 A group that only organization agents report binds agents with the same owner and the same organizations alone, so one organization cannot throttle or hold back another's agents by claiming their machine.
 
 ### How the Server Schedules
@@ -362,16 +422,19 @@ The agent detail page adds the group's budget and the agent's own reservation.
 The API returns the same numbers in the `host` field of each agent.
 Once an agent shares a host, the agent list offers **Group by host**: each host gets a header with its slots, memory and CPU in use, followed by its agents, and agents in no group come last under "Not sharing a host".
 The grouped view lists every agent at once rather than page by page, so a host's agents are never split, and the browser remembers the choice.
-Hosts start folded, showing each agent's status and name; the browser remembers which hosts you open, and searching or filtering opens them all.
+Hosts start folded, showing each agent's status and name.
+The browser remembers which hosts you open, and searching or filtering opens them all.
 A host is named after the `id` in its host file.
 When the file sets no `id`, the name is the host's hostname as the agents' backend sees it: the Docker or Podman daemon's host rather than the agent's container, and the machine itself for the local, Tart and Hyper-V backends.
-Agents older than that only report their own hostname (`CROW_HOSTNAME`, by default the hostname the agent sees), which names the host when they all report the same one; Docker containers' generated hostnames are skipped.
+Agents older than that only report their own hostname (`CROW_HOSTNAME`, by default the hostname the agent sees), which names the host when they all report the same one.
+Docker containers' generated hostnames are skipped.
 Otherwise the host shows as "Unnamed host", so set an `id` to name it.
 It is served by `GET /api/v1/agents/hosts`, which takes the same search, platform, backend and sort parameters as the agent list.
 
 ### Enforcing the Budget
 
-The budget decides what the server schedules; on its own it does not stop a workflow from using more than it reserved.
+The budget decides what the server schedules.
+On its own it does not stop a workflow from using more than it reserved.
 
 | Backend       | Enforcement                                                                  |
 | ------------- | ---------------------------------------------------------------------------- |
@@ -432,7 +495,7 @@ After a request, the agent:
 
 The request is cleared when the agent registers again, and it can be withdrawn from the detail page until then.
 
-The restart only lands on a newer release when the supervisor pulls one:
+The agent only restarts onto a newer release when the supervisor pulls one:
 
 | Supervisor | Requirement                                                                                                          |
 | ---------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -451,6 +514,11 @@ A workflow it cannot resume would otherwise stay "running" forever, because the 
 While it runs a workflow, an agent renews its lease on it every 20 seconds.
 When the server sees no renewal for five minutes, it takes the workflow back and queues it again, as it does for the workflows of an agent that stopped reporting.
 The workflow then runs again from the start, and workflows that depend on it no longer wait on it.
+
+The agent gives a workflow up on its own when it cannot renew the lease, for example because the network to the server is down.
+After four minutes without a successful renewal, or as soon as the server reports that the workflow is no longer the agent's, the agent cancels the workflow and removes its containers.
+It does not report a result for that workflow, since another agent runs it by then.
+This keeps a workflow from running on two agents at once, unless the agent's host is so overloaded that the agent itself stops running.
 
 ### Rolling Restarts
 
@@ -476,14 +544,16 @@ An agent whose supervisor brings back the same old release keeps running with it
 Automatic restarts only reach agents that can still connect.
 An agent below the server's minimum protocol version is rejected on registration and never receives a request, which makes `outdated` worth enabling: it updates agents before a later server release stops accepting them.
 
-In a High Availability deployment, only the server instance holding the leader lock rolls out restarts, so the limit holds across all instances.
+In a High Availability deployment, only the server instance with the leader lock rolls out restarts, so the limit holds across all instances.
 
 ## Backend Options
 
-Configure backend-specific settings at the agent level. See [environment variables](/dev/configuration/env-vars/) for all `CROW_BACKEND_*` options.
+Configure backend-specific settings at the agent level.
+See [environment variables](/dev/configuration/env-vars/) for all `CROW_BACKEND_*` options.
 
 :::tip
-Running agents on Windows hosts? See [Windows Agents](/dev/configuration/windows-agent) for choosing between the docker, Hyper-V and local backends, what Windows hosts cost, recommended container images, and routing caveats.
+Running agents on Windows hosts?
+See [Windows Agents](/dev/configuration/windows-agent) for choosing between the docker, Hyper-V and local backends, what Windows hosts cost, recommended container images, and routing caveats.
 :::
 
 ### Local Backend Sandboxing
@@ -513,7 +583,7 @@ CROW_BACKEND_LOCAL_SANDBOX_LEVEL=standard
 | --------------------------------------------------- | ------------------------------------------------ |
 | Network access (npm, go get, pip)                   | Another workflow's directories on the same agent |
 | System libraries and frameworks                     | Writing anywhere outside the allowed directories |
-| The workflow's own directories, including `$TMPDIR` | Sensitive user dirs (Documents, Desktop)         |
+| The workflow's own directories, including `$TMPDIR` | Sensitive user folders (Documents, Desktop)      |
 | Shared build caches and the account's temp dir      | SSH private keys                                 |
 | Shell configs (.bashrc, .zshrc)                     | The agent's own environment and credentials      |
 
@@ -526,7 +596,8 @@ Where repositories genuinely do not trust each other, give each job its own mach
 :::
 
 :::warning
-`none` runs processes without isolation. Only use with fully trusted code.
+`none` runs processes without isolation.
+Only use with fully trusted code.
 :::
 
 :::note

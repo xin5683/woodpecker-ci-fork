@@ -19,10 +19,8 @@
             }}</span>
           </CollapsibleTrigger>
           <p class="mt-1 ml-6 text-xs text-muted-foreground" :title="$t('admin.settings.agents.host_workflows_hint')">
-            {{ $t('admin.settings.agents.host_agents', host.agents) }}
-            <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
-            <span aria-hidden="true">·</span>
-            {{ $t('admin.settings.agents.host_workflows', host.workflows) }}
+            <span class="mr-3">{{ $t('admin.settings.agents.host_agents', host.agents) }}</span>
+            <span>{{ $t('admin.settings.agents.host_workflows', host.workflows) }}</span>
           </p>
           <ul v-if="!open" class="mt-2 ml-6 flex flex-wrap gap-x-3 gap-y-1" data-testid="agent-host-members">
             <li v-for="agent in host.members" :key="agent.id" class="flex min-w-0 items-center gap-1.5 text-xs">

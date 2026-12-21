@@ -50,14 +50,21 @@ func (wrapper *EncryptedRegistryStore) EnableEncryption() error {
 	if err != nil {
 		return fmt.Errorf(errMessageTemplateFailedToEnableRegistry, err)
 	}
+	changed := 0
 	for _, registry := range registries {
-		if err := wrapper.encrypt(registry); err != nil {
-			return err
+		encrypted, err := encryptIfPlaintext(wrapper.encryption, &registry.Password, strconv.FormatInt(registry.ID, 10))
+		if err != nil {
+			return fmt.Errorf(errMessageTemplateFailedToEncryptRegistry, registry.ID, err)
+		}
+		if !encrypted {
+			continue
 		}
 		if err := wrapper._save(registry); err != nil {
 			return err
 		}
+		changed++
 	}
+	logEncryptedOnEnable("registry", changed, len(registries))
 	log.Info().Msg(logMessageEnablingRegistriesEncryptionSuccess)
 	return nil
 }

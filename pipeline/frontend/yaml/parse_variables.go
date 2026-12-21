@@ -15,6 +15,9 @@
 package yaml
 
 import (
+	"fmt"
+	"regexp"
+
 	sharedYaml "codefloe.com/crowci/crow/v7/shared/yaml"
 )
 
@@ -26,6 +29,18 @@ type Variable struct {
 	Options     []string `yaml:"options,omitempty"`
 	Default     string   `yaml:"default,omitempty"`
 	Required    bool     `yaml:"required,omitempty"`
+	Pattern     string   `yaml:"pattern,omitempty"`
+}
+
+// CompileVariablePattern compiles the "pattern" of a manual variable so that
+// it has to match the whole value, not just a part of it.
+func CompileVariablePattern(pattern string) (*regexp.Regexp, error) {
+	// Compile the pattern on its own first: a pattern such as "a)|(b" would
+	// otherwise escape the anchors added below.
+	if _, err := regexp.Compile(pattern); err != nil {
+		return nil, fmt.Errorf("invalid pattern %q: %w", pattern, err)
+	}
+	return regexp.Compile("^(?:" + pattern + ")$")
 }
 
 // ParseVariableDefs extracts the structured top-level "variables" block.
@@ -89,6 +104,7 @@ var knownVariableKeys = map[string]bool{
 	"options":     true,
 	"default":     true,
 	"required":    true,
+	"pattern":     true,
 }
 
 func (n *variableNode) UnmarshalYAML(unmarshal func(any) error) error {

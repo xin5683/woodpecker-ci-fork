@@ -100,7 +100,6 @@ type (
 		Timeout              *int64                     `json:"timeout,omitempty"`
 		Visibility           *string                    `json:"visibility"`
 		AllowPull            *bool                      `json:"allow_pr,omitempty"`
-		PipelineCounter      *int                       `json:"pipeline_counter,omitempty"`
 		LogsPipelinesKeepMin *int64                     `json:"logs_keep_min"`
 		LogsDurationKeep     *string                    `json:"logs_keep_duration"`
 	}
@@ -455,30 +454,37 @@ type (
 		Branch    string            `json:"branch,omitempty"`
 		Tag       string            `json:"tag,omitempty"`
 		Variables map[string]string `json:"variables"`
+		// Workflows limits the run to these workflow names; empty runs every
+		// matching workflow.
+		Workflows []string `json:"workflows,omitempty"`
 	}
 
 	// Agent is the JSON data for an agent. Token is only set in the
 	// response of AgentCreate and OrgAgentCreate; the server never returns it
 	// from any other endpoint.
 	Agent struct {
-		ID           int64             `json:"id"`
-		Created      int64             `json:"created"`
-		Updated      int64             `json:"updated"`
-		Name         string            `json:"name"`
-		OwnerID      int64             `json:"owner_id"`
-		OrgID        int64             `json:"org_id"`
-		Token        string            `json:"token,omitempty"`
-		LastContact  int64             `json:"last_contact"`
-		LastWork     int64             `json:"last_work"`
-		Platform     string            `json:"platform"`
-		Backend      string            `json:"backend"`
-		Capacity     int32             `json:"capacity"`
-		Version      string            `json:"version"`
-		NoSchedule   bool              `json:"no_schedule"`
-		Retired      bool              `json:"retired"`
-		RetireOnExit bool              `json:"retire_on_exit"`
-		Priority     int32             `json:"priority"`
-		CustomLabels map[string]string `json:"custom_labels"`
+		ID           int64  `json:"id"`
+		Created      int64  `json:"created"`
+		Updated      int64  `json:"updated"`
+		Name         string `json:"name"`
+		OwnerID      int64  `json:"owner_id"`
+		OrgID        int64  `json:"org_id"`
+		Token        string `json:"token,omitempty"`
+		LastContact  int64  `json:"last_contact"`
+		LastWork     int64  `json:"last_work"`
+		Platform     string `json:"platform"`
+		Backend      string `json:"backend"`
+		Capacity     int32  `json:"capacity"`
+		Version      string `json:"version"`
+		NoSchedule   bool   `json:"no_schedule"`
+		Retired      bool   `json:"retired"`
+		RetireOnExit bool   `json:"retire_on_exit"`
+		// MaxLifetimeWorkflows is a creation-only budget the server enforces
+		// for the token; 0 means no limit.
+		MaxLifetimeWorkflows int64             `json:"max_lifetime_workflows,omitempty"`
+		WorkflowsClaimed     int64             `json:"workflows_claimed,omitempty"`
+		Priority             int32             `json:"priority"`
+		CustomLabels         map[string]string `json:"custom_labels"`
 	}
 
 	// Task is the JSON data for a task.

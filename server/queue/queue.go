@@ -163,6 +163,9 @@ type Config struct {
 	InstanceID    string
 	LeaderLockTTL time.Duration // TTL for leader election lock
 	Strategy      Strategy      // agent scheduling strategy (empty = default)
+	// AgentFilter lets the database queue see which tasks agents connected to
+	// other server instances accept. Nil keeps every instance to its own agents.
+	AgentFilter AgentFilterFn
 }
 
 // LockService defines the interface for distributed locking.
@@ -204,7 +207,7 @@ func New(ctx context.Context, config Config) (Queue, error) {
 		if ttl == 0 {
 			ttl = DefaultLeaderLockTTL
 		}
-		q = WithMetrics(NewDatabaseQueue(ctx, config.Store, config.LockService, config.InstanceID, ttl, config.Strategy))
+		q = WithMetrics(NewDatabaseQueue(ctx, config.Store, config.LockService, config.InstanceID, ttl, config.Strategy, config.AgentFilter))
 	default:
 		return nil, fmt.Errorf("unsupported queue backend: %s", config.Backend)
 	}

@@ -351,3 +351,140 @@ func TestCompositeStore_NotifyWebhookSecrets(t *testing.T) {
 		require.NoError(t, composite.reencryptNotifyWebhooks(mockEncryption, next))
 	})
 }
+
+func TestCompositeStore_IntegrationConfig(t *testing.T) {
+	composite, mockStore, mockEncryption := setupCompositeStore(t)
+
+	t.Run("create inserts without name and config, then stores both with the config encrypted with the new ID", func(t *testing.T) {
+		integration := &model.Integration{UserID: 3, Name: "vault", Config: `{"secret_id":"s"}`, IsActive: true}
+		mockStore.On("IntegrationCreate", mock.MatchedBy(func(i *model.Integration) bool {
+			if i.Config != "" || i.Name != "" {
+				return false
+			}
+			i.ID, i.CreatedAt = 7, 100
+			i.AllowedUserIDs = []int64{}
+			return true
+		})).Return(nil).Once()
+		mockEncryption.On("Encrypt", `{"secret_id":"s"}`, "integration-config-7").Return("config-cipher", nil).Once()
+		mockStore.On("IntegrationUpdate", mock.MatchedBy(func(i *model.Integration) bool {
+			return i.ID == 7 && i.Name == "vault" && i.Config == "config-cipher" && i.IsActive && i.CreatedAt == 100
+		})).Return(nil).Once()
+
+		require.NoError(t, composite.IntegrationCreate(integration))
+		assert.Equal(t, int64(7), integration.ID)
+		assert.Equal(t, int64(100), integration.CreatedAt)
+		assert.Equal(t, []int64{}, []int64(integration.AllowedUserIDs))
+		assert.Equal(t, `{"secret_id":"s"}`, integration.Config)
+	})
+
+	t.Run("create removes the inserted row when encryption fails", func(t *testing.T) {
+		integration := &model.Integration{UserID: 3, Name: "broken", Config: `{}`}
+		mockStore.On("IntegrationCreate", mock.MatchedBy(func(i *model.Integration) bool {
+			i.ID = 8
+			return i.UserID == 3 && i.Name == ""
+		})).Return(nil).Once()
+		mockEncryption.On("Encrypt", `{}`, "integration-config-8").Return("", assert.AnError).Once()
+		mockStore.On("IntegrationDelete", mock.MatchedBy(func(i *model.Integration) bool { return i.ID == 8 })).Return(nil).Once()
+
+		require.ErrorIs(t, composite.IntegrationCreate(integration), assert.AnError)
+	})
+
+	t.Run("update stores the config encrypted and keeps the plaintext for the caller", func(t *testing.T) {
+		integration := &model.Integration{ID: 7, Config: `{"secret_id":"t"}`}
+		mockEncryption.On("Encrypt", `{"secret_id":"t"}`, "integration-config-7").Return("config-cipher2", nil).Once()
+		mockStore.On("IntegrationUpdate", mock.MatchedBy(func(i *model.Integration) bool {
+			return i.Config == "config-cipher2"
+		})).Return(nil).Once()
+
+		require.NoError(t, composite.IntegrationUpdate(integration))
+		assert.Equal(t, `{"secret_id":"t"}`, integration.Config)
+	})
+
+	t.Run("update refuses to replace an unreadable config with nothing", func(t *testing.T) {
+		err := composite.IntegrationUpdate(&model.Integration{ID: 7, ConfigUnreadable: true})
+		require.ErrorIs(t, err, model.ErrIntegrationConfigInvalid)
+	})
+
+	t.Run("update with a new config clears the unreadable mark", func(t *testing.T) {
+		integration := &model.Integration{ID: 7, Config: `{"secret_id":"u"}`, ConfigUnreadable: true}
+		mockEncryption.On("Encrypt", `{"secret_id":"u"}`, "integration-config-7").Return("config-cipher3", nil).Once()
+		mockStore.On("IntegrationUpdate", mock.MatchedBy(func(i *model.Integration) bool {
+			return i.Config == "config-cipher3"
+		})).Return(nil).Once()
+
+		require.NoError(t, composite.IntegrationUpdate(integration))
+		assert.False(t, integration.ConfigUnreadable)
+	})
+
+	t.Run("update config writes only the encrypted config", func(t *testing.T) {
+		mockEncryption.On("Encrypt", `{"secret_id":"v"}`, "integration-config-7").Return("config-cipher4", nil).Once()
+		mockStore.On("IntegrationUpdateConfig", int64(7), "config-cipher4").Return(nil).Once()
+
+		require.NoError(t, composite.IntegrationUpdateConfig(7, `{"secret_id":"v"}`))
+	})
+
+	t.Run("reads decrypt an encrypted config, pass a plaintext one through and mark one that does not decrypt", func(t *testing.T) {
+		mockStore.On("IntegrationListAll", mock.Anything).Return([]*model.Integration{
+			{ID: 7, Config: "config-cipher"},
+			{ID: 9, Config: `{"legacy":true}`},
+			{ID: 10, Config: "copied-cipher"},
+		}, nil).Once()
+		mockEncryption.On("Decrypt", "config-cipher", "integration-config-7").Return(`{"secret_id":"s"}`, nil).Once()
+		mockEncryption.On("Decrypt", "copied-cipher", "integration-config-10").Return("", assert.AnError).Once()
+
+		list, err := composite.IntegrationListAll(nil)
+		require.NoError(t, err)
+		require.Len(t, list, 3)
+		assert.Equal(t, `{"secret_id":"s"}`, list[0].Config)
+		assert.False(t, list[0].ConfigUnreadable)
+		assert.Equal(t, `{"legacy":true}`, list[1].Config)
+		assert.Empty(t, list[2].Config)
+		assert.True(t, list[2].ConfigUnreadable)
+	})
+
+	t.Run("find returns an integration whose config does not decrypt, marked as unreadable", func(t *testing.T) {
+		mockStore.On("IntegrationFind", int64(7)).Return(&model.Integration{ID: 7, Config: "copied-cipher"}, nil).Once()
+		mockEncryption.On("Decrypt", "copied-cipher", "integration-config-7").Return("", assert.AnError).Once()
+
+		integration, err := composite.IntegrationFind(7)
+		require.NoError(t, err)
+		assert.Empty(t, integration.Config)
+		assert.True(t, integration.ConfigUnreadable)
+	})
+
+	t.Run("startup encrypts only plaintext configs and writes only the config", func(t *testing.T) {
+		mockStore.On("IntegrationListAll", mock.Anything).Return([]*model.Integration{
+			{ID: 7, Config: "config-cipher"},
+			{ID: 9, Config: `{"legacy":true}`},
+		}, nil).Once()
+		mockEncryption.On("Encrypt", `{"legacy":true}`, "integration-config-9").Return("legacy-cipher", nil).Once()
+		mockStore.On("IntegrationUpdateConfig", int64(9), "legacy-cipher").Return(nil).Once()
+
+		require.NoError(t, composite.EncryptPlaintextIntegrations())
+	})
+
+	t.Run("startup writes nothing when the service does not encrypt", func(t *testing.T) {
+		mockStore.On("IntegrationListAll", mock.Anything).Return([]*model.Integration{{ID: 9, Config: `{"legacy":true}`}}, nil).Once()
+		mockEncryption.On("Encrypt", `{"legacy":true}`, "integration-config-9").Return(`{"legacy":true}`, nil).Once()
+
+		require.NoError(t, composite.EncryptPlaintextIntegrations())
+	})
+
+	t.Run("migrating re-encrypts with the new service and leaves a config that does not decrypt alone", func(t *testing.T) {
+		next := encryption_mocks.NewMockEncryptionService(t)
+		mockStore.On("IntegrationListAll", mock.Anything).Return([]*model.Integration{
+			{ID: 7, Config: "config-cipher"},
+			{ID: 9, Config: `{"legacy":true}`},
+			{ID: 10, Config: "copied-cipher"},
+			{ID: 11},
+		}, nil).Once()
+		mockEncryption.On("Decrypt", "config-cipher", "integration-config-7").Return(`{"secret_id":"s"}`, nil).Once()
+		mockEncryption.On("Decrypt", "copied-cipher", "integration-config-10").Return("", assert.AnError).Once()
+		next.On("Encrypt", `{"secret_id":"s"}`, "integration-config-7").Return("config-cipher2", nil).Once()
+		next.On("Encrypt", `{"legacy":true}`, "integration-config-9").Return("legacy-cipher2", nil).Once()
+		mockStore.On("IntegrationUpdateConfig", int64(7), "config-cipher2").Return(nil).Once()
+		mockStore.On("IntegrationUpdateConfig", int64(9), "legacy-cipher2").Return(nil).Once()
+
+		require.NoError(t, composite.reencryptIntegrations(mockEncryption, next))
+	})
+}

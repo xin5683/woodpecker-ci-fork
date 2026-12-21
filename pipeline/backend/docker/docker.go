@@ -15,7 +15,6 @@
 package docker
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -425,8 +424,8 @@ func (e *docker) TailStep(ctx context.Context, step *backend.Step, taskUUID stri
 	// demultiplex 'logs' which contains two streams (stdout and stderr),
 	// writing them to separate tagged writers that preserve stream identity
 	go func() {
-		stdoutWriter := &taggedWriter{w: wc, tag: '\x01'} // Tag stdout with 0x01
-		stderrWriter := &taggedWriter{w: wc, tag: '\x02'} // Tag stderr with 0x02
+		stdoutWriter := common.NewTaggedWriter(wc, common.StdoutTag)
+		stderrWriter := common.NewTaggedWriter(wc, common.StderrTag)
 		_, _ = std_copy.StdCopy(stdoutWriter, stderrWriter, logs)
 		// flush any trailing data that was not terminated by a newline
 		_ = stdoutWriter.Flush()
@@ -435,62 +434,6 @@ func (e *docker) TailStep(ctx context.Context, step *backend.Step, taskUUID stri
 		_ = wc.Close()
 	}()
 	return rc, nil
-}
-
-// taggedWriter wraps an io.Writer and prepends each line with a tag byte
-// to indicate the stream type (stdout or stderr).
-type taggedWriter struct {
-	w      io.Writer
-	tag    byte
-	buffer []byte
-}
-
-func (tw *taggedWriter) Write(p []byte) (n int, err error) {
-	// Accumulate data in buffer
-	tw.buffer = append(tw.buffer, p...)
-
-	// Process complete lines
-	written := 0
-	for {
-		idx := bytes.IndexByte(tw.buffer, '\n')
-		if idx == -1 {
-			break // No complete line yet
-		}
-
-		// Extract line including newline
-		line := tw.buffer[:idx+1]
-		tw.buffer = tw.buffer[idx+1:]
-
-		// Prepend tag byte and write
-		tagged := make([]byte, len(line)+1)
-		tagged[0] = tw.tag
-		copy(tagged[1:], line)
-
-		_, err := tw.w.Write(tagged)
-		if err != nil {
-			return written, err
-		}
-		written += len(line)
-	}
-
-	return len(p), nil
-}
-
-// Flush writes any buffered data that was not terminated by a newline. It must
-// be called once the underlying stream is closed to avoid dropping the final
-// unterminated log line.
-func (tw *taggedWriter) Flush() error {
-	if len(tw.buffer) == 0 {
-		return nil
-	}
-
-	tagged := make([]byte, len(tw.buffer)+1)
-	tagged[0] = tw.tag
-	copy(tagged[1:], tw.buffer)
-	tw.buffer = nil
-
-	_, err := tw.w.Write(tagged)
-	return err
 }
 
 func (e *docker) DestroyStep(ctx context.Context, step *backend.Step, taskUUID string) error {

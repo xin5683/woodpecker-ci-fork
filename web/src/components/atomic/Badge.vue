@@ -3,8 +3,8 @@
     <Badge
       :variant="labelVariant"
       :class="
-        cn('rounded-l-full border py-0.5 pl-2 pr-1', {
-          'rounded-r-full pr-2': value === undefined,
+        cn('rounded-l-pill border py-0.5 pl-2 pr-1', {
+          'rounded-r-pill pr-2': value === undefined,
           'border-destructive!': label === 'global secret',
           'border-yellow-500!': label === 'organization secret' || label === 'custom',
           'border-yellow-600!': label === 'type' && value === 'global',
@@ -17,7 +17,7 @@
       v-if="value !== undefined"
       :variant="valueVariant"
       :class="
-        cn('rounded-r-full border border-l-0 py-0.5 pl-1 pr-2', {
+        cn('rounded-r-pill border border-l-0 py-0.5 pl-1 pr-2', {
           'border-yellow-500!':
             label === 'custom' || (label && (label.startsWith('org:') || label.startsWith('repo:'))),
           'border-yellow-600!': label === 'type' && value === 'global',

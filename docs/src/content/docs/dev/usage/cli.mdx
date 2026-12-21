@@ -2,7 +2,7 @@
 title: 'CLI'
 ---
 
-The Crow CLI (`crow`) allows you to interact with Crow CI from the command line.
+The Crow CLI (`crow`) works with Crow CI from the command line.
 You can manage repositories, pipelines, secrets, and more.
 
 ## Installation
@@ -28,7 +28,8 @@ docker run --pull always \
 ```
 
 :::note
-The container image is named `crow-cli` to align with server and agent image naming. The executable inside is named `crow`.
+The container image is named `crow-cli` to align with server and agent image naming.
+The executable inside is named `crow`.
 :::
 
 ## Configuration
@@ -47,14 +48,14 @@ crow server login codefloe
 ```
 
 `crow server add` asks the server which forges it builds (for example `codefloe.com`) and stores them as the server's forge hosts.
-Inside a git checkout, the CLI then picks the server whose forge hosts match a git remote and the repository from that remote, so per-repository commands need no arguments:
+Inside a git checkout, the CLI then uses the server whose forge hosts match a git remote and the repository from that remote, so per-repository commands need no arguments:
 
 ```sh
 cd ~/src/my-project
 crow pipeline ls
 ```
 
-A command picks its server in this order:
+A command chooses its server in this order:
 
 1. `--server` or `CROW_SERVER`: the name of a configured server, or a URL.
 2. The server whose forge hosts match a git remote of the working directory (`upstream` first, then `origin`, then any other remote).
@@ -71,13 +72,15 @@ A command picks its server in this order:
 | `crow server ls`                 | List servers, their forge hosts and where their token comes from (`-o json`/`yaml`)                                                                                                                                                                           |
 | `crow server current`            | Show the server and repository the working directory resolves to                                                                                                                                                                                              |
 | `crow server set-default <name>` | Make a server the default                                                                                                                                                                                                                                     |
-| `crow server refresh [name]`     | Ask one or all servers for their forge hosts and add new ones; hosts set with `--forge-host` are kept                                                                                                                                                         |
+| `crow server refresh [name]`     | Ask one or all servers for their forge hosts and add new ones, keeping hosts set with `--forge-host`                                                                                                                                                         |
 | `crow server rm <name>`          | Remove a server and its stored token (`-f` skips the confirmation)                                                                                                                                                                                            |
 
-Servers live in `$XDG_CONFIG_HOME/crow/instances.yaml` (usually `~/.config/crow/instances.yaml`; change it with `--config` or `CROW_CONFIG`).
+Servers are stored in `$XDG_CONFIG_HOME/crow/instances.yaml`, usually `~/.config/crow/instances.yaml`.
+Change the path with `--config` or `CROW_CONFIG`.
 Stored tokens go to `credentials.yaml` next to it, readable only by your user, so `instances.yaml` holds no secrets and can be kept in your dotfiles.
 A stored token is tied to the server URL it was stored for: if the URL of a server changes, run `crow server login` again.
-The file can also be edited by hand, and may be a symlink, e.g. into a dotfiles repository. `login` and `logout` leave it untouched; commands that change servers rewrite it, which drops comments:
+The file can also be edited by hand, and may be a symlink, for example into a dotfiles repository.
+`login` and `logout` leave it untouched, while commands that change servers rewrite it, which drops comments:
 
 ```yaml
 instances:
@@ -95,7 +98,7 @@ instances:
 `crow mcp` reads the same file, see [MCP Server for Coding Agents](/dev/usage/mcp/).
 
 :::note
-Forge hosts are detected from the forge URL configured on the Crow server.
+Forge hosts are detected from the forge URL configured on the Crow server, and from its public URL (`CROW_EXPERT_FORGE_OAUTH_HOST`) when one is set.
 If your git remotes use a different host name (for example an internal URL on the server and a public one in your clones), set it with `--forge-host`.
 :::
 
@@ -105,12 +108,13 @@ Without an instances file, or for one-off calls, set the server and token direct
 
 | Variable      | Description                                                                                     |
 | ------------- | ----------------------------------------------------------------------------------------------- |
-| `CROW_SERVER` | URL of your Crow CI server (e.g., `https://ci.example.com`), or the name of a configured server |
+| `CROW_SERVER` | URL of your Crow CI server (for example `https://ci.example.com`), or the name of a configured server |
 | `CROW_TOKEN`  | Personal access token                                                                           |
 
 A URL together with a token is always used as given.
 For a configured server, `--token` on the command line overrides its stored token.
-`CROW_TOKEN` from the environment is never sent to a configured server, because it usually belongs to another one; set `CROW_SERVER` to a URL to use it.
+`CROW_TOKEN` from the environment is never sent to a configured server, because it usually belongs to another one.
+Set `CROW_SERVER` to a URL to use it.
 
 ## Common Commands
 
@@ -141,6 +145,12 @@ crow pipeline start owner/repo
 
 # Stop a running pipeline
 crow pipeline stop owner/repo <pipeline-id>
+
+# Show the log of a step, or of every step without a step argument
+crow pipeline log show owner/repo <pipeline-id> <step-number|step-name>
+
+# Keep printing new lines until the step finishes
+crow pipeline log show --follow owner/repo <pipeline-id> <step-number|step-name>
 
 # Deploy the newest successful push pipeline to production, with an optional task
 crow pipeline deploy owner/repo last production --task migrate-db
@@ -198,15 +208,17 @@ crow exec --secrets 'token=abc,api_key=xyz'
 crow exec --secrets-file ./secrets.yaml
 ```
 
-`crow exec` takes workflow files or directories as arguments; there is no `--workflow` flag.
+`crow exec` takes workflow files or directories as arguments, and has no `--workflow` flag.
 Without arguments it uses the default config (`.crow/`, `.crow.yaml`, …) in the current directory.
-For a file inside `.crow/` or `.woodpecker/`, the repository root is mounted as the workspace; pass `--repo-path` to choose another directory.
+For a file inside `.crow/` or `.woodpecker/`, the repository root is mounted as the workspace.
+Pass `--repo-path` to choose another directory.
 
 `--secrets-file` reads a YAML map of `name: value` pairs and is also configurable via `CROW_SECRETS_FILE` (or `WOODPECKER_SECRETS_FILE`).
 
 ### Linting
 
-`crow lint` validates **local** pipeline configuration files against the Crow schema — it does not fetch configuration from the server or forge.
+`crow lint` validates **local** pipeline configuration files against the Crow schema.
+It does not fetch configuration from the server or forge.
 Point it at a single YAML/Jsonnet file or a directory containing workflow files.
 
 ```sh

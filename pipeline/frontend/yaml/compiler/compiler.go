@@ -64,18 +64,50 @@ func (e *ErrSecretEventNotAllowed) QuickFixSecretName() string {
 	return e.SecretName
 }
 
+// LinkSecretName returns the name of the secret the UI links to.
+func (e *ErrSecretEventNotAllowed) LinkSecretName() string {
+	return e.SecretName
+}
+
 func (e *ErrSecretEventNotAllowed) QuickFixEvent() string {
 	return e.Event
+}
+
+// ErrSecretImageNotAllowed reports a secret whose image filter rejects a step.
+// It carries the secret's name so the UI can link to the secret.
+type ErrSecretImageNotAllowed struct {
+	SecretName string
+	Image      string
+	Step       string
+	// PluginsOnly marks a step that is no plugin, which a filtered secret never reaches.
+	PluginsOnly bool
+	// External hides the secret's name from the UI: an integration's secret is not in the secret list.
+	External bool
+}
+
+func (e *ErrSecretImageNotAllowed) Error() string {
+	if e.PluginsOnly {
+		return fmt.Sprintf("Secret %q is only allowed to be used by plugins (a filter has been set on the secret). Note: Image filters do not work for normal steps", e.SecretName)
+	}
+	return fmt.Sprintf("Secret %q is not allowed to be used with image %q by step %q", e.SecretName, e.Image, e.Step)
+}
+
+// LinkSecretName returns the name of the secret the UI links to, or "" for a secret of an integration.
+func (e *ErrSecretImageNotAllowed) LinkSecretName() string {
+	if e.External {
+		return ""
+	}
+	return e.SecretName
 }
 
 func (s *Secret) Available(event string, container *yaml_types.Container) error {
 	onlyAllowSecretForPlugins := len(s.AllowedPlugins) > 0
 	if onlyAllowSecretForPlugins && !container.IsPlugin() {
-		return fmt.Errorf("Secret %q is only allowed to be used by plugins (a filter has been set on the secret). Note: Image filters do not work for normal steps", s.Name)
+		return &ErrSecretImageNotAllowed{SecretName: s.Name, PluginsOnly: true, External: s.External}
 	}
 
 	if onlyAllowSecretForPlugins && !utils.MatchImageDynamic(container.Image, s.AllowedPlugins...) {
-		return fmt.Errorf("Secret %q is not allowed to be used with image %q by step %q", s.Name, container.Image, container.Name)
+		return &ErrSecretImageNotAllowed{SecretName: s.Name, Image: container.Image, Step: container.Name, External: s.External}
 	}
 
 	if !s.Match(event) {

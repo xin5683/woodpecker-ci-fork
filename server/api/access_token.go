@@ -124,8 +124,7 @@ func PostAccessToken(ctx context.Context, input *PostAccessTokenInput) (*PostAcc
 	req := input.Body
 
 	// Generate a random token
-	plainToken := base32.StdEncoding.EncodeToString(random.GetRandomBytes(32))
-	tokenHash := datastore.HashAccessToken(plainToken)
+	tokenHash := newAccessTokenHash()
 
 	// Create the access token model
 	accessToken := &model.AccessToken{
@@ -144,6 +143,11 @@ func PostAccessToken(ctx context.Context, input *PostAccessTokenInput) (*PostAcc
 		return nil, huma.Error400BadRequest("Validation error", err)
 	}
 
+	// An access token must not mint a token broader than itself.
+	if !accessTokenCovers(c, accessToken) {
+		return nil, huma.Error403Forbidden(errAccessTokenBroader)
+	}
+
 	// Validate entity scoping permissions
 	if err := validateAccessTokenEntityScope(c, user, accessToken); err != nil {
 		// A check that could not be made is a failure, not a refusal.
@@ -154,20 +158,29 @@ func PostAccessToken(ctx context.Context, input *PostAccessTokenInput) (*PostAcc
 		return nil, huma.Error403Forbidden("Permission denied", err)
 	}
 
-	// An access token must not mint a token broader than itself.
-	if !accessTokenCovers(c, accessToken) {
-		return nil, huma.Error403Forbidden(errAccessTokenBroader)
+	signedToken, err := issueAccessToken(_store, user, accessToken)
+	if err != nil {
+		return nil, err
 	}
 
-	// Create in database
+	// Return response with the JWT (only time it's shown)
+	return &PostAccessTokenOutput{Body: AccessTokenResponse{
+		AccessTokenFields: AccessTokenFields(*accessToken.Copy()),
+		Token:             signedToken,
+	}}, nil
+}
+
+// issueAccessToken stores accessToken for user and returns the signed JWT that
+// authenticates with it. The token is removed again when signing fails.
+func issueAccessToken(_store store.Store, user *model.User, accessToken *model.AccessToken) (string, error) {
 	if err := _store.AccessTokenCreate(accessToken); err != nil {
-		return nil, huma.Error500InternalServerError("Error creating access token", err)
+		return "", huma.Error500InternalServerError("Error creating access token", err)
 	}
 
 	// Create a JWT containing the token hash for authentication
 	jwtToken := token.New(token.AccessToken)
 	jwtToken.Set("token-id", strconv.FormatInt(accessToken.ID, 10))
-	jwtToken.Set("token-hash", tokenHash)
+	jwtToken.Set("token-hash", accessToken.TokenHash)
 
 	var signedToken string
 	var err error
@@ -179,14 +192,15 @@ func PostAccessToken(ctx context.Context, input *PostAccessTokenInput) (*PostAcc
 	if err != nil {
 		// Clean up the created token on signing failure
 		_ = _store.AccessTokenDelete(accessToken)
-		return nil, huma.Error500InternalServerError("Error signing token", err)
+		return "", huma.Error500InternalServerError("Error signing token", err)
 	}
+	return signedToken, nil
+}
 
-	// Return response with the JWT (only time it's shown)
-	return &PostAccessTokenOutput{Body: AccessTokenResponse{
-		AccessTokenFields: AccessTokenFields(*accessToken.Copy()),
-		Token:             signedToken,
-	}}, nil
+// newAccessTokenHash returns the hash of a fresh random token. Only the hash is
+// stored and carried in the JWT.
+func newAccessTokenHash() string {
+	return datastore.HashAccessToken(base32.StdEncoding.EncodeToString(random.GetRandomBytes(32)))
 }
 
 type DeleteAccessTokenInput struct {
@@ -367,15 +381,18 @@ func validateAccessTokenEntityScope(c *gin.Context, user *model.User, accessToke
 		if err != nil {
 			return err
 		}
-
-		// Check user has at least push permissions on the repo
-		perm, err := _store.PermFind(user, repo)
+		canPull, err := session.CanPullRepo(c, user, repo)
 		if err != nil {
-			return err
+			log.Error().Err(err).Int64("repo_id", repo.ID).Msg("Cannot get repository permissions")
+			if errors.Is(err, session.ErrRepoPermissionRefresh) {
+				return huma.Error502BadGateway("Cannot check the repository permissions at the forge")
+			}
+			return huma.Error500InternalServerError("Cannot get repository permissions")
 		}
 
-		if !perm.Push {
-			return model.ErrAccessTokenAdminScope
+		// The limit only narrows the token. Repository routes still check user permissions.
+		if !canPull {
+			return model.ErrAccessTokenRepoRead
 		}
 
 		return nil

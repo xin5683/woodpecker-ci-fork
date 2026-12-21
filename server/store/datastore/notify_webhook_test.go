@@ -32,7 +32,7 @@ func TestNotifyWebhookCRUD(t *testing.T) {
 	repoHook := &model.NotifyWebhook{
 		RepoID: 2, Name: "repo", URL: "https://discord.com/api/webhooks/1/x", Host: "discord.com",
 		Format: model.NotifyWebhookFormatDiscord, Events: model.JSONSliceNotificationEvent{model.NotificationEventFailure},
-		TriggerEvent: model.EventPush, Target: "main", Enabled: true,
+		TriggerEvents: model.JSONSliceWebhookEvent{model.EventPush, model.EventPull}, Target: "main", Enabled: true,
 	}
 	require.NoError(t, store.NotifyWebhookCreate(repoHook))
 	assert.NotZero(t, repoHook.ID)
@@ -79,6 +79,21 @@ func TestNotifyWebhookCRUD(t *testing.T) {
 	assert.Len(t, got.LastError, 500)
 	assert.Equal(t, "https://discord.com/api/webhooks/1/x", got.URL, "recording a delivery keeps the URL")
 
+	claimed, err := store.NotifyWebhookClaimSend(repoHook.ID, "300:failure")
+	require.NoError(t, err)
+	assert.True(t, claimed)
+	claimed, err = store.NotifyWebhookClaimSend(repoHook.ID, "300:failure")
+	require.NoError(t, err)
+	assert.False(t, claimed, "an outcome is claimed once")
+	claimed, err = store.NotifyWebhookClaimSend(orgHook.ID, "300:failure")
+	require.NoError(t, err)
+	assert.True(t, claimed, "each webhook claims on its own")
+	claimed, err = store.NotifyWebhookClaimSend(repoHook.ID, "300:success")
+	require.NoError(t, err)
+	assert.True(t, claimed)
+
+	got, err = store.NotifyWebhookGet(repoHook.ID)
+	require.NoError(t, err)
 	got.Enabled = false
 	require.NoError(t, store.NotifyWebhookUpdate(got))
 	got, err = store.NotifyWebhookGet(repoHook.ID)

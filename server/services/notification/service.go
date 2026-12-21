@@ -23,6 +23,7 @@ import (
 
 	"github.com/rs/zerolog/log"
 
+	"codefloe.com/crowci/crow/v7/server/applink"
 	"codefloe.com/crowci/crow/v7/server/model"
 )
 
@@ -50,13 +51,15 @@ type SMTPStatus struct {
 }
 
 type service struct {
-	smtpCfg    SMTPConfig
-	serverHost string
+	smtpCfg     SMTPConfig
+	serverHost  string
+	appLinkBase string
 }
 
-// NewService creates a notification service.
-func NewService(smtpCfg SMTPConfig, serverHost string) Service {
-	return &service{smtpCfg: smtpCfg, serverHost: serverHost}
+// NewService creates a notification service. A non-empty appLinkBase wraps
+// pipeline links in that forwarding page; see package applink.
+func NewService(smtpCfg SMTPConfig, serverHost, appLinkBase string) Service {
+	return &service{smtpCfg: smtpCfg, serverHost: serverHost, appLinkBase: appLinkBase}
 }
 
 func (s *service) SMTPStatus() SMTPStatus {
@@ -93,7 +96,7 @@ func (s *service) SendPipelineEmail(_ context.Context, to string, repo *model.Re
 		refLabel,
 		statusLabel,
 	)
-	body := buildEmailBody(s.serverHost, repo, pipeline, refLabel, unsubscribeURL)
+	body := buildEmailBody(s.serverHost, s.appLinkBase, repo, pipeline, refLabel, unsubscribeURL)
 
 	if err := sendEmail(s.smtpCfg, []string{to}, subject, body); err != nil {
 		return fmt.Errorf("failed to send notification for %s#%d: %w", repo.FullName, pipeline.Number, err)
@@ -123,7 +126,7 @@ func (s *service) SendStuckPipelineEmail(_ context.Context, to string, repo *mod
 	fmt.Fprintf(&b, `<p>These workflows have waited in the queue for more than %s and have not started yet: <b>%s</b>.</p>`,
 		html.EscapeString(threshold.String()), html.EscapeString(strings.Join(workflowNames, ", ")))
 	b.WriteString(`<p>No agent matching their labels may be online, or the queue may be paused. Check the pipeline, then cancel it or ask an administrator.</p>`)
-	b.WriteString(buildEmailBody(s.serverHost, repo, pipeline, refLabel, ""))
+	b.WriteString(buildEmailBody(s.serverHost, s.appLinkBase, repo, pipeline, refLabel, ""))
 
 	if err := sendEmail(s.smtpCfg, []string{to}, subject, b.String()); err != nil {
 		return fmt.Errorf("failed to send stuck notification for %s#%d: %w", repo.FullName, pipeline.Number, err)
@@ -149,8 +152,8 @@ func isPullEvent(e model.WebhookEvent) bool {
 	return e == model.EventPull || e == model.EventPullClosed || e == model.EventPullMerged || e == model.EventPullEdited
 }
 
-func buildEmailBody(serverHost string, repo *model.Repo, pipeline *model.Pipeline, refLabel, unsubscribeURL string) string {
-	link := fmt.Sprintf("%s/repos/%d/pipeline/%d", strings.TrimRight(serverHost, "/"), repo.ID, pipeline.Number)
+func buildEmailBody(serverHost, appLinkBase string, repo *model.Repo, pipeline *model.Pipeline, refLabel, unsubscribeURL string) string {
+	link := applink.Wrap(appLinkBase, fmt.Sprintf("%s/repos/%d/pipeline/%d", strings.TrimRight(serverHost, "/"), repo.ID, pipeline.Number))
 
 	commit := pipeline.Commit
 	if len(commit) > commitHashLen {

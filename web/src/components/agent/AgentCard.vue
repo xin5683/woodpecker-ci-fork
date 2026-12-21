@@ -17,14 +17,10 @@
               />
             </router-link>
           </component>
-          <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-muted-foreground">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-muted-foreground">
             <AgentStatus :agent="agent" data-testid="agent-status" />
-            <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
-            <span aria-hidden="true">•</span>
             <span>{{ $t('admin.settings.agents.agent_id') }} {{ agent.id }}</span>
             <template v-if="agent.org_ids?.length">
-              <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
-              <span aria-hidden="true">•</span>
               <router-link
                 v-for="org in orgs"
                 :key="org.id"
@@ -199,7 +195,7 @@
         <span
           v-for="(value, key) in agent.custom_labels"
           :key="`${key}-${value}`"
-          class="inline-flex items-center px-2 py-0.5 text-xs rounded-full border border-dashed text-muted-foreground"
+          class="inline-flex items-center px-2 py-0.5 text-xs rounded-pill border border-dashed text-muted-foreground"
           :title="`${key}=${value}`"
         >
           <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->

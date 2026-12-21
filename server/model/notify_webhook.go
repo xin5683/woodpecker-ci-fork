@@ -62,8 +62,10 @@ var (
 	ErrNotifyWebhookURL     = errors.New("the URL must be an absolute http or https URL without user info")
 	ErrNotifyWebhookFormat  = errors.New("unknown format")
 	ErrNotifyWebhookEvents  = errors.New("select at least one event: success, failure or status_change")
-	ErrNotifyWebhookTrigger = errors.New("the trigger must be push, manual, cron, deployment, tag or release")
-	ErrNotifyWebhookTarget  = errors.New("a target can only narrow a push, manual, cron or deployment trigger")
+	ErrNotifyWebhookTrigger = errors.New("the triggers must be push, pull request, manual, cron, deployment, tag or release")
+	ErrNotifyWebhookTarget  = errors.New("a target needs triggers that share its meaning: a branch for push, pull request and manual, " +
+		"a cron name for cron alone, or an environment for deployment alone")
+	ErrNotifyWebhookPull = errors.New("pull request webhooks send failures and successes, not status changes")
 )
 
 // NotifyWebhook posts pipeline outcomes of a repository, or of every
@@ -85,11 +87,12 @@ type NotifyWebhook struct {
 	Format    NotifyWebhookFormat `json:"format"     bun:"format,type:varchar(20),notnull"`
 	// Events are the outcomes that are sent.
 	Events JSONSliceNotificationEvent `json:"events" bun:"events,type:text"`
-	// TriggerEvent limits the webhook to pipelines of one event; empty allows
-	// every event that can be watched.
-	TriggerEvent WebhookEvent `json:"trigger_event" bun:"trigger_event,type:varchar(50),notnull"`
-	// Target narrows the trigger to a branch, cron name or environment; empty
-	// matches any.
+	// TriggerEvents limits the webhook to pipelines of these events; empty
+	// allows every event that can be watched. Pull requests are only sent when
+	// listed here, so a webhook for all events does not post every pull request.
+	TriggerEvents JSONSliceWebhookEvent `json:"trigger_events" bun:"trigger_events,type:text"`
+	// Target narrows the triggers to a branch, the target branch of a pull
+	// request, a cron name or an environment; empty matches any.
 	Target  string `json:"target"  bun:"target,type:varchar(255),notnull"`
 	Enabled bool   `json:"enabled" bun:"enabled,notnull"`
 	// LastDelivery, LastStatus and LastError describe the latest attempt;
@@ -97,8 +100,11 @@ type NotifyWebhook struct {
 	LastDelivery int64  `json:"last_delivery" bun:"last_delivery,notnull,default:0"`
 	LastStatus   int    `json:"last_status"   bun:"last_status,notnull,default:0"`
 	LastError    string `json:"last_error"    bun:"last_error,type:varchar(500),notnull"`
-	Created      int64  `json:"created"       bun:"created,notnull,default:0"`
-	Updated      int64  `json:"updated"       bun:"updated,notnull,default:0"`
+	// LastSent is the pipeline outcome sent last, which keeps a pull request
+	// pipeline that is reported finished twice from being sent twice.
+	LastSent string `json:"-"             bun:"last_sent,type:varchar(64),notnull,default:''"`
+	Created  int64  `json:"created"       bun:"created,notnull,default:0"`
+	Updated  int64  `json:"updated"       bun:"updated,notnull,default:0"`
 } //	@name	NotifyWebhook
 
 // IsOrganization reports whether the webhook covers all repos of an org.
@@ -171,29 +177,66 @@ func (w *NotifyWebhook) Validate() error {
 	}
 	w.Events = events
 
-	if w.TriggerEvent != "" && !IsWatchableEvent(w.TriggerEvent) {
-		return ErrNotifyWebhookTrigger
+	triggers := make(JSONSliceWebhookEvent, 0, len(w.TriggerEvents))
+	for _, e := range w.TriggerEvents {
+		if e != EventPull && !IsWatchableEvent(e) {
+			return ErrNotifyWebhookTrigger
+		}
+		if !slices.Contains(triggers, e) {
+			triggers = append(triggers, e)
+		}
 	}
+	w.TriggerEvents = triggers
+	if slices.Equal(triggers, JSONSliceWebhookEvent{EventPull}) && slices.Contains(w.Events, NotificationEventStatusChange) {
+		return ErrNotifyWebhookPull
+	}
+
 	w.Target = strings.TrimSpace(w.Target)
 	if len(w.Target) > notifyWebhookTargetMaxLen {
 		return ErrNotifyWebhookTarget
 	}
-	if w.Target != "" {
-		switch w.TriggerEvent {
-		case EventPush, EventManual, EventCron, EventDeploy:
-		default:
-			return ErrNotifyWebhookTarget
-		}
+	if w.Target != "" && !sharedTarget(triggers) {
+		return ErrNotifyWebhookTarget
 	}
 	return nil
 }
 
-// Matches reports whether the webhook covers a pipeline with the watch key.
+// sharedTarget reports whether a target means the same for every trigger.
+func sharedTarget(triggers []WebhookEvent) bool {
+	if len(triggers) == 0 {
+		return false
+	}
+	kind := notifyWebhookTargetKind(triggers[0])
+	for _, e := range triggers[1:] {
+		if notifyWebhookTargetKind(e) != kind {
+			return false
+		}
+	}
+	return kind != ""
+}
+
+// notifyWebhookTargetKind is what a target matches for an event, or empty
+// when the event takes no target.
+func notifyWebhookTargetKind(e WebhookEvent) string {
+	switch e {
+	case EventPush, EventPull, EventManual:
+		return "branch"
+	case EventCron:
+		return "cron"
+	case EventDeploy:
+		return "environment"
+	default:
+		return ""
+	}
+}
+
+// Matches reports whether the webhook covers a pipeline with the watch key,
+// or a pull request pipeline into the target branch.
 func (w *NotifyWebhook) Matches(event WebhookEvent, target string) bool {
 	if !w.Enabled {
 		return false
 	}
-	if w.TriggerEvent != "" && w.TriggerEvent != event {
+	if !slices.Contains(w.TriggerEvents, event) && (event == EventPull || len(w.TriggerEvents) != 0) {
 		return false
 	}
 	return w.Target == "" || w.Target == target

@@ -213,3 +213,22 @@ func TestRetireAgentDrainBudget(t *testing.T) {
 		})
 	}
 }
+
+func TestExtendReportsLostWorkflow(t *testing.T) {
+	c := &client{client: extendClient{err: status.Error(codes.FailedPrecondition, "workflow is not assigned to this agent")}}
+	assert.ErrorIs(t, c.Extend(t.Context(), "42"), rpc.ErrNotAssigned)
+
+	c = &client{client: extendClient{err: status.Error(codes.PermissionDenied, "denied")}}
+	err := c.Extend(t.Context(), "42")
+	assert.Error(t, err)
+	assert.NotErrorIs(t, err, rpc.ErrNotAssigned)
+}
+
+type extendClient struct {
+	proto.CrowClient
+	err error
+}
+
+func (c extendClient) Extend(_ context.Context, _ *proto.ExtendRequest, _ ...grpc.CallOption) (*proto.Empty, error) {
+	return nil, c.err
+}

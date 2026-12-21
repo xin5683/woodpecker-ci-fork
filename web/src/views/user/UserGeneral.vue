@@ -243,9 +243,25 @@
                 size="sm"
                 as="a"
                 :href="getReconnectUrl(userForge.forge_id)"
+                :aria-disabled="pendingForge !== null"
+                :aria-busy="pendingForge === `reconnect-${userForge.forge_id}`"
+                :class="{
+                  'pointer-events-none opacity-60':
+                    pendingForge !== null && pendingForge !== `reconnect-${userForge.forge_id}`,
+                }"
+                @click="onForgeRedirect($event, `reconnect-${userForge.forge_id}`)"
               >
-                <Icon name="ph:arrow-clockwise" class="mr-1.5 h-3 w-3" />
-                {{ $t('user.settings.forges.reconnect') }}
+                <Icon
+                  v-if="pendingForge === `reconnect-${userForge.forge_id}`"
+                  name="spinner"
+                  class="mr-1.5 h-3 w-3 animate-spin"
+                />
+                <Icon v-else name="ph:arrow-clockwise" class="mr-1.5 h-3 w-3" />
+                {{
+                  pendingForge === `reconnect-${userForge.forge_id}`
+                    ? $t('user.settings.forges.reconnecting')
+                    : $t('user.settings.forges.reconnect')
+                }}
               </Button>
               <Button
                 v-if="!userForge.is_primary && userForges.length > 1"
@@ -281,8 +297,15 @@
               size="sm"
               as="a"
               :href="getLinkUrl(forge.id)"
+              :aria-disabled="pendingForge !== null"
+              :aria-busy="pendingForge === `link-${forge.id}`"
+              :class="{
+                'pointer-events-none opacity-60': pendingForge !== null && pendingForge !== `link-${forge.id}`,
+              }"
+              @click="onForgeRedirect($event, `link-${forge.id}`)"
             >
-              <Icon :name="getForgeIconNameFromType(forge.type, forge.url)" class="mr-1.5 h-4 w-4" />
+              <Icon v-if="pendingForge === `link-${forge.id}`" name="spinner" class="mr-1.5 h-4 w-4 animate-spin" />
+              <Icon v-else :name="getForgeIconNameFromType(forge.type, forge.url)" class="mr-1.5 h-4 w-4" />
               {{ forge.url.replace(/^https?:\/\//, '').replace(/\/$/, '') }}
             </Button>
           </div>
@@ -391,6 +414,7 @@ import useApiClient from '~/compositions/useApiClient';
 import useAuthentication from '~/compositions/useAuthentication';
 import useConfig from '~/compositions/useConfig';
 import { useRouteDirtyGuard } from '~/compositions/useDirtyGuard';
+import usePendingNavigation from '~/compositions/usePendingNavigation';
 import useNotifications from '~/compositions/useNotifications';
 import { announce } from '~/lib/announce';
 import { apiErrorMessage } from '~/lib/api/error-title';
@@ -412,6 +436,8 @@ const userForges = ref<UserForge[]>([]);
 const availableForges = ref<AvailableForge[]>([]);
 const forgesLoading = ref(false);
 const unlinkingForgeId = ref<number | null>(null);
+// Linking and reconnecting redirect to the forge, which can be slow to answer.
+const { pending: pendingForge, onClick: onForgeRedirect } = usePendingNavigation<string>();
 
 // Unlink confirmation dialog
 const showUnlinkDialog = ref(false);

@@ -33,10 +33,16 @@ import (
 func TestAgentCreationRetirementPolicy(t *testing.T) {
 	for _, org := range []bool{false, true} {
 		for _, enabled := range []bool{false, true} {
+			// The autoscaler pairs retirement with a one-workflow budget.
+			budget := int64(0)
+			if enabled {
+				budget = 1
+			}
 			t.Run(fmt.Sprintf("org=%t/retire=%t", org, enabled), func(t *testing.T) {
 				store := store_mocks.NewMockStore(t)
 				store.On("AgentCreate", mock.MatchedBy(func(a *model.Agent) bool {
-					return a.Name == "worker" && a.RetireOnExit == enabled && !a.Retired
+					return a.Name == "worker" && a.RetireOnExit == enabled && !a.Retired &&
+						a.MaxLifetimeWorkflows == budget && a.WorkflowsClaimed == 0
 				})).Return(nil).Once()
 				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					var body PostAgentBody
@@ -59,7 +65,7 @@ func TestAgentCreationRetirementPolicy(t *testing.T) {
 				if org {
 					path = "/api/v1/orgs/5/agents"
 				}
-				payload, err := json.Marshal(PostAgentBody{Name: "worker", RetireOnExit: enabled})
+				payload, err := json.Marshal(PostAgentBody{Name: "worker", RetireOnExit: enabled, MaxLifetimeWorkflows: budget})
 				require.NoError(t, err)
 				response, err := srv.Client().Post(srv.URL+path, "application/json", bytes.NewReader(payload))
 				require.NoError(t, err)
@@ -67,6 +73,7 @@ func TestAgentCreationRetirementPolicy(t *testing.T) {
 				var got model.AgentWithToken
 				require.NoError(t, json.UnmarshalRead(response.Body, &got))
 				assert.Equal(t, enabled, got.RetireOnExit)
+				assert.Equal(t, budget, got.MaxLifetimeWorkflows)
 				assert.False(t, got.Retired)
 			})
 		}

@@ -186,7 +186,7 @@
             <span
               v-if="group.occurrences.length > 1"
               data-log-issue-count
-              class="shrink-0 rounded-full bg-muted px-1.5 font-medium text-foreground"
+              class="shrink-0 rounded-pill bg-muted px-1.5 font-medium text-foreground"
             >
               {{ $t('repo.pipeline.issues.occurrences', { count: group.occurrences.length }) }}
             </span>

@@ -119,6 +119,15 @@ type Agent struct {
 	// RetireOnExit opts a disposable worker into permanent retirement. Only its
 	// creator sets this policy; reusable individual tokens keep the default false.
 	RetireOnExit bool `json:"retire_on_exit" bun:"retire_on_exit,notnull,default:false"`
+	// MaxLifetimeWorkflows is how many workflows the server hands this agent
+	// record over its whole lifetime, 0 for no limit. Only its creator sets it,
+	// so a token copied out of a running workflow cannot claim more work than
+	// the worker it was issued for.
+	MaxLifetimeWorkflows int64 `json:"max_lifetime_workflows" bun:"max_lifetime_workflows,notnull,default:0"`
+	// WorkflowsClaimed counts the workflows handed out against the budget,
+	// including one an open poll has reserved. It is written only by
+	// AgentReserveWorkflow and AgentReleaseWorkflow.
+	WorkflowsClaimed int64 `json:"workflows_claimed" bun:"workflows_claimed,notnull,default:0"`
 } //	@name	Agent
 
 // SetHostCapacity stores the host capacity an agent reported. A nil capacity

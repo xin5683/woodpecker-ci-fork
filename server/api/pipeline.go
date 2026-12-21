@@ -255,7 +255,8 @@ func manualTmpPipeline(target *manualRef) *model.Pipeline {
 }
 
 // collectAllowedVariables returns the union of manual variables across the
-// selected workflows (all workflows if selectedWorkflows is empty), keyed by name.
+// selected workflows (all workflows if selectedWorkflows is empty), keyed by
+// name, with one declaration per workflow that uses the variable.
 func collectAllowedVariables(
 	c *gin.Context,
 	_forge forge.Forge,
@@ -263,7 +264,7 @@ func collectAllowedVariables(
 	repo *model.Repo,
 	target *manualRef,
 	selectedWorkflows []string,
-) (map[string]yaml.ManualVariable, error) {
+) (map[string][]yaml.ManualVariable, error) {
 	tmpPipeline := manualTmpPipeline(target)
 	configService := server.Config.Services.Manager.ConfigServiceFromRepo(repo)
 	forgeYamlConfigs, err := configService.Fetch(c, _forge, user, repo, tmpPipeline, nil, false)
@@ -280,7 +281,7 @@ func collectAllowedVariables(
 		selected[name] = true
 	}
 
-	allowed := map[string]yaml.ManualVariable{}
+	allowed := map[string][]yaml.ManualVariable{}
 	for _, forgeConfig := range forgeYamlConfigs {
 		workflowName := stepbuilder.SanitizePath(forgeConfig.Name)
 		parsed, parseErr := yaml.ParseBytes(forgeConfig.Data)
@@ -309,7 +310,7 @@ func collectAllowedVariables(
 			continue
 		}
 		for _, v := range vars {
-			allowed[v.Name] = v
+			allowed[v.Name] = append(allowed[v.Name], v)
 		}
 	}
 	return allowed, nil
