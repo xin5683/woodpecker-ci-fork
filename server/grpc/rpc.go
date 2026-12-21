@@ -118,12 +118,12 @@ func (s *RPC) Next(c context.Context, agentFilter rpc.Filter) (delivered *rpc.Wo
 
 	if agent.NoSchedule {
 		log.Debug().Str("agentName", agent.Name).Int64("agentID", agent.ID).Msg("Agent marked as NoSchedule, returning nil task")
-		time.Sleep(1 * time.Second)
+		time.Sleep(nextHoldbackDelay)
 		return nil, nil
 	}
 	if agent.RestartRequested {
 		log.Debug().Str("agentName", agent.Name).Int64("agentID", agent.ID).Msg("Agent is draining for a requested restart, returning nil task")
-		time.Sleep(1 * time.Second)
+		time.Sleep(nextHoldbackDelay)
 		return nil, nil
 	}
 
@@ -144,7 +144,7 @@ func (s *RPC) Next(c context.Context, agentFilter rpc.Filter) (delivered *rpc.Wo
 				Int32("running", running).
 				Int32("capacity", agent.Capacity).
 				Msg("agent already at capacity, not handing out more work")
-			time.Sleep(1 * time.Second)
+			time.Sleep(nextHoldbackDelay)
 			return nil, nil
 		}
 	}
@@ -453,6 +453,7 @@ func (s *RPC) Init(c context.Context, strWorkflowID string, state rpc.WorkflowSt
 	workflow.AgentID = agent.ID
 	workflow.AgentPersistentID = agent.PersistentID
 	workflow.AgentName = agent.Name
+	workflow.Platform = agent.Platform
 
 	if currentPipeline.Status == model.StatusPending {
 		if currentPipeline, err = serverPipeline.UpdateToStatusRunning(s.store, *currentPipeline, state.Started); err != nil {
@@ -642,7 +643,7 @@ func (s *RPC) reportCIQuotaUsage(repo *model.Repo, workflow *model.Workflow, age
 		Started:     time.Unix(workflow.Started, 0).UTC(),
 		Stopped:     time.Unix(workflow.Finished, 0).UTC(),
 		Seconds:     workflow.Finished - workflow.Started,
-		Class:       quotaClass(workflow.Platform),
+		Class:       workflowQuotaClass(agent, workflow),
 	}
 
 	go func() {
@@ -660,6 +661,17 @@ func (s *RPC) reportCIQuotaUsage(repo *model.Repo, workflow *model.Workflow, age
 			logger.Warn().Err(err).Int("attempt", attempt+1).Msg("could not report workflow CI quota usage")
 		}
 	}()
+}
+
+// workflowQuotaClass returns the quota class of a workflow run by the given
+// agent. The agent's platform decides it, because a workflow has no platform
+// of its own until an agent claims it; the workflow's recorded platform is
+// only a fallback for agents that never reported one.
+func workflowQuotaClass(agent *model.Agent, workflow *model.Workflow) string {
+	if agent != nil && agent.Platform != "" {
+		return quotaClass(agent.Platform)
+	}
+	return quotaClass(workflow.Platform)
 }
 
 func quotaClass(platform string) string {
@@ -833,6 +845,7 @@ func (s *RPC) RegisterAgent(ctx context.Context, info rpc.AgentInfo) (int64, str
 	agent.LimitCPUQuota = info.LimitCPUQuota
 	agent.HostCPUs = info.HostCPUs
 	agent.HostMem = info.HostMem
+	agent.HostCPUModel = info.HostCPUModel
 	agent.SetHostCapacity(info.HostCapacity)
 	// Schedule on the agent's host capacity from its first poll on.
 	defer queue.InvalidateHostCapacities()
@@ -844,7 +857,8 @@ func (s *RPC) RegisterAgent(ctx context.Context, info rpc.AgentInfo) (int64, str
 	agent.PersistentID = model.GeneratePersistentID(agent.Token, agent.Name, agent.Platform, agent.Backend)
 
 	agent.RemoteUpdate = ""
-	if info.RemoteUpdate == rpc.RemoteUpdateRestart {
+	switch info.RemoteUpdate {
+	case rpc.RemoteUpdateRestart, rpc.RemoteUpdateOff, rpc.RemoteUpdateDefault:
 		agent.RemoteUpdate = info.RemoteUpdate
 	}
 

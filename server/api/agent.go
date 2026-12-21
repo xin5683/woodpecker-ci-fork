@@ -367,10 +367,6 @@ func PatchAgent(ctx context.Context, input *PatchAgentInput) (*PatchAgentOutput,
 	if input.Body.Priority >= 0 {
 		agent.Priority = input.Body.Priority
 	}
-	if agent.NoSchedule {
-		server.Config.Services.Queue.KickAgentWorkers(agent.ID)
-	}
-
 	if input.Body.OrgIDs != nil && !sameOrgSet(agent.OrgIDs, *input.Body.OrgIDs) {
 		// Changing the org scope can turn an agent global, so it needs the
 		// same permission as registering one.
@@ -385,6 +381,11 @@ func PatchAgent(ctx context.Context, input *PatchAgentInput) (*PatchAgentOutput,
 
 	if err = _store.AgentUpdate(agent); err != nil {
 		return nil, huma.Error409Conflict("conflict updating agent")
+	}
+	// Kick the waiting polls only once the drain is stored, or a poll the
+	// agent opens again in between still sees it as schedulable.
+	if agent.NoSchedule {
+		server.Config.Services.Queue.KickAgentWorkers(agent.ID)
 	}
 
 	return &PatchAgentOutput{Body: agent}, nil
@@ -471,8 +472,8 @@ func setAgentRestartRequested(ctx context.Context, agentID int64, requested bool
 	if requested && agent.Retired {
 		return nil, huma.Error409Conflict("the agent is permanently retired; create a new agent instead")
 	}
-	if requested && agent.RemoteUpdate != rpc.RemoteUpdateRestart {
-		return nil, huma.Error409Conflict("the agent does not accept restart requests, set CROW_AGENT_REMOTE_UPDATE=restart on the agent to allow them")
+	if requested && !agentrestart.AcceptsRestart(agent, server.Config.Agent.RestartByDefault) {
+		return nil, huma.Error409Conflict(restartNotAcceptedMessage(agent))
 	}
 
 	if err := _store.AgentSetRestartRequested(agent.ID, requested); err != nil {
@@ -486,6 +487,19 @@ func setAgentRestartRequested(ctx context.Context, agentID int64, requested bool
 	}
 
 	return &PatchAgentOutput{Body: agent}, nil
+}
+
+// restartNotAcceptedMessage tells the admin where restarts are switched on for
+// an agent that does not accept them.
+func restartNotAcceptedMessage(agent *model.Agent) string {
+	switch agent.RemoteUpdate {
+	case rpc.RemoteUpdateOff:
+		return "the agent opted out of restart requests with CROW_AGENT_REMOTE_UPDATE=off"
+	case rpc.RemoteUpdateDefault:
+		return "the agent follows the server default, set CROW_AGENT_REMOTE_UPDATE_DEFAULT=restart on the server or CROW_AGENT_REMOTE_UPDATE=restart on the agent to allow restarts"
+	default:
+		return "the agent does not accept restart requests, set CROW_AGENT_REMOTE_UPDATE=restart on the agent to allow them"
+	}
 }
 
 type PostAgentRestartsOutput struct {
@@ -509,7 +523,8 @@ func PostAgentRestarts(ctx context.Context, _ *struct{}) (*PostAgentRestartsOutp
 	out := &PostAgentRestartsOutput{}
 	serverVersion := version.String()
 	for _, agent := range agents {
-		if agent.Retired || agent.RemoteUpdate != rpc.RemoteUpdateRestart || agent.RestartRequested || agent.RestartQueued ||
+		if agent.Retired || !agentrestart.AcceptsRestart(agent, server.Config.Agent.RestartByDefault) ||
+			agent.RestartRequested || agent.RestartQueued ||
 			!agentrestart.ReleaseDiffers(agent, serverVersion) {
 			continue
 		}
@@ -541,11 +556,12 @@ func DeleteAgent(ctx context.Context, input *DeleteAgentInput) (*struct{}, error
 		}
 	}
 
-	server.Config.Services.Queue.KickAgentWorkers(agent.ID)
-
 	if err = _store.AgentDelete(agent); err != nil {
 		return nil, huma.Error500InternalServerError("Error deleting agent", err)
 	}
+	// Kick the waiting polls only once the agent is gone, so a poll it opens
+	// again cannot find it.
+	server.Config.Services.Queue.KickAgentWorkers(agent.ID)
 	return nil, nil
 }
 
@@ -642,12 +658,12 @@ func PatchOrgAgent(ctx context.Context, input *PatchOrgAgentInput) (*PatchAgentO
 	if input.Body.Priority >= 0 {
 		agent.Priority = input.Body.Priority
 	}
-	if agent.NoSchedule {
-		server.Config.Services.Queue.KickAgentWorkers(agent.ID)
-	}
-
 	if err := _store.AgentUpdate(agent); err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
+	}
+	// Kick the waiting polls only once the drain is stored, see PatchAgent.
+	if agent.NoSchedule {
+		server.Config.Services.Queue.KickAgentWorkers(agent.ID)
 	}
 
 	return &PatchAgentOutput{Body: agent}, nil
@@ -692,11 +708,11 @@ func DeleteOrgAgent(ctx context.Context, input *DeleteOrgAgentInput) (*struct{},
 		return nil, nil
 	}
 
-	server.Config.Services.Queue.KickAgentWorkers(agent.ID)
-
 	if err := _store.AgentDelete(agent); err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
+	// Kick the waiting polls only once the agent is gone, see DeleteAgent.
+	server.Config.Services.Queue.KickAgentWorkers(agent.ID)
 
 	return nil, nil
 }

@@ -164,10 +164,11 @@ func run(ctx context.Context, c *cli.Command) error {
 	serviceWaitingGroup.Go(func() error {
 		log.Info().Str("policy", string(server.Config.Agent.AutoRestart)).Msg("starting agent restart rollout ...")
 		agentrestart.Run(ctx, _store, lock.NewService(_store, server.Config.Server.InstanceID), c.Duration("cron-lock-ttl"), agentrestart.Config{
-			Policy:        server.Config.Agent.AutoRestart,
-			MaxParallel:   server.Config.Agent.AutoRestartMaxParallel,
-			ServerVersion: version.String(),
-			Kick:          server.Config.Services.Queue.KickAgentWorkers,
+			Policy:           server.Config.Agent.AutoRestart,
+			RestartByDefault: server.Config.Agent.RestartByDefault,
+			MaxParallel:      server.Config.Agent.AutoRestartMaxParallel,
+			ServerVersion:    version.String(),
+			Kick:             server.Config.Services.Queue.KickAgentWorkers,
 		})
 		log.Info().Msg("agent restart rollout stopped")
 		return nil

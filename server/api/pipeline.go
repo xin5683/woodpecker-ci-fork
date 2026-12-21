@@ -1334,6 +1334,7 @@ func PostPipeline(ctx context.Context, input *PostPipelineInput) (*PostPipelineO
 		}
 	}
 
+	newDeploy := false
 	if pl.Event == model.EventDeploy {
 		// Check permission first, so a caller who may not deploy learns
 		// nothing about the pipeline from the errors below.
@@ -1353,6 +1354,7 @@ func PostPipeline(ctx context.Context, input *PostPipelineInput) (*PostPipelineO
 				return nil, huma.Error409Conflict(fmt.Sprintf("only successful pipelines can be deployed, pipeline #%d is %s", pl.Number, pl.Status))
 			}
 			pl.DeployTo = input.DeployTo
+			newDeploy = true
 		}
 	}
 
@@ -1375,6 +1377,18 @@ func PostPipeline(ctx context.Context, input *PostPipelineInput) (*PostPipelineO
 				return nil, huma.Error400BadRequest(fmt.Sprintf("invalid parameter %q: keys with the CROW_ prefix are reserved", key))
 			}
 			envs[key] = val[0]
+		}
+	}
+
+	// A new deployment has to reach a workflow and satisfy the variables the
+	// config files declare, rather than start a pipeline that filters out.
+	if newDeploy {
+		workflows, err := loadDeployWorkflows(_store, repo, pl)
+		if err != nil {
+			return nil, err
+		}
+		if err := validateDeploy(workflows, repo, pl, pl.DeployTo, pl.DeployTask, envs); err != nil {
+			return nil, err
 		}
 	}
 

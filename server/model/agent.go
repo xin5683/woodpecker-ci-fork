@@ -60,11 +60,16 @@ type Agent struct {
 	// zero for backends that cannot determine them (e.g. Kubernetes).
 	HostCPUs int32 `json:"host_cpus" bun:"host_cpus"`
 	HostMem  int64 `json:"host_mem"  bun:"host_mem"`
+	// HostCPUModel is the model name of that machine's CPU, empty when the
+	// backend cannot determine it.
+	HostCPUModel string `json:"host_cpu_model" bun:"host_cpu_model,type:varchar(255)"`
 	// ProtocolVersion is the agent protocol version reported on registration.
 	// Zero means the agent has not registered since the server started recording it.
 	ProtocolVersion int32 `json:"protocol_version" bun:"protocol_version"`
-	// RemoteUpdate is how the agent reacts to a restart request, "restart" or
-	// empty when it ignores them. Reported by the agent on registration.
+	// RemoteUpdate is how the agent reacts to a restart request: "restart",
+	// "off", or "default" to follow the server's CROW_AGENT_REMOTE_UPDATE_DEFAULT.
+	// Empty for agents that predate the default and ignore restart requests.
+	// Reported by the agent on registration.
 	RemoteUpdate string `json:"remote_update" bun:"remote_update,type:varchar(20)"`
 	// RestartRequested makes the server stop handing the agent work and ask it
 	// to exit once idle. Cleared when the agent registers again. Written only

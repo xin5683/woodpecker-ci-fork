@@ -129,7 +129,12 @@ type DatabaseQueue struct {
 	// deferrals tracks the tasks left for those agents.
 	agentFilter AgentFilterFn
 	deferrals   deferralTracker
+
+	// waitPollInterval overrides how often Wait polls the DB and L1 cache.
+	waitPollInterval time.Duration
 }
+
+var defaultWaitPollInterval = 500 * time.Millisecond
 
 // approvalGate captures the per-task approval cache entry.
 type approvalGate struct {
@@ -473,11 +478,16 @@ func (q *DatabaseQueue) EvictAtOnce(ctx context.Context, taskIDs []string) error
 func (q *DatabaseQueue) Wait(ctx context.Context, taskID string) error {
 	log.Info().Str("taskID", taskID).Msg("Wait() called — monitoring for task completion or cancellation")
 
+	pollInterval := q.waitPollInterval
+	if pollInterval <= 0 {
+		pollInterval = defaultWaitPollInterval
+	}
+
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(500 * time.Millisecond):
+		case <-time.After(pollInterval):
 			// L1 cache check (same-instance cancel)
 			q.cancelledTasksMu.RLock()
 			if cancelErr, wasCancelled := q.cancelledTasks[taskID]; wasCancelled {

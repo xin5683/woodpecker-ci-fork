@@ -70,7 +70,7 @@ func TestBlockOnApprovalSetsDeadlineFromNow(t *testing.T) {
 	}
 
 	s.On("WorkflowLoad", int64(42)).Return(wf, nil)
-	s.On("WorkflowUpdate", mock.MatchedBy(func(w *model.Workflow) bool {
+	s.On("WorkflowUpdateApproval", mock.MatchedBy(func(w *model.Workflow) bool {
 		return w.State == model.StatusBlocked &&
 			w.ApprovalState == model.ApprovalPending &&
 			w.ApprovalDeadline > time.Now().Add(59*time.Minute).Unix() &&
@@ -107,7 +107,7 @@ func TestBlockOnApprovalUsesDefaultWhenWorkflowHasZero(t *testing.T) {
 	}
 
 	s.On("WorkflowLoad", int64(42)).Return(wf, nil)
-	s.On("WorkflowUpdate", mock.MatchedBy(func(w *model.Workflow) bool {
+	s.On("WorkflowUpdateApproval", mock.MatchedBy(func(w *model.Workflow) bool {
 		want := time.Now().Add(24 * time.Hour).Unix()
 		return w.ApprovalDeadline >= want-5 && w.ApprovalDeadline <= want+5
 	})).Return(nil)
@@ -142,7 +142,7 @@ func TestApproveWorkflowTransitionsAndUnblocks(t *testing.T) {
 	}
 
 	s.On("WorkflowLoad", int64(42)).Return(wf, nil)
-	s.On("WorkflowUpdate", mock.MatchedBy(func(w *model.Workflow) bool {
+	s.On("WorkflowUpdateApproval", mock.MatchedBy(func(w *model.Workflow) bool {
 		return w.State == model.StatusPending && w.ApprovalState == model.ApprovalApproved
 	})).Return(nil)
 	s.On("WorkflowApprovalEventCreate", mock.MatchedBy(func(e *model.WorkflowApprovalEvent) bool {
@@ -159,7 +159,7 @@ func TestApproveWorkflowTransitionsAndUnblocks(t *testing.T) {
 	s.On("GetPipeline", int64(99)).Return(pl, nil)
 	s.On("GetRepo", int64(1)).Return(repo, nil)
 	s.On("WorkflowGetTree", pl).Return([]*model.Workflow{wf}, nil)
-	s.On("UpdatePipeline", mock.MatchedBy(func(p *model.Pipeline) bool {
+	s.On("UpdatePipelineApprovalStatus", mock.MatchedBy(func(p *model.Pipeline) bool {
 		return p.ID == 99
 	})).Return(nil)
 
@@ -200,7 +200,7 @@ func TestDeclineWorkflowMarksDeclined(t *testing.T) {
 	}
 
 	s.On("WorkflowLoad", int64(42)).Return(wf, nil)
-	s.On("WorkflowUpdate", mock.MatchedBy(func(w *model.Workflow) bool {
+	s.On("WorkflowUpdateApproval", mock.MatchedBy(func(w *model.Workflow) bool {
 		return w.State == model.StatusDeclined && w.ApprovalState == model.ApprovalDeclined
 	})).Return(nil)
 	// Declined gate has no children in this fixture — skipDeclinedWorkflowSteps
@@ -220,7 +220,7 @@ func TestDeclineWorkflowMarksDeclined(t *testing.T) {
 	// refreshAndPublishPipeline picks up the now-declined gate and rolls the
 	// pipeline status to Declined.
 	s.On("GetRepo", int64(1)).Return(repo, nil)
-	s.On("UpdatePipeline", mock.MatchedBy(func(p *model.Pipeline) bool {
+	s.On("UpdatePipelineApprovalStatus", mock.MatchedBy(func(p *model.Pipeline) bool {
 		return p.ID == 99 && p.Status == model.StatusDeclined
 	})).Return(nil)
 
@@ -249,7 +249,7 @@ func TestDeclineWorkflowEvictsWhenAuditInsertFails(t *testing.T) {
 	}
 
 	s.On("WorkflowLoad", int64(42)).Return(wf, nil)
-	s.On("WorkflowUpdate", mock.Anything).Return(nil)
+	s.On("WorkflowUpdateApproval", mock.Anything).Return(nil)
 	s.On("StepListFromWorkflowFind", wf).Return([]*model.Step{}, nil)
 	s.On("WorkflowApprovalEventCreate", mock.Anything).Return(errors.New("audit table gone"))
 	q.On("SetApprovalState", mock.Anything, "42", model.ApprovalDeclined).Return(nil)
@@ -259,7 +259,7 @@ func TestDeclineWorkflowEvictsWhenAuditInsertFails(t *testing.T) {
 	s.On("WorkflowGetTree", pipeline).Return([]*model.Workflow{wf}, nil)
 	s.On("TaskListPending").Return([]*model.Task{}, nil)
 	s.On("GetRepo", int64(1)).Return(repo, nil)
-	s.On("UpdatePipeline", mock.Anything).Return(nil)
+	s.On("UpdatePipelineApprovalStatus", mock.Anything).Return(nil)
 
 	_, cleanup := withApprovalPublishServices(t, repo)
 	defer cleanup()

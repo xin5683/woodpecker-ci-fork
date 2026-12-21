@@ -110,8 +110,6 @@ func TestEncodedRegistryAddressReachesHandler(t *testing.T) {
 	t.Cleanup(func() { server.Config.Services.Manager = prev })
 
 	e := newGuardEngine(t, &model.User{ID: 1, Login: "admin", Admin: true})
-	// Load sets this so an encoded "/" stays inside one path segment.
-	e.UseRawPath = true
 	w := httptest.NewRecorder()
 	e.ServeHTTP(w, httptest.NewRequest(http.MethodDelete, "/api/v1/registries/rg.fr-par.scw.cloud%2Fgudjam", nil))
 	assert.Equal(t, http.StatusNoContent, w.Code, w.Body.String())

@@ -151,10 +151,11 @@ func (e *podman) Load(ctx context.Context) (*backend.BackendInfo, error) {
 	log.Warn().Msg("the Podman backend is EXPERIMENTAL — behavior may change in future releases")
 
 	return &backend.BackendInfo{
-		Platform: info.Host.OS + "/" + normalizeArchType(info.Host.Arch),
-		HostCPUs: int32(info.Host.CPUs), //nolint:gosec // core count never overflows int32
-		HostMem:  info.Host.MemTotal,
-		HostName: info.Host.Hostname,
+		Platform:     info.Host.OS + "/" + normalizeArchType(info.Host.Arch),
+		HostCPUs:     int32(info.Host.CPUs), //nolint:gosec // core count never overflows int32
+		HostMem:      info.Host.MemTotal,
+		HostName:     info.Host.Hostname,
+		HostCPUModel: common.EngineCPUModel(podmanHost),
 	}, nil
 }
 

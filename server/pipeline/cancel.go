@@ -53,7 +53,9 @@ func Cancel(ctx context.Context, _forge forge.Forge, store store.Store, repo *mo
 		}
 		// A workflow behind an approval gate of a started pipeline waits in
 		// the queue. A pipeline that is blocked as a whole was never queued.
-		if workflow.State == model.StatusBlocked && pipeline.Status != model.StatusBlocked {
+		// The pipeline reads as blocked in both cases once a gate is reached,
+		// so the gate of the workflow itself decides: see waitsAtGate.
+		if waitsAtGate(workflow) || (workflow.State == model.StatusBlocked && pipeline.Status != model.StatusBlocked) {
 			stepsToEvict = append(stepsToEvict, fmt.Sprint(workflow.ID))
 		}
 	}
@@ -73,15 +75,28 @@ func Cancel(ctx context.Context, _forge forge.Forge, store store.Store, repo *mo
 	}
 
 	// Update the DB status for each workflow and its steps. Pending work, and
-	// work still waiting for approval, is marked skipped; running work is marked killed immediately rather than
-	// waiting for the agent to ack the cancel signal. Marking running workflows
+	// work still waiting for approval, is marked skipped; running work is
+	// marked killed immediately rather than waiting for the agent to ack the
+	// cancel signal. Marking running workflows
 	// killed here makes a canceled/superseded pipeline deterministically
 	// resolve to StatusKilled: otherwise the agent's Done report (which carries
 	// the cancel error) can race the step's killed-exit update and flip the
 	// workflow to StatusFailure, wrongly triggering a failure notification.
+	//
+	// Work that waits for approval is marked skipped like pending work: the
+	// pipeline is killed, so nobody can approve it any more, and nothing of it
+	// may read as still waiting. That is every workflow and step of a pipeline
+	// that waits as a whole, and a workflow that waits at a gate of its own.
 	for _, workflow := range workflows {
 		switch workflow.State {
 		case model.StatusPending, model.StatusBlocked:
+			if waitsAtGate(workflow) {
+				// The gate is closed with the workflow, as undecided as that
+				// of a workflow that is canceled before it gets to its gate:
+				// an approval would otherwise start a workflow of a pipeline
+				// that was canceled.
+				workflow.ApprovalState = model.ApprovalNone
+			}
 			if _, err = UpdateWorkflowToStatusSkipped(store, *workflow); err != nil {
 				log.Error().Err(err).Msgf("cannot update workflow with id %d state", workflow.ID)
 			}
@@ -118,6 +133,14 @@ func Cancel(ctx context.Context, _forge forge.Forge, store store.Store, repo *mo
 	publishToTopic(killedPipeline, repo)
 
 	return nil
+}
+
+// waitsAtGate reports whether a workflow waits at an approval gate of its
+// own: see BlockOnApproval. Its task is in the queue, held back until the
+// gate is decided. Nothing of a pipeline that waits for approval as a whole
+// was queued.
+func waitsAtGate(workflow *model.Workflow) bool {
+	return workflow.State == model.StatusBlocked && workflow.ApprovalState == model.ApprovalPending
 }
 
 func cancelPreviousPipelines(

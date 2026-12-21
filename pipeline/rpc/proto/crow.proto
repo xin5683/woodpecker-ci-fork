@@ -149,6 +149,8 @@ message AgentInfo {
   string remote_update = 13;
   // resource budget shared with the other agents on the same host, unset for agents predating protocol 22
   HostCapacity host_capacity = 14;
+  // model name of the CPU of the machine running the workloads, empty when unknown
+  string host_cpu_model = 15;
 }
 
 // HostCapacity is the resource budget of the host the agent runs its workloads on,

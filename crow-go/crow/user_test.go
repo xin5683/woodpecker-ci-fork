@@ -373,3 +373,37 @@ func TestClient_UserPatchRoles(t *testing.T) {
 		})
 	}
 }
+
+func TestClient_UserPostForgeAccount(t *testing.T) {
+	tests := []struct {
+		name  string
+		input *User
+		want  []string
+	}{
+		{"forge account is sent", &User{Login: "u", ForgeID: 2, ForgeRemoteID: "42"}, []string{`"forge_id":2`, `"forge_remote_id":"42"`}},
+		{"unset forge account is omitted", &User{Login: "u"}, nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var body string
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				b, err := io.ReadAll(r.Body)
+				assert.NoError(t, err)
+				body = string(b)
+				_, err = fmt.Fprint(w, `{"id":1,"login":"u"}`)
+				assert.NoError(t, err)
+			}))
+			defer ts.Close()
+
+			_, err := NewClient(ts.URL, http.DefaultClient).UserPost(tt.input)
+			assert.NoError(t, err)
+			if tt.want == nil {
+				assert.NotContains(t, body, "forge")
+			}
+			for _, want := range tt.want {
+				assert.Contains(t, body, want)
+			}
+		})
+	}
+}

@@ -65,7 +65,7 @@ type fifo struct {
 
 // processTimeInterval is the time till the queue rearranges things,
 // as the agent pull in 10 milliseconds we should also give them work asap.
-const processTimeInterval = 100 * time.Millisecond
+var processTimeInterval = 100 * time.Millisecond
 
 // adoptionGracePeriod is the time to wait for an agent to reclaim an orphaned task
 // before canceling it as a zombie. This should be long enough for an agent to restart

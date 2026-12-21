@@ -283,6 +283,33 @@ export interface ManualWorkflow {
   variables?: ManualVariable[];
 }
 
+// A workflow that runs on a deployment, from GET /repos/:id/pipelines/:number/deploy
+export interface DeployWorkflow {
+  name: string;
+  variables?: ManualVariable[];
+  // Set when the workflow waits for an approval gate.
+  approval?: DeployApproval;
+}
+
+// Without users and teams, anyone with push access may approve.
+export interface DeployApproval {
+  users?: string[];
+  teams?: string[];
+  timeout?: string;
+}
+
+// Response from GET /repos/:id/pipelines/:number/deploy
+export interface DeployOptions {
+  // Deploy targets named literally in `when.environment`.
+  environments: string[];
+  // Glob patterns from `when.environment`.
+  environment_patterns?: string[];
+  // A workflow runs on a deployment to any target.
+  any_environment: boolean;
+  tasks: string[];
+  workflows: DeployWorkflow[];
+}
+
 // Response from GET /repos/:id/configs?filter=manual
 export interface ManualWorkflowsResponse {
   workflows: ManualWorkflow[];

@@ -191,10 +191,11 @@ func newDatabaseQueue(t *testing.T, s store.Store, instanceID string) queue.Queu
 	locks := lock.NewService(s, instanceID)
 	t.Cleanup(func() { _ = locks.Close() })
 	q, err := queue.New(t.Context(), queue.Config{
-		Backend:     queue.TypeDatabase,
-		Store:       s,
-		LockService: locks,
-		InstanceID:  instanceID,
+		Backend:          queue.TypeDatabase,
+		Store:            s,
+		LockService:      locks,
+		InstanceID:       instanceID,
+		WaitPollInterval: 5 * time.Millisecond,
 	})
 	require.NoError(t, err)
 	return q

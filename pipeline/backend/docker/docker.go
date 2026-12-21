@@ -50,6 +50,8 @@ type docker struct {
 	cgroupParent atomic.Pointer[string]
 	// ledgerProbe caches the usage ledger probe container, see WriteLedger.
 	ledgerProbe atomic.Pointer[ledgerProbe]
+	// pullRetryBaseDelay overrides the base backoff between image pull retries in tests.
+	pullRetryBaseDelay time.Duration
 }
 
 // SetCgroupParent places containers created from now on under the parent
@@ -200,10 +202,11 @@ func (e *docker) Load(ctx context.Context) (*backend.BackendInfo, error) {
 	}
 
 	return &backend.BackendInfo{
-		Platform: e.info.OSType + "/" + normalizeArchType(e.info.Architecture),
-		HostCPUs: int32(e.info.NCPU), //nolint:gosec // core count never overflows int32
-		HostMem:  e.info.MemTotal,
-		HostName: e.info.Name,
+		Platform:     e.info.OSType + "/" + normalizeArchType(e.info.Architecture),
+		HostCPUs:     int32(e.info.NCPU), //nolint:gosec // core count never overflows int32
+		HostMem:      e.info.MemTotal,
+		HostName:     e.info.Name,
+		HostCPUModel: common.EngineCPUModel(cl.DaemonHost()),
 	}, nil
 }
 

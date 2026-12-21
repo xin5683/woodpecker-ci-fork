@@ -46,7 +46,11 @@ func (e *docker) pullImage(ctx context.Context, image string, opts client.ImageP
 		if attempt == imagePullAttempts || !retryablePullError(err) {
 			return wrapped
 		}
-		delay := time.Duration(attempt) * time.Second
+		baseDelay := e.pullRetryBaseDelay
+		if baseDelay <= 0 {
+			baseDelay = time.Second
+		}
+		delay := time.Duration(attempt) * baseDelay
 		log.Warn().Err(err).Str("image", image).Int("attempt", attempt).Dur("retry_in", delay).Msg("image pull failed; retrying")
 		backend.ReportStepProgress(ctx, fmt.Sprintf("Retrying image pull (attempt %d/%d)", attempt+1, imagePullAttempts))
 		timer := time.NewTimer(delay)

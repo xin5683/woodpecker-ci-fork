@@ -34,7 +34,7 @@ type LogEntry struct {
 	StepID  int64        `json:"step_id"  bun:"step_id,unique:log_entries_step_id_line"`
 	Time    int64        `json:"time"     bun:"time"`
 	Line    int          `json:"line"     bun:"line,unique:log_entries_step_id_line"`
-	Data    []byte       `json:"data"     bun:"data,type:bytea"`
+	Data    []byte       `json:"data"     bun:"data"`
 	Created int64        `json:"-"        bun:",nullzero"`
 	Type    LogEntryType `json:"type"     bun:"type"`
 } //	@name	LogEntry

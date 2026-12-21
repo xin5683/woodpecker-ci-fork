@@ -261,11 +261,7 @@ func run(ctx context.Context, c *cli.Command, backends []types.Backend) error {
 	authConn, err := grpc.NewClient(
 		c.String("server"),
 		transport,
-		grpc.WithKeepaliveParams(keepalive.ClientParameters{
-			Time:                c.Duration("grpc-keepalive-time"),
-			Timeout:             c.Duration("grpc-keepalive-timeout"),
-			PermitWithoutStream: true,
-		}),
+		grpc.WithKeepaliveParams(keepaliveParams(c)),
 	)
 	if err != nil {
 		return fmt.Errorf("could not create new gRPC 'channel' for authentication: %w", err)
@@ -286,11 +282,7 @@ func run(ctx context.Context, c *cli.Command, backends []types.Backend) error {
 	conn, err := grpc.NewClient(
 		c.String("server"),
 		transport,
-		grpc.WithKeepaliveParams(keepalive.ClientParameters{
-			Time:                c.Duration("grpc-keepalive-time"),
-			Timeout:             c.Duration("grpc-keepalive-timeout"),
-			PermitWithoutStream: true,
-		}),
+		grpc.WithKeepaliveParams(keepaliveParams(c)),
 		grpc.WithUnaryInterceptor(authInterceptor.Unary()),
 		grpc.WithStreamInterceptor(authInterceptor.Stream()),
 	)
@@ -447,6 +439,7 @@ func run(ctx context.Context, c *cli.Command, backends []types.Backend) error {
 		LimitCPUQuota:   limitCPUQuota,
 		HostCPUs:        engInfo.HostCPUs,
 		HostMem:         engInfo.HostMem,
+		HostCPUModel:    engInfo.HostCPUModel,
 		HostCapacity:    hostCapacity.get(),
 	})
 	if err != nil {
@@ -491,6 +484,7 @@ func run(ctx context.Context, c *cli.Command, backends []types.Backend) error {
 			LimitCPUQuota:   limitCPUQuota,
 			HostCPUs:        engInfo.HostCPUs,
 			HostMem:         engInfo.HostMem,
+			HostCPUModel:    engInfo.HostCPUModel,
 			HostCapacity:    hostCapacity.get(),
 		})
 		if err != nil {
@@ -1349,4 +1343,14 @@ func discoverAndAdoptWorkflows(ctx context.Context, client rpc.Peer, backendEngi
 	}
 
 	return adopted
+}
+
+// keepaliveParams reads the agent's keepalive flags. Without client pings, a
+// connection dropped without a reset hangs until the kernel gives up on it.
+func keepaliveParams(c *cli.Command) keepalive.ClientParameters {
+	return keepalive.ClientParameters{
+		Time:                c.Duration("keepalive-time"),
+		Timeout:             c.Duration("keepalive-timeout"),
+		PermitWithoutStream: true,
+	}
 }

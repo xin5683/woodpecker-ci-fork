@@ -73,14 +73,22 @@ describe('agentDetailInfo', () => {
     expect(local).not.toContain('admin.settings.agents.host_mem');
     expect(local).not.toContain('admin.settings.agents.priority_label');
     expect(local).not.toContain('admin.settings.agents.build_date');
+    expect(local).not.toContain('admin.settings.agents.host_cpu_model');
 
-    const docker = mountInfo({ host_mem: 1024, host_cpus: 8, priority: 2, build_date: '2026-10-30' })
+    const docker = mountInfo({
+      host_mem: 1024,
+      host_cpus: 8,
+      host_cpu_model: 'AMD EPYC 7763 64-Core Processor',
+      priority: 2,
+      build_date: '2026-10-30',
+    })
       .get('[data-testid="agent-facts"]')
       .text();
     expect(docker).toContain('admin.settings.agents.limit_mem');
     expect(docker).toContain('admin.settings.agents.host_mem');
     expect(docker).toContain('admin.settings.agents.priority_label');
     expect(docker).toContain('2026-10-30');
+    expect(docker).toContain('AMD EPYC 7763 64-Core Processor');
   });
 
   it('shows the scope as global or as links to the organizations', () => {

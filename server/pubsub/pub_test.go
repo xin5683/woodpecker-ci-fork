@@ -18,39 +18,39 @@ import (
 	"context"
 	"sync"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	"github.com/stretchr/testify/assert"
 )
 
 func TestPubsub(t *testing.T) {
-	var (
-		wg sync.WaitGroup
+	synctest.Test(t, func(t *testing.T) {
+		var (
+			wg sync.WaitGroup
 
-		testMessage = Message{
-			Data: []byte("test"),
-		}
-	)
+			testMessage = Message{
+				Data: []byte("test"),
+			}
+		)
 
-	ctx, cancel := context.WithCancelCause(
-		t.Context(),
-	)
+		ctx, cancel := context.WithCancelCause(t.Context())
 
-	broker := New()
-	go func() {
-		broker.Subscribe(ctx, func(message Message) { assert.Equal(t, testMessage, message); wg.Done() })
-	}()
-	go func() {
-		broker.Subscribe(ctx, func(_ Message) { wg.Done() })
-	}()
+		broker := New()
+		go func() {
+			broker.Subscribe(ctx, func(message Message) { assert.Equal(t, testMessage, message); wg.Done() })
+		}()
+		go func() {
+			broker.Subscribe(ctx, func(_ Message) { wg.Done() })
+		}()
 
-	<-time.After(500 * time.Millisecond)
+		synctest.Wait()
 
-	wg.Add(2)
-	go func() {
-		broker.Publish(testMessage)
-	}()
+		wg.Add(2)
+		go func() {
+			broker.Publish(testMessage)
+		}()
 
-	wg.Wait()
-	cancel(nil)
+		wg.Wait()
+		cancel(nil)
+	})
 }

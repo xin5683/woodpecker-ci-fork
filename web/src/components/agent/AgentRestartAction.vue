@@ -11,7 +11,7 @@
       <Icon v-if="isLoading" name="loading" class="h-4 w-4 animate-spin" />
       {{ $t('admin.settings.agents.restart.cancel') }}
     </Button>
-    <span v-else :title="acceptsRestart ? undefined : $t('admin.settings.agents.restart.not_accepted')">
+    <span v-else :title="acceptsRestart ? undefined : notAcceptedHint">
       <Button
         variant="outline"
         size="sm"
@@ -61,9 +61,11 @@ import {
 } from '~/components/ui/alert-dialog';
 import { Button } from '~/components/ui/button';
 import useApiClient from '~/compositions/useApiClient';
+import useConfig from '~/compositions/useConfig';
 import { useAsyncAction } from '~/compositions/useAsyncAction';
 import useNotifications from '~/compositions/useNotifications';
 import { announce } from '~/lib/announce';
+import { agentAcceptsRestart } from '~/lib/agent-utils';
 import type { Agent } from '~/lib/api/types';
 
 const props = defineProps<{
@@ -79,7 +81,15 @@ const notifications = useNotifications();
 const { t } = useI18n();
 
 const confirmOpen = ref(false);
-const acceptsRestart = computed(() => props.agent.remote_update === 'restart');
+const config = useConfig();
+const acceptsRestart = computed(() =>
+  agentAcceptsRestart(props.agent, config.agentAutoRestart?.restart_by_default === true),
+);
+const notAcceptedHint = computed(() => {
+  if (props.agent.remote_update === 'off') return t('admin.settings.agents.restart.opted_out');
+  if (props.agent.remote_update === 'default') return t('admin.settings.agents.restart.server_default_off');
+  return t('admin.settings.agents.restart.not_accepted');
+});
 
 function notifyError(err: unknown) {
   notifications.notify({

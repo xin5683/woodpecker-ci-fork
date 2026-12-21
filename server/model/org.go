@@ -21,8 +21,8 @@ type Org struct {
 	bun.BaseModel `bun:"table:orgs"`
 
 	ID      int64  `json:"id,omitempty"       bun:"id,pk,autoincrement"`
-	ForgeID int64  `json:"forge_id,omitempty" bun:"forge_id,unique:s"`
-	Name    string `json:"name"               bun:"name,unique:s"`
+	ForgeID int64  `json:"forge_id,omitempty" bun:"forge_id,unique:org_forge_name"`
+	Name    string `json:"name"               bun:"name,unique:org_forge_name"`
 	IsUser  bool   `json:"is_user"            bun:"is_user"`
 	// if name lookup has to check for membership or not
 	Private bool `json:"-"                    bun:"private"`

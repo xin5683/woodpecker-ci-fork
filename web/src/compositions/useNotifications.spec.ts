@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'vue-sonner';
 
 import { ToastAlert } from '~/components/ui/toast';
@@ -18,12 +18,24 @@ function shownToasts() {
 
 // Dismissals reach subscribers on the next animation frame.
 async function settle() {
-  await new Promise((resolve) => {
-    setTimeout(resolve, 50);
-  });
+  await vi.advanceTimersByTimeAsync(50);
 }
 
+beforeAll(() => {
+  vi.useFakeTimers();
+});
+
+afterAll(() => {
+  vi.useRealTimers();
+});
+
 describe('notify', () => {
+  beforeEach(() => {
+    // Advance past SAME_FAILURE_MS so a detailed error in an earlier test never
+    // suppresses a bare error in the next test.
+    vi.advanceTimersByTime(200);
+  });
+
   afterEach(async () => {
     dismissAllToasts();
     await settle();
@@ -102,6 +114,10 @@ describe('notify', () => {
 });
 
 describe('toastAlert', () => {
+  beforeEach(() => {
+    vi.advanceTimersByTime(200);
+  });
+
   afterEach(async () => {
     dismissAllToasts();
     await settle();

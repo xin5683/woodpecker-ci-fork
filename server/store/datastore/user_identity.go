@@ -42,15 +42,23 @@ func (s storage) UserCreateWithIdentity(user *model.User, identity *model.UserId
 	// Serializable isolation would also prevent this, but there unrelated
 	// concurrent registrations abort each other. A transaction can still
 	// deadlock with other writers, so those aborts are retried.
+	return s.registerUser(func(ctx context.Context, tx bun.Tx) error {
+		// A rolled-back attempt may have set IDs that no longer exist.
+		user.ID, user.OrgID = 0, 0
+		identity.ID, identity.UserID = 0, 0
+		return insertUserWithIdentity(ctx, tx, user, identity)
+	})
+}
+
+// registerUser runs insert in a transaction that holds the registration lock,
+// and retries it when it conflicted with a concurrent transaction.
+func (s storage) registerUser(insert func(context.Context, bun.Tx) error) error {
 	var err error
 	for attempt := range maxTxAttempts {
 		if attempt > 0 {
 			time.Sleep(time.Duration(attempt) * txRetryDelay)
 		}
-		// A rolled-back attempt may have set IDs that no longer exist.
-		user.ID, user.OrgID = 0, 0
-		identity.ID, identity.UserID = 0, 0
-		err = s.userCreateWithIdentity(user, identity)
+		err = s.runRegistrationTx(insert)
 		if !isTxConflict(err) {
 			return err
 		}
@@ -86,12 +94,8 @@ func isTxConflict(err error) bool {
 	return false
 }
 
-func (s storage) userCreateWithIdentity(user *model.User, identity *model.UserIdentity) error {
+func (s storage) runRegistrationTx(insert func(context.Context, bun.Tx) error) error {
 	ctx := context.Background()
-	insert := func(ctx context.Context, tx bun.Tx) error {
-		return insertUserWithIdentity(ctx, tx, user, identity)
-	}
-
 	switch s.driver {
 	case DriverPostgres:
 		return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
@@ -188,4 +192,54 @@ func (s storage) UserIdentityUpdate(identity *model.UserIdentity) error {
 
 func (s storage) UserIdentityDelete(identity *model.UserIdentity) error {
 	return wrapDelete(s.db.NewDelete().Model((*model.UserIdentity)(nil)).Where("id = ?", identity.ID).Exec(context.Background()))
+}
+
+// UserCreateForForgeAccount creates a user an admin ties to the forge account
+// user.ForgeID and user.ForgeRemoteID name, without signing it in. The checks
+// and the insert run in one transaction under the registration lock, so two
+// concurrent requests cannot both claim the login or the forge account.
+//
+// The login is chosen by the admin and not forge-verified, so the user gets no
+// personal org here: an existing org of that name may belong to someone else.
+// The first sign-in creates or adopts the org by the forge login instead.
+//
+// It returns types.ErrNameTaken when another user has the login, compared
+// case-insensitively, and types.ErrForgeAccountTaken when the forge account
+// already belongs to a user.
+func (s storage) UserCreateForForgeAccount(user *model.User) error {
+	return s.registerUser(func(ctx context.Context, tx bun.Tx) error {
+		user.ID, user.OrgID = 0, 0
+
+		users, err := tx.NewSelect().Model((*model.User)(nil)).Where("LOWER(login) = ?", strings.ToLower(user.Login)).Count(ctx)
+		if err != nil {
+			return fmt.Errorf("failed to check login availability: %w", err)
+		}
+		if users > 0 {
+			return types.ErrNameTaken
+		}
+
+		linked, err := tx.NewSelect().Model((*model.UserForge)(nil)).
+			Where("forge_id = ?", user.ForgeID).
+			Where("forge_remote_id = ?", user.ForgeRemoteID).
+			Count(ctx)
+		if err != nil {
+			return fmt.Errorf("failed to check forge account: %w", err)
+		}
+		// Users who have not signed in since user_forges exists, or not at all,
+		// are only known by their `users` row.
+		legacy, err := s.forgeScope(tx.NewSelect().Model((*model.User)(nil)), user.ForgeID).
+			Where("forge_remote_id = ?", user.ForgeRemoteID).
+			Count(ctx)
+		if err != nil {
+			return fmt.Errorf("failed to check forge account: %w", err)
+		}
+		if linked > 0 || legacy > 0 {
+			return types.ErrForgeAccountTaken
+		}
+
+		if _, err := tx.NewInsert().Model(user).Exec(ctx); err != nil {
+			return fmt.Errorf("failed to create user: %w", err)
+		}
+		return nil
+	})
 }

@@ -70,7 +70,11 @@ func (c *AuthClient) Auth(ctx context.Context) (string, int64, error) {
 			Str("target", c.conn.Target()).
 			Msg("gRPC connection state before Auth RPC")
 
-		// If not connected, try to wait briefly for connection
+		// If not connected, kick off lazy dialing before waiting so an IDLE
+		// channel does not sit through connectionWaitTimeout doing nothing.
+		if state == connectivity.Idle {
+			c.conn.Connect()
+		}
 		if state != connectivity.Ready {
 			log.Trace().Msg("Connection not ready, waiting for state change...")
 			waitCtx, waitCancel := context.WithTimeout(ctx, connectionWaitTimeout)

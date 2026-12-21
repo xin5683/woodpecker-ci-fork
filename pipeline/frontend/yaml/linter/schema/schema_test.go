@@ -310,3 +310,22 @@ when:
 		})
 	}
 }
+
+func BenchmarkLintString(b *testing.B) {
+	const cfg = `when:
+  - event: push
+    branch: main
+steps:
+  test:
+    image: golang:1.27
+    commands:
+      - go test ./...
+`
+	b.ReportAllocs()
+	for b.Loop() {
+		errs, err := schema.LintString(cfg)
+		if err != nil || len(errs) > 0 {
+			b.Fatalf("unexpected lint error: %v (%v)", err, errs)
+		}
+	}
+}

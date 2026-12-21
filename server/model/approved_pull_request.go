@@ -20,8 +20,8 @@ type ApprovedPullRequest struct {
 	bun.BaseModel `bun:"table:approved_pull_requests"`
 
 	ID         int64  `json:"id"          bun:"id,pk,autoincrement"`
-	RepoID     int64  `json:"repo_id"     bun:"repo_id,unique:s"`
-	Ref        string `json:"ref"         bun:"ref,unique:s"`
+	RepoID     int64  `json:"repo_id"     bun:"repo_id,unique:approved_pr_repo_ref"`
+	Ref        string `json:"ref"         bun:"ref,unique:approved_pr_repo_ref"`
 	ApprovedBy string `json:"approved_by" bun:"approved_by"`
 	Created    int64  `json:"created"     bun:"created,notnull,default:0"`
 }

@@ -102,6 +102,8 @@ func Config(c *gin.Context) {
 		"agent_auto_restart": map[string]any{
 			"policy":       server.Config.Agent.AutoRestart,
 			"max_parallel": server.Config.Agent.AutoRestartMaxParallel,
+			// Agents that leave CROW_AGENT_REMOTE_UPDATE unset accept restarts only with this.
+			"restart_by_default": server.Config.Agent.RestartByDefault,
 		},
 	}
 

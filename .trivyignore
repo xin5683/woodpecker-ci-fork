@@ -1,0 +1,4 @@
+# Only registry/api/errcode and registry/api/v2 are used, via the podman libraries.
+# The fix (GHSA-685w-q87j-wqw3) is in the registry client, ships only in distribution/v3 and never in the v2 module.
+# Drop this entry once go.podman.io/image moves to github.com/distribution/distribution/v3.
+CVE-2026-85747

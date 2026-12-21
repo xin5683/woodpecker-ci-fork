@@ -7,8 +7,8 @@ import { Steps } from '@astrojs/starlight/components';
 
 Crow supports two distinct approval mechanisms:
 
-1. **Pipeline-level approval** — gates an entire pipeline before any workflow runs. Configured per repo via [Approval requirements](/dev/usage/repo-settings/#approval-requirements).
-2. **Workflow-level approval gates** — gates a single workflow in the middle of a pipeline. Configured per workflow in `.crow.yml`.
+1. **Pipeline-level approval**, set per repository under [Approval requirements](/dev/usage/repo-settings/#approval-requirements), gates an entire pipeline before any workflow runs.
+2. **Workflow-level approval gates**, set per workflow in `.crow.yml`, gate a single workflow in the middle of a pipeline.
 
 This page is about the second.
 
@@ -20,24 +20,30 @@ See [approval](/dev/usage/workflow-syntax/#approval) in the workflow syntax refe
 
 <Steps>
 1. The pipeline starts and runs all upstream workflows normally.
-2. When a gated workflow's upstream deps all finish successfully, the workflow goes to the **blocked** state. No agent slot is held while it waits.
-3. An authorized user approves or declines via the UI or CLI. If neither happens, the timeout sweeper auto-declines after the gate's configured timeout.
+2. When all upstream dependencies of a gated workflow finish successfully, the workflow waits in the **blocked** state without holding an agent slot.
+3. An authorized user approves or declines it in the UI or CLI, or the timeout sweeper declines it when the gate times out.
 4. On approve, the gated workflow runs.
-5. On decline (or timeout), the gated workflow is marked **declined**, all of its downstream workflows are marked **skipped**, and the pipeline finishes with a top-level **declined** status.
+5. On decline or timeout, Crow marks the gated workflow **declined** and every downstream workflow **skipped**, and the pipeline finishes as **declined**.
 </Steps>
 
-While a workflow waits at the gate, the overall pipeline status is **blocked**, not **success** — the pipeline is not done.
+While a workflow waits at the gate, the overall pipeline status is **blocked**, not **success**, because the pipeline isn't done.
 After a decline or timeout it rolls up to **declined**.
 The status precedence is `killed` > `declined` > `failure` > `blocked` > `running` > `success`, so a single blocked workflow surfaces as a blocked pipeline even when every other workflow has finished.
+
+Canceling a pipeline closes its gates.
+A workflow that waits at a gate is marked **skipped** with the rest of the pipeline and can no longer be approved or declined.
+The same happens when the repository setting that cancels previous pipelines cancels an older pipeline.
+Approve the gate before the next push to the branch, or approve the gate of the newer pipeline.
 
 ## Gating a specific step
 
 Crow gates at the **workflow** level, not the step level.
-You cannot put `approval:` on an individual step — the schema only accepts it at the top level of a workflow.
-A workflow is all-or-nothing once it starts; the gate sits in front of a workflow's steps, never between them.
+You cannot put `approval:` on an individual step, because the schema only accepts it at the top level of a workflow.
+A workflow is all-or-nothing once it starts.
+Crow checks the gate before the first step of a workflow, never between its steps.
 
 To gate a single step, split it into its own workflow.
-Put the free-running steps in one workflow, and put the step(s) you want behind the gate in a second workflow that `depends_on` the first and carries the `approval` block.
+Put the free-running steps in one workflow, and put the steps you want behind the gate in a second workflow that `depends_on` the first and carries the `approval` block.
 
 `.crow/01-ci.yaml` runs unguarded:
 
@@ -78,7 +84,7 @@ steps:
 :::caution
 The gated workflow starts in a **fresh workspace**.
 A separate workflow gets a separate volume, so anything the first workflow produced under the shared `/crow` directory is gone.
-Pass artifacts between workflows through a cache, an artifact registry, or an object store — not the `/crow` volume.
+Pass artifacts between workflows through a cache, an artifact registry, or an object store, not through the `/crow` volume.
 :::
 
 For a checkpoint in the middle of a sequence (approve after step A, before step B), split again into more workflows chained with `depends_on`.
@@ -105,9 +111,9 @@ See [pipeline workflow](/dev/usage/cli/#pipeline-workflow) in the CLI reference.
 
 Three environment variables control gate behaviour:
 
-- `CROW_APPROVAL_GATE_TIMEOUT_DEFAULT` (default `24h`) — applied when YAML omits `timeout`.
-- `CROW_APPROVAL_GATE_TIMEOUT_MAX` (default `168h`, 7d) — hard cap. YAML with a longer timeout fails lint.
-- `CROW_APPROVAL_GATE_SWEEP_INTERVAL` (default `30s`, minimum `5s`) — how often the timeout sweeper runs.
+- `CROW_APPROVAL_GATE_TIMEOUT_DEFAULT` (default `24h`) applies when the YAML omits `timeout`.
+- `CROW_APPROVAL_GATE_TIMEOUT_MAX` (default `168h`, 7d) sets a hard cap, and YAML with a longer timeout fails lint.
+- `CROW_APPROVAL_GATE_SWEEP_INTERVAL` (default `30s`, minimum `5s`) sets how often the timeout sweeper runs.
 
 See [Approval gates](/dev/configuration/server/#approval-gates) in the server configuration reference for details.
 
@@ -116,6 +122,6 @@ See [Approval gates](/dev/configuration/server/#approval-gates) in the server co
 |                  | Pipeline-level                       | Workflow-level                           |
 | ---------------- | ------------------------------------ | ---------------------------------------- |
 | Configured in    | Repo settings                        | `.crow.yml` per workflow                 |
-| Triggered by     | Forge events (e.g. PR from fork)     | `approval.required: true`                |
+| Triggered by     | Forge events, such as a fork PR      | `approval.required: true`                |
 | Approvers        | Anyone with push perm                | Configurable list + push perm fallback   |
 | Granularity      | Entire pipeline before anything runs | Single workflow mid-pipeline             |

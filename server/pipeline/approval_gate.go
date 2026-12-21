@@ -66,7 +66,10 @@ func BlockOnApproval(
 	wf.ApprovalState = model.ApprovalPending
 	wf.ApprovalDeadline = time.Now().Add(effective).Unix()
 
-	if err := s.WorkflowUpdate(wf); err != nil {
+	if err := s.WorkflowUpdateApproval(wf); err != nil {
+		if errors.Is(err, types.RecordNotExist) {
+			return nil
+		}
 		return fmt.Errorf("workflow %d update: %w", workflowID, err)
 	}
 	// Only this transition out of ApprovalNone announces the gate, so each
@@ -105,7 +108,10 @@ func ApproveWorkflow(
 
 	wf.State = model.StatusPending
 	wf.ApprovalState = model.ApprovalApproved
-	if err := s.WorkflowUpdate(wf); err != nil {
+	if err := s.WorkflowUpdateApproval(wf); err != nil {
+		if errors.Is(err, types.RecordNotExist) {
+			return ErrApprovalNotPending
+		}
 		return fmt.Errorf("workflow %d update: %w", workflowID, err)
 	}
 	ev := &model.WorkflowApprovalEvent{
@@ -178,7 +184,10 @@ func declineWorkflowInternal(
 
 	wf.State = model.StatusDeclined
 	wf.ApprovalState = newState
-	if err := s.WorkflowUpdate(wf); err != nil {
+	if err := s.WorkflowUpdateApproval(wf); err != nil {
+		if errors.Is(err, types.RecordNotExist) {
+			return ErrApprovalNotPending
+		}
 		return fmt.Errorf("workflow %d update: %w", workflowID, err)
 	}
 	// Skip the declined gate's own pending child steps. WorkflowLoad does not
@@ -296,6 +305,9 @@ func refreshAndPublishPipeline(ctx context.Context, s store.Store, pipelineID in
 			Msg("refresh and publish: load pipeline failed")
 		return
 	}
+	if pl.Status == model.StatusKilled {
+		return
+	}
 	repo, err := s.GetRepo(pl.RepoID)
 	if err != nil {
 		log.Error().Err(err).Int64("repo_id", pl.RepoID).
@@ -316,7 +328,10 @@ func refreshAndPublishPipeline(ctx context.Context, s store.Store, pipelineID in
 	newStatus := model.PipelineStatus(pl.Workflows)
 	if newStatus != pl.Status {
 		pl.Status = newStatus
-		if err := s.UpdatePipeline(pl); err != nil {
+		if err := s.UpdatePipelineApprovalStatus(pl); err != nil {
+			if errors.Is(err, types.RecordNotExist) {
+				return // Canceled while the gate was being published.
+			}
 			log.Error().Err(err).Int64("pipeline_id", pipelineID).
 				Msg("refresh and publish: persist pipeline status failed")
 			// fall through — still publish what we have

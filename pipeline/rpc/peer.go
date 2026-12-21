@@ -27,9 +27,18 @@ import (
 // assigned to the calling agent.
 var ErrNotAssigned = errors.New("workflow is not assigned to this agent")
 
-// RemoteUpdateRestart is the remote update mode in which the agent drains and
-// exits when the server asks it to restart.
-const RemoteUpdateRestart = "restart"
+// Remote update modes an agent reports on registration, see AgentInfo.RemoteUpdate.
+const (
+	// RemoteUpdateRestart drains the agent and exits when the server asks it to restart.
+	RemoteUpdateRestart = "restart"
+	// RemoteUpdateOff ignores restart requests.
+	RemoteUpdateOff = "off"
+	// RemoteUpdateDefault leaves the choice to the server's
+	// CROW_AGENT_REMOTE_UPDATE_DEFAULT: the agent restarts when asked, and the
+	// server asks only if its default allows restarts. Older servers treat it
+	// like RemoteUpdateOff.
+	RemoteUpdateDefault = "default"
+)
 
 type (
 	// HealthResponse is the server's answer to a health report.
@@ -131,11 +140,14 @@ type (
 		// agent talks to a remote Docker daemon). Zero means unknown.
 		HostCPUs int32 `json:"host_cpus"`
 		HostMem  int64 `json:"host_mem"`
+		// HostCPUModel is the model name of that machine's CPU, empty when unknown.
+		HostCPUModel string `json:"host_cpu_model"`
 		// ProtocolVersion is the agent's protocol version, see proto.Version.
 		// Zero means an agent predating protocol negotiation.
 		ProtocolVersion int32 `json:"protocol_version"`
-		// RemoteUpdate is the agent's remote update mode, RemoteUpdateRestart
-		// or empty when the agent ignores restart requests.
+		// RemoteUpdate is the agent's remote update mode: RemoteUpdateRestart,
+		// RemoteUpdateOff or RemoteUpdateDefault. Agents predating
+		// RemoteUpdateDefault report an empty mode when they ignore restart requests.
 		RemoteUpdate string `json:"remote_update"`
 		// HostCapacity is the budget shared with the other agents on the same
 		// host. Nil means an agent predating host capacities.

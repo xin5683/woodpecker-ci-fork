@@ -66,6 +66,35 @@ CROW_ORGS=myorg
 
 :::
 
+#### Adding users while registration is closed
+
+An admin can add a user together with the ID of their forge account.
+The user can then sign in through that forge while registration is closed, and the first sign-in links the forge account to the Crow user.
+
+```sh
+# Main forge
+crow admin user add alice --forge-remote-id 42
+# Another configured forge
+crow admin user add alice --forge-remote-id 42 --forge-id 2
+```
+
+With the API, set `forge_remote_id` and optionally `forge_id` on `POST /api/v1/users`.
+In the UI, fill in **Forge account ID** in the **Add user** dialog of the admin settings.
+
+- The ID is the one the forge uses for the account, not the username.
+  Forgejo, Gitea, GitHub and GitLab return it as `id` from their user API, and Bitbucket Cloud as `uuid`.
+- `forge_id` is the ID Crow uses for the forge, as listed by `GET /api/v1/forges`.
+  It defaults to the main forge.
+- An ID that already belongs to another Crow user on the same forge is refused with `409`, and so is a login another user has.
+- The login and the email are replaced with the ones from the forge at sign-in.
+  If another Crow user already has the forge login, the sign-in fails with `login_taken`.
+- The user gets a personal organization at the first sign-in, named after the forge login.
+- Without the ID, the user cannot sign in through a forge while registration is closed.
+
+:::caution
+Anyone who signs in with the forge account that has this ID becomes this user, so check the ID before you add a user with roles.
+:::
+
 ### Admin Users
 
 ```yaml

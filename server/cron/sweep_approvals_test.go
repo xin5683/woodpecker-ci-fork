@@ -44,7 +44,7 @@ func TestSweepExpiredApprovalsCallsExpire(t *testing.T) {
 	s.On("WorkflowsAwaitingApprovalBefore", mock.AnythingOfType("int64")).
 		Return([]*model.Workflow{expired}, nil)
 	s.On("WorkflowLoad", int64(42)).Return(expired, nil)
-	s.On("WorkflowUpdate", mock.MatchedBy(func(w *model.Workflow) bool {
+	s.On("WorkflowUpdateApproval", mock.MatchedBy(func(w *model.Workflow) bool {
 		return w.ApprovalState == model.ApprovalExpired
 	})).Return(nil)
 	// ExpireWorkflow now skips the expired gate's own pending child steps
@@ -76,7 +76,7 @@ func TestSweepExpiredApprovalsCallsExpire(t *testing.T) {
 		Return(&model.Repo{ID: 1, FullName: "test/repo", UserID: 7}, nil).Maybe()
 	s.On("GetUser", mock.AnythingOfType("int64")).
 		Return(&model.User{ID: 7, Login: "owner"}, nil).Maybe()
-	s.On("UpdatePipeline", mock.AnythingOfType("*model.Pipeline")).
+	s.On("UpdatePipelineApprovalStatus", mock.AnythingOfType("*model.Pipeline")).
 		Return(nil).Maybe()
 
 	// Wire the bare minimum global services that refreshAndPublishPipeline

@@ -308,6 +308,12 @@ var flags = slices.Concat(dbLogFlags, databasePoolFlags(), []cli.Flag{
 		Usage:   "restart agents that accept remote restarts without an admin asking: off, outdated (older protocol than the server) or release (any other release)",
 		Value:   "off",
 	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CROW_AGENT_REMOTE_UPDATE_DEFAULT"),
+		Name:    "agent-remote-update-default",
+		Usage:   "how agents that leave CROW_AGENT_REMOTE_UPDATE unset react to restart requests: off ignores them, restart finishes running workflows and exits so the supervisor restarts the agent",
+		Value:   "off",
+	},
 	&cli.IntFlag{
 		Sources: cli.EnvVars("CROW_AGENT_AUTO_RESTART_MAX_PARALLEL"),
 		Name:    "agent-auto-restart-max-parallel",

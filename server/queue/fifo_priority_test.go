@@ -25,10 +25,11 @@ import (
 )
 
 func TestFifoPrioritySelection(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 
 	q, ok := NewMemoryQueue(ctx, nil).(*fifo)
 	assert.True(t, ok, "Expected fifo queue")
+	q.Pause()
 
 	// Push a task
 	task := &model.Task{
@@ -73,10 +74,11 @@ func TestFifoPrioritySelection(t *testing.T) {
 		close(agent1Done)
 	}()
 
+	// Wait for agent 1 to register first, then register agent 2 before resuming.
+	assert.Eventually(t, func() bool { return q.Info(ctx).Stats.Workers == 1 }, time.Second, time.Millisecond)
+
 	// Agent 2 with high priority
 	go func() {
-		// Small delay to ensure agent 1 starts polling first
-		time.Sleep(10 * time.Millisecond)
 		ctx2, cancel2 := context.WithTimeout(ctx, 100*time.Millisecond)
 		defer cancel2()
 		task, err := q.Poll(ctx2, 2, filterHighPriority)
@@ -85,6 +87,9 @@ func TestFifoPrioritySelection(t *testing.T) {
 		}
 		close(agent2Done)
 	}()
+
+	assert.Eventually(t, func() bool { return q.Info(ctx).Stats.Workers == 2 }, time.Second, time.Millisecond)
+	q.Resume()
 
 	// Wait for results
 	select {

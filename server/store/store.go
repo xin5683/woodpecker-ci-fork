@@ -75,6 +75,8 @@ type Store interface {
 	UserIdentityDelete(*model.UserIdentity) error
 	// UserCreateWithIdentity registers a user with a fresh personal org and an identity provider account in one transaction.
 	UserCreateWithIdentity(*model.User, *model.UserIdentity) error
+	// UserCreateForForgeAccount creates a user tied to a forge account, without a personal org, in one transaction.
+	UserCreateForForgeAccount(*model.User) error
 
 	// Pipeline watches.
 
@@ -294,6 +296,8 @@ type Store interface {
 	CreatePipeline(*model.Pipeline, ...*model.Step) error
 	// UpdatePipeline updates a pipeline.
 	UpdatePipeline(*model.Pipeline) error
+	// UpdatePipelineApprovalStatus changes only the status and returns types.RecordNotExist if canceled.
+	UpdatePipelineApprovalStatus(*model.Pipeline) error
 	// UpdatePipelineErrors saves the errors and warnings of a pipeline and the
 	// time of this update, but nothing else. It therefore cannot undo a state
 	// change that was saved since the pipeline was read.
@@ -561,6 +565,8 @@ type Store interface {
 	// WorkflowByPID returns the workflow with the given PID within a pipeline.
 	WorkflowByPID(pipelineID int64, pid int) (*model.Workflow, error)
 	WorkflowUpdate(*model.Workflow) error
+	// WorkflowUpdateApproval returns types.RecordNotExist if the gate has moved on.
+	WorkflowUpdateApproval(*model.Workflow) error
 	WorkflowNamesByRepo(repoID int64) ([]string, error)
 	// WorkflowListByAgent returns historic workflows processed by an agent,
 	// most recently finished first, enriched with repo and pipeline number.

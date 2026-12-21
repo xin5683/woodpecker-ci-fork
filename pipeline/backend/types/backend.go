@@ -66,6 +66,10 @@ type BackendInfo struct {
 	// HostMem is the total physical memory in bytes of the machine that runs the
 	// workloads. Zero when the backend cannot determine it.
 	HostMem int64
+	// HostCPUModel is the model name of the CPU of the machine that runs the
+	// workloads, such as "AMD EPYC 7763 64-Core Processor". Empty when the
+	// backend cannot determine it.
+	HostCPUModel string
 	// HostName is the hostname of the machine that runs the workloads, which
 	// for a container engine is the engine's host rather than the agent's
 	// container. Empty when the backend cannot determine it.

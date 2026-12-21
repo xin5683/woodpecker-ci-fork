@@ -148,11 +148,11 @@ func TestWaitForPipelineTimeoutIsNotError(t *testing.T) {
 	client := crow_mocks.NewMockClient(t)
 	expectURLTarget(client)
 	client.EXPECT().Pipeline(int64(3), int64(12)).Return(&crow.Pipeline{Number: 12, Status: "running"}, nil)
-	cs := connect(t, client, Options{PollInterval: 10 * time.Millisecond})
+	cs := connect(t, client, Options{PollInterval: 10 * time.Millisecond, MaxWait: 50 * time.Millisecond})
 
 	out, isErr := call(t, cs, "wait_for_pipeline", map[string]any{"url": testURL, "timeout_seconds": 1})
 	assert.False(t, isErr, out)
-	assert.True(t, strings.HasPrefix(out, "timed out after 1s"), out)
+	assert.True(t, strings.HasPrefix(out, "timed out after 50ms"), out)
 	assert.Contains(t, out, "#12 running")
 }
 

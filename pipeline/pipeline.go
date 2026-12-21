@@ -430,12 +430,11 @@ func skipReason(step *backend.Step, upstreamFailed bool) (string, bool) {
 }
 
 // presentDependencies returns the dependencies of a step that are actually part
-// of the workflow being run. A compiled config can name steps that are not in
-// it: a step rerun keeps the target step and its dependents but drops the steps
-// it depends on (see filterConfigInPlace in server/pipeline/rerun.go), leaving
-// DependsOn pointing at steps that were filtered out. Waiting for those would
-// stall the workflow forever, so they are ignored and the step is scheduled on
-// whatever remains.
+// of the workflow being run. A step rerun keeps the steps the target needs and
+// removes the dependencies on the steps it drops (see filterConfigInPlace in
+// server/pipeline/rerun.go), but a config from an older server can still name
+// steps that are not in it. Waiting for those would stall the workflow forever,
+// so they are ignored and the step is scheduled on whatever remains.
 func presentDependencies(step *backend.Step, present map[string]struct{}) []string {
 	dependencies := make([]string, 0, len(step.DependsOn))
 	for _, dependency := range step.DependsOn {

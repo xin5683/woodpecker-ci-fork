@@ -1,0 +1,32 @@
+# Patch releases (see https://codefloe.com/crow-plugins/auto-releaser#patch-releases):
+# - a manual run with the variable task=patch-release cherry-picks every fix
+#   commit since the newest release vX.Y.Z onto patch/vX.Y and opens a pull
+#   request into release/vX.Y, creating that branch from the tag if needed;
+# - merging that pull request with "Rebase" pushes to release/vX.Y, which tags
+#   the next patch version, and the tag pipelines release it.
+# A fix listed in .crow/patch-skip.txt is never picked.
+
+when:
+  - event: manual
+    evaluate: 'task == "patch-release"'
+  - event: push
+    branch: release/v*
+
+clone:
+  git:
+    image: codefloe.com/crow-plugins/clone:1.2.3
+    settings:
+      tags: true
+
+labels:
+  agent: thumper
+
+steps:
+  patch-release:
+    image: codefloe.com/crow-plugins/auto-releaser:0.4.0
+    settings:
+      trigger: patch_release
+      git_user_name: crowci-bot
+      git_user_email: admin@crowci.dev
+      forge_token:
+        from_secret: crowci_bot_token

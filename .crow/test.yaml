@@ -119,10 +119,7 @@ steps:
     environment: *go_cache_env
     commands:
       - apk add --no-cache -q just git gcc musl-dev linux-headers
-      - just test-agent
-      - just test-server
-      - just test-cli
-      - just test-lib
+      - just test-go
 
   sqlite:
     depends_on:
@@ -133,7 +130,7 @@ steps:
       CROW_DATABASE_DRIVER: sqlite3
     commands:
       - apk add --no-cache -q just git gcc musl-dev
-      - just test-server-datastore-coverage
+      - just test-server-datastore
 
   postgres:
     depends_on:

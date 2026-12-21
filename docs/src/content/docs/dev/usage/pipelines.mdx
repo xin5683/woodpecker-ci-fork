@@ -92,6 +92,10 @@ depends_on:
 
 This keyword also works for dependency resolution with steps.
 
+Rerunning a workflow also reruns the workflows it depends on and the ones that depend on it.
+Rerunning a single step runs it in a new workflow with a fresh workspace.
+The steps it depends on, including clone and cache restore, and the steps that depend on it run again too.
+
 :::note
 Workflows which depend on others only start if the dependent ones finished successfully.
 A workflow can be forced to execute no matter the exit status of other workflows by setting

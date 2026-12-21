@@ -101,6 +101,9 @@ var Config = struct {
 		AutoRestart agentrestart.Policy
 		// AutoRestartMaxParallel caps how many agents drain for a restart at once.
 		AutoRestartMaxParallel int
+		// RestartByDefault lets the server restart agents that leave
+		// CROW_AGENT_REMOTE_UPDATE unset.
+		RestartByDefault bool
 	}
 	WebUI struct {
 		EnableSwagger    bool

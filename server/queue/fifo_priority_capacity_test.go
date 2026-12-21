@@ -18,6 +18,7 @@ func TestFifoPriorityWithCapacity(t *testing.T) {
 	queue := NewMemoryQueue(ctx, nil)
 	q, ok := queue.(*fifo)
 	assert.True(t, ok, "Queue should be of type *fifo")
+	q.Pause()
 
 	// Create 3 tasks
 	task1 := &model.Task{
@@ -78,14 +79,11 @@ func TestFifoPriorityWithCapacity(t *testing.T) {
 		}()
 	}
 
-	// Wait a bit for workers to register
-	time.Sleep(200 * time.Millisecond)
-
-	// Collect results
-	go func() {
-		time.Sleep(500 * time.Millisecond)
-		cancel(nil)
-	}()
+	// Wait for all 6 workers to register before releasing assignments
+	assert.Eventually(t, func() bool { return q.Info(ctx).Stats.Workers == 6 }, time.Second, time.Millisecond)
+	q.Resume()
+	assert.Eventually(t, func() bool { return len(agent1Tasks)+len(agent2Tasks) == 3 }, time.Second, time.Millisecond)
+	cancel(nil)
 
 	// Wait for all goroutines
 	wg.Wait()
@@ -119,6 +117,7 @@ func TestFifoPrioritySamePriorityCapacityDistribution(t *testing.T) {
 	queue := NewMemoryQueue(ctx, nil)
 	q, ok := queue.(*fifo)
 	assert.True(t, ok, "Queue should be of type *fifo")
+	q.Pause()
 
 	// Create 5 tasks
 	for i := 1; i <= 5; i++ {
@@ -162,14 +161,11 @@ func TestFifoPrioritySamePriorityCapacityDistribution(t *testing.T) {
 		}()
 	}
 
-	// Wait a bit for workers to register
-	time.Sleep(200 * time.Millisecond)
-
-	// Collect results
-	go func() {
-		time.Sleep(500 * time.Millisecond)
-		cancel(nil)
-	}()
+	// Wait for all 5 workers to register before releasing assignments
+	assert.Eventually(t, func() bool { return q.Info(ctx).Stats.Workers == 5 }, time.Second, time.Millisecond)
+	q.Resume()
+	assert.Eventually(t, func() bool { return len(agent1Tasks)+len(agent2Tasks) == 5 }, time.Second, time.Millisecond)
+	cancel(nil)
 
 	// Wait for all goroutines
 	wg.Wait()

@@ -16,6 +16,7 @@ package user
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/urfave/cli/v3"
@@ -24,25 +25,41 @@ import (
 	crow "codefloe.com/crowci/crow/v7/crow-go/crow"
 )
 
-var userAddCmd = &cli.Command{
-	Name:      "add",
-	Usage:     "add a user",
-	ArgsUsage: "<username>",
-	Flags: []cli.Flag{
-		&cli.StringSliceFlag{Name: "role", Usage: "instance role (operator, secrets-manager, auditor); repeatable"},
-	},
-	Action: userAdd,
+var userAddCmd = newUserAddCmd()
+
+func newUserAddCmd() *cli.Command {
+	return &cli.Command{
+		Name:      "add",
+		Usage:     "add a user",
+		ArgsUsage: "<username>",
+		Flags: []cli.Flag{
+			&cli.StringSliceFlag{Name: "role", Usage: "instance role (operator, secrets-manager, auditor); repeatable"},
+			&cli.StringFlag{Name: "forge-remote-id", Usage: "id of the user at the forge; lets the user sign in through the forge when registration is closed"},
+			&cli.Int64Flag{Name: "forge-id", Usage: "id of the forge --forge-remote-id belongs to (default: the main forge)"},
+		},
+		Action: userAdd,
+	}
 }
 
 func userAdd(ctx context.Context, c *cli.Command) error {
 	login := c.Args().First()
+	if c.IsSet("forge-remote-id") && c.String("forge-remote-id") == "" {
+		return errors.New("--forge-remote-id must not be empty")
+	}
+	if c.IsSet("forge-id") && !c.IsSet("forge-remote-id") {
+		return errors.New("--forge-id requires --forge-remote-id")
+	}
 
 	client, err := internal.NewClient(ctx, c)
 	if err != nil {
 		return err
 	}
 
-	in := &crow.User{Login: login}
+	in := &crow.User{
+		Login:         login,
+		ForgeID:       c.Int64("forge-id"),
+		ForgeRemoteID: c.String("forge-remote-id"),
+	}
 	if c.IsSet("role") {
 		roles := c.StringSlice("role")
 		in.Roles = &roles

@@ -123,14 +123,14 @@ func (p *partStorage) AbortMultipart(_ context.Context, name string) error {
 
 func TestSaveAndRestoreInParts(t *testing.T) {
 	var parts *partStorage
-	h := newHarness(t, func(s buildcache.Storage) buildcache.Storage {
+	h := newHarnessWith(t, buildcache.Config{PartSize: 128 << 10}, func(s buildcache.Storage) buildcache.Storage {
 		parts = newPartStorage(t, s, 2)
 		return parts
 	})
 	spec := cacheSpec{Key: "big", Paths: []string{"data"}}
 
-	// Random data does not compress, so the archive spans three parts.
-	content := make([]byte, 40<<20)
+	// Random data does not compress, so the archive spans three 128 KiB parts.
+	content := make([]byte, 300<<10)
 	_, err := rand.Read(content)
 	require.NoError(t, err)
 	first := t.TempDir()

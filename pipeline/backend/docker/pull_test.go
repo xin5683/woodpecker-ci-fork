@@ -23,6 +23,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/jsonstream"
@@ -183,7 +184,7 @@ func newPullTestBackend(t *testing.T, status int, body string, cached bool) (*do
 	cl, err := client.New(client.WithHost(server.URL), client.WithAPIVersion("1.54"), client.WithHTTPClient(&http.Client{Transport: daemon.tracker}))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cl.Close()) })
-	return &docker{client: cl}, daemon
+	return &docker{client: cl, pullRetryBaseDelay: time.Millisecond}, daemon
 }
 
 // Count successful pull-stream ownership without replacing real HTTP or SDK logic.

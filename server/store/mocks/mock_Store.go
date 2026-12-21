@@ -16808,6 +16808,57 @@ func (_c *MockStore_UpdatePipeline_Call) RunAndReturn(run func(pipeline *model.P
 	return _c
 }
 
+// UpdatePipelineApprovalStatus provides a mock function for the type MockStore
+func (_mock *MockStore) UpdatePipelineApprovalStatus(pipeline *model.Pipeline) error {
+	ret := _mock.Called(pipeline)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdatePipelineApprovalStatus")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*model.Pipeline) error); ok {
+		r0 = returnFunc(pipeline)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_UpdatePipelineApprovalStatus_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdatePipelineApprovalStatus'
+type MockStore_UpdatePipelineApprovalStatus_Call struct {
+	*mock.Call
+}
+
+// UpdatePipelineApprovalStatus is a helper method to define mock.On call
+//   - pipeline *model.Pipeline
+func (_e *MockStore_Expecter) UpdatePipelineApprovalStatus(pipeline any) *MockStore_UpdatePipelineApprovalStatus_Call {
+	return &MockStore_UpdatePipelineApprovalStatus_Call{Call: _e.mock.On("UpdatePipelineApprovalStatus", pipeline)}
+}
+
+func (_c *MockStore_UpdatePipelineApprovalStatus_Call) Run(run func(pipeline *model.Pipeline)) *MockStore_UpdatePipelineApprovalStatus_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *model.Pipeline
+		if args[0] != nil {
+			arg0 = args[0].(*model.Pipeline)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_UpdatePipelineApprovalStatus_Call) Return(err error) *MockStore_UpdatePipelineApprovalStatus_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_UpdatePipelineApprovalStatus_Call) RunAndReturn(run func(pipeline *model.Pipeline) error) *MockStore_UpdatePipelineApprovalStatus_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdatePipelineErrors provides a mock function for the type MockStore
 func (_mock *MockStore) UpdatePipelineErrors(pipeline *model.Pipeline) error {
 	ret := _mock.Called(pipeline)
@@ -16957,6 +17008,57 @@ func (_c *MockStore_UpdateUser_Call) Return(err error) *MockStore_UpdateUser_Cal
 }
 
 func (_c *MockStore_UpdateUser_Call) RunAndReturn(run func(user *model.User) error) *MockStore_UpdateUser_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UserCreateForForgeAccount provides a mock function for the type MockStore
+func (_mock *MockStore) UserCreateForForgeAccount(user *model.User) error {
+	ret := _mock.Called(user)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UserCreateForForgeAccount")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*model.User) error); ok {
+		r0 = returnFunc(user)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_UserCreateForForgeAccount_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UserCreateForForgeAccount'
+type MockStore_UserCreateForForgeAccount_Call struct {
+	*mock.Call
+}
+
+// UserCreateForForgeAccount is a helper method to define mock.On call
+//   - user *model.User
+func (_e *MockStore_Expecter) UserCreateForForgeAccount(user any) *MockStore_UserCreateForForgeAccount_Call {
+	return &MockStore_UserCreateForForgeAccount_Call{Call: _e.mock.On("UserCreateForForgeAccount", user)}
+}
+
+func (_c *MockStore_UserCreateForForgeAccount_Call) Run(run func(user *model.User)) *MockStore_UserCreateForForgeAccount_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *model.User
+		if args[0] != nil {
+			arg0 = args[0].(*model.User)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_UserCreateForForgeAccount_Call) Return(err error) *MockStore_UserCreateForForgeAccount_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_UserCreateForForgeAccount_Call) RunAndReturn(run func(user *model.User) error) *MockStore_UserCreateForForgeAccount_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -19318,6 +19420,57 @@ func (_c *MockStore_WorkflowUpdate_Call) Return(err error) *MockStore_WorkflowUp
 }
 
 func (_c *MockStore_WorkflowUpdate_Call) RunAndReturn(run func(workflow *model.Workflow) error) *MockStore_WorkflowUpdate_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// WorkflowUpdateApproval provides a mock function for the type MockStore
+func (_mock *MockStore) WorkflowUpdateApproval(workflow *model.Workflow) error {
+	ret := _mock.Called(workflow)
+
+	if len(ret) == 0 {
+		panic("no return value specified for WorkflowUpdateApproval")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*model.Workflow) error); ok {
+		r0 = returnFunc(workflow)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_WorkflowUpdateApproval_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'WorkflowUpdateApproval'
+type MockStore_WorkflowUpdateApproval_Call struct {
+	*mock.Call
+}
+
+// WorkflowUpdateApproval is a helper method to define mock.On call
+//   - workflow *model.Workflow
+func (_e *MockStore_Expecter) WorkflowUpdateApproval(workflow any) *MockStore_WorkflowUpdateApproval_Call {
+	return &MockStore_WorkflowUpdateApproval_Call{Call: _e.mock.On("WorkflowUpdateApproval", workflow)}
+}
+
+func (_c *MockStore_WorkflowUpdateApproval_Call) Run(run func(workflow *model.Workflow)) *MockStore_WorkflowUpdateApproval_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *model.Workflow
+		if args[0] != nil {
+			arg0 = args[0].(*model.Workflow)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_WorkflowUpdateApproval_Call) Return(err error) *MockStore_WorkflowUpdateApproval_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_WorkflowUpdateApproval_Call) RunAndReturn(run func(workflow *model.Workflow) error) *MockStore_WorkflowUpdateApproval_Call {
 	_c.Call.Return(run)
 	return _c
 }

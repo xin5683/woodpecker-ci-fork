@@ -34,6 +34,7 @@ import (
 	"github.com/tink-crypto/tink-go/v2/subtle/random"
 	"github.com/urfave/cli/v3"
 
+	"codefloe.com/crowci/crow/v7/pipeline/rpc"
 	"codefloe.com/crowci/crow/v7/server"
 	"codefloe.com/crowci/crow/v7/server/auth/ldap"
 	"codefloe.com/crowci/crow/v7/server/auth/oidc"
@@ -665,6 +666,13 @@ func setupEvilGlobals(ctx context.Context, c *cli.Command, s store.Store) (err e
 		return err
 	}
 	server.Config.Agent.AutoRestart = autoRestart
+	switch remoteUpdateDefault := c.String("agent-remote-update-default"); remoteUpdateDefault {
+	case rpc.RemoteUpdateOff:
+	case rpc.RemoteUpdateRestart:
+		server.Config.Agent.RestartByDefault = true
+	default:
+		return fmt.Errorf("invalid CROW_AGENT_REMOTE_UPDATE_DEFAULT %q, use off or restart", remoteUpdateDefault)
+	}
 	server.Config.Agent.AutoRestartMaxParallel = c.Int("agent-auto-restart-max-parallel")
 	if server.Config.Agent.AutoRestartMaxParallel < 1 {
 		return fmt.Errorf("CROW_AGENT_AUTO_RESTART_MAX_PARALLEL must be at least 1, got %d", server.Config.Agent.AutoRestartMaxParallel)

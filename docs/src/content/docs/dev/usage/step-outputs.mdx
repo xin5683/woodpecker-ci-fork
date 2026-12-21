@@ -26,7 +26,7 @@ steps:
 
 ## Writing outputs
 
-`$CI_STEP_OUTPUT` holds the path of the file to append outputs to.
+`$CI_STEP_OUTPUT` is the path of the file to append outputs to.
 Write one `key=value` line per output:
 
 ```sh
@@ -34,7 +34,7 @@ echo "tag=1.2.3" >> "$CI_STEP_OUTPUT"
 echo "image_id=sha256:4b1c..." >> "$CI_STEP_OUTPUT"
 ```
 
-For a value with line breaks, start it with `key<<DELIMITER` and end it with a line that holds only `DELIMITER`:
+For a value with line breaks, start it with `key<<DELIMITER` and end it with a line that contains only `DELIMITER`:
 
 ```sh
 {
@@ -45,9 +45,13 @@ For a value with line breaks, start it with `key<<DELIMITER` and end it with a l
 ```
 
 - Keys consist of letters, digits, `_` and `-`, and do not start with a digit or `-`.
-- Empty lines are ignored. A key written twice keeps the last value.
-- The file may be at most 4096 bytes, and on Kubernetes less than that. A larger file, or a line that is not in one of the two forms, fails the step.
-- Outputs are only collected from a step that succeeded and that another step references. In other steps `$CI_STEP_OUTPUT` points at `/dev/null` (`NUL` in Windows containers), so writing to it does not fail. Tart and Hyper-V do not set it.
+- Empty lines are ignored.
+  A key written twice keeps the last value.
+- The file may be at most 4096 bytes, and on Kubernetes less than that.
+  A larger file, or a line that is not in one of the two forms, fails the step.
+- Outputs are only collected from a step that succeeded and that another step references.
+  In other steps `$CI_STEP_OUTPUT` points at `/dev/null` (`NUL` in Windows containers), so writing to it does not fail.
+  Tart and Hyper-V do not set it.
 
 ## Using outputs
 
@@ -79,12 +83,14 @@ The linter rejects a reference to a step that
 
 - does not exist,
 - is the step itself or is [detached](/dev/usage/workflow-syntax/#detach), or
-- the step does not wait for. In a workflow that uses `depends_on`, the step has to depend on it directly or through other steps. Otherwise it has to be listed above the step.
+- the step does not wait for.
+  In a workflow that uses `depends_on`, the step has to depend on it directly or through other steps.
+  Otherwise it has to be listed above the step.
 
 If the referenced step was skipped, failed with `failure: ignore`, or did not write the key, the step that references it fails before it starts instead of running without the value.
 Give a step that uses an output the same `when` as the step that provides it, so that both are skipped together.
 
-Rerunning a single step also reruns the steps whose outputs it uses, since outputs are not kept between runs.
+Rerunning a single step also reruns the steps whose outputs it uses and the steps it depends on, since outputs and the workspace are not kept between runs.
 
 ## Security
 
@@ -109,6 +115,7 @@ Do not write secrets to `$CI_STEP_OUTPUT`.
 Windows containers, Tart and Hyper-V do not support step outputs.
 A workflow on them fails at the step whose outputs are referenced.
 
-Outputs live in the memory of the agent that runs the workflow.
+The agent that runs the workflow keeps outputs in memory.
 When an agent restarts and adopts a running workflow, outputs of steps that finished before the restart are gone, and steps that reference them fail.
-Both the server and the agents need a version that supports step outputs; an older agent runs the step without the values.
+Both the server and the agents need a version that supports step outputs.
+An older agent runs the step without the values.

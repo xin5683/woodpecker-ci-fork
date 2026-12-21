@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -31,6 +32,12 @@ import (
 	store_mocks "codefloe.com/crowci/crow/v7/server/store/mocks"
 )
 
+func TestMain(m *testing.M) {
+	processTimeInterval = 5 * time.Millisecond
+	defaultWaitPollInterval = 5 * time.Millisecond
+	os.Exit(m.Run())
+}
+
 var (
 	filterFnTrue = func(*model.Task) (bool, int, int32) { return true, 1, 0 }
 	genDummyTask = func() *model.Task {
@@ -39,7 +46,7 @@ var (
 			Data: []byte("{}"),
 		}
 	}
-	waitForProcess = func() { time.Sleep(processTimeInterval + 50*time.Millisecond) }
+	waitForProcess = func() { time.Sleep(processTimeInterval + 15*time.Millisecond) }
 )
 
 func TestFifo(t *testing.T) {

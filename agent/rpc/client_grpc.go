@@ -965,6 +965,7 @@ func (c *client) RegisterAgent(ctx context.Context, info rpc.AgentInfo) (int64, 
 		LimitCpuQuota:   info.LimitCPUQuota,
 		HostCpus:        info.HostCPUs,
 		HostMem:         info.HostMem,
+		HostCpuModel:    info.HostCPUModel,
 		HostCapacity:    hostCapacityToProto(info.HostCapacity),
 	}
 

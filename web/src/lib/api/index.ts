@@ -16,6 +16,7 @@ import type {
   CreateAccessTokenRequest,
   Cron,
   CronWithRepo,
+  DeployOptions,
   Entity,
   EntityListOptions,
   Forge,
@@ -278,6 +279,19 @@ export default class CrowClient extends ApiClient {
 
   // Deploy triggers a deployment for an existing pipeline using the
   // specified target environment and task.
+  async getPipelineDeployOptions(
+    repoId: number,
+    pipelineNumber: string,
+    target: { environment?: string; task?: string },
+    opts?: RequestOptions,
+  ): Promise<DeployOptions> {
+    const query = encodeQueryString({ environment: target.environment ?? '', task: target.task ?? '' });
+    return this._get(
+      `/api/v1/repos/${repoId}/pipelines/${pipelineNumber}/deploy?${query}`,
+      opts,
+    ) as Promise<DeployOptions>;
+  }
+
   async deployPipeline(repoId: number, pipelineNumber: string, options: DeploymentOptions): Promise<Pipeline> {
     const vars = {
       ...options.variables,
@@ -961,7 +975,10 @@ export default class CrowClient extends ApiClient {
     return this._get(`/api/v1/users/${username}`, opts) as Promise<User>;
   }
 
-  async createUser(user: Partial<User>, opts?: RequestOptions): Promise<User> {
+  async createUser(
+    user: Partial<User> & { forge_remote_id?: string; forge_id?: number },
+    opts?: RequestOptions,
+  ): Promise<User> {
     return this._post('/api/v1/users', user, opts) as Promise<User>;
   }
 

@@ -35,9 +35,9 @@ type Registry struct {
 	bun.BaseModel `bun:"table:registries"`
 
 	ID        int64  `json:"id"         bun:"id,pk,autoincrement"`
-	OrgID     int64  `json:"org_id"     bun:"org_id,notnull,default:0,unique:s"`
-	RepoID    int64  `json:"repo_id"    bun:"repo_id,notnull,default:0,unique:s"`
-	Address   string `json:"address"    bun:"address,notnull,unique:s"`
+	OrgID     int64  `json:"org_id"     bun:"org_id,notnull,default:0,unique:registry_org_repo_address"`
+	RepoID    int64  `json:"repo_id"    bun:"repo_id,notnull,default:0,unique:registry_org_repo_address"`
+	Address   string `json:"address"    bun:"address,notnull,unique:registry_org_repo_address"`
 	Username  string `json:"username"   bun:"username,type:varchar(2000)"`
 	Password  string `json:"password"   bun:"password,type:text"`
 	ReadOnly  bool   `json:"readonly"   bun:"-"`

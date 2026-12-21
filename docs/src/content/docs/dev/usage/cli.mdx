@@ -288,6 +288,9 @@ crow admin user show <username>
 # Add a new user, optionally with instance roles (repeatable)
 crow admin user add <username> --role operator
 
+# Add a user who can sign in through the forge while registration is closed
+crow admin user add <username> --forge-remote-id 42
+
 # Replace the instance roles of a user, or remove them
 crow admin user update <username> --role operator --role auditor
 crow admin user update <username> --no-roles
@@ -298,6 +301,9 @@ crow admin user rm <username>
 
 `--role` replaces the user's roles, so a role mapped from the identity provider that is not listed is removed.
 A mapped role can only be listed when the user already holds it.
+
+`--forge-remote-id` is the ID of the user's account at the forge, and `--forge-id` selects the forge when it is not the main one.
+See [adding users while registration is closed](/dev/configuration/server/#adding-users-while-registration-is-closed).
 
 ### Repository Artifacts
 

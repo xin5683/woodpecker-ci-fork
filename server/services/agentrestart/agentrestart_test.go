@@ -101,6 +101,35 @@ func TestReconcileOutdatedPolicy(t *testing.T) {
 	assert.Equal(t, []int64{1}, got)
 }
 
+func TestAcceptsRestart(t *testing.T) {
+	for _, tt := range []struct {
+		mode             string
+		restartByDefault bool
+		want             bool
+	}{
+		{mode: rpc.RemoteUpdateRestart, want: true},
+		{mode: rpc.RemoteUpdateRestart, restartByDefault: true, want: true},
+		{mode: rpc.RemoteUpdateDefault, want: false},
+		{mode: rpc.RemoteUpdateDefault, restartByDefault: true, want: true},
+		{mode: rpc.RemoteUpdateOff, restartByDefault: true, want: false},
+		// agents predating the default report an empty mode and ignore requests
+		{mode: "", restartByDefault: true, want: false},
+	} {
+		agent := &model.Agent{RemoteUpdate: tt.mode}
+		assert.Equal(t, tt.want, AcceptsRestart(agent, tt.restartByDefault), "%q with restartByDefault=%v", tt.mode, tt.restartByDefault)
+	}
+}
+
+func TestReconcileFollowsServerDefault(t *testing.T) {
+	following := optedIn(1, "6.11.0", proto.Version-1)
+	following.RemoteUpdate = rpc.RemoteUpdateDefault
+	optedOut := optedIn(2, "6.11.0", proto.Version-1)
+	optedOut.RemoteUpdate = rpc.RemoteUpdateOff
+
+	assert.Empty(t, reconcile(t, Config{Policy: PolicyOutdated}, following, optedOut))
+	assert.Equal(t, []int64{1}, reconcile(t, Config{Policy: PolicyOutdated, RestartByDefault: true}, following, optedOut))
+}
+
 func TestReconcileReleasePolicy(t *testing.T) {
 	outdated := optedIn(1, "6.11.0", proto.Version-1)
 	otherRelease := optedIn(2, "6.11.1", proto.Version)

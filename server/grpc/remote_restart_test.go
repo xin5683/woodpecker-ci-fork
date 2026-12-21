@@ -90,6 +90,19 @@ func TestRegisterAgentDropsQueuedRestart(t *testing.T) {
 	db.AssertCalled(t, "AgentSetRestartRequested", int64(1), false)
 }
 
+func TestRegisterAgentKeepsKnownRemoteUpdateModes(t *testing.T) {
+	for _, mode := range []string{rpc.RemoteUpdateRestart, rpc.RemoteUpdateOff, rpc.RemoteUpdateDefault} {
+		db := store_mocks.NewMockStore(t)
+		db.On("AgentFind", int64(1)).Return(&model.Agent{ID: 1}, nil)
+		db.On("AgentUpdate", mock.MatchedBy(func(a *model.Agent) bool { return a.RemoteUpdate == mode })).Return(nil)
+
+		s := RPC{store: db, metrics: newTestGRPCMetrics()}
+		_, _, err := s.RegisterAgent(agentCtx(t), rpc.AgentInfo{RemoteUpdate: mode})
+
+		require.NoError(t, err, mode)
+	}
+}
+
 func TestRegisterAgentDropsUnknownRemoteUpdateModes(t *testing.T) {
 	db := store_mocks.NewMockStore(t)
 	db.On("AgentFind", int64(1)).Return(&model.Agent{ID: 1, RemoteUpdate: rpc.RemoteUpdateRestart}, nil)

@@ -25,8 +25,8 @@ type Cron struct {
 	bun.BaseModel `bun:"table:crons"`
 
 	ID        int64  `json:"id"         bun:"id,pk,autoincrement"`
-	Name      string `json:"name"       bun:"name,unique:s"`
-	RepoID    int64  `json:"repo_id"    bun:"repo_id,unique:s"`
+	Name      string `json:"name"       bun:"name,unique:cron_repo_name"`
+	RepoID    int64  `json:"repo_id"    bun:"repo_id,unique:cron_repo_name"`
 	CreatorID int64  `json:"creator_id" bun:"creator_id"`
 	NextExec  int64  `json:"next_exec"  bun:"next_exec"`
 	Schedule  string `json:"schedule"   bun:"schedule,notnull"`

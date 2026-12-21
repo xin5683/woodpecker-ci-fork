@@ -50,6 +50,12 @@ type (
 		Timezone    string `json:"timezone,omitempty"`
 		// Roles are the instance roles; nil means "do not send".
 		Roles *[]string `json:"roles,omitempty"`
+		// ForgeID is the forge the user registered with. With ForgeRemoteID it
+		// selects the forge of a new user; zero means the main forge.
+		ForgeID int64 `json:"forge_id,omitempty"`
+		// ForgeRemoteID ties a new user to their account at the forge. It is only
+		// used by UserPost, and the server never returns it.
+		ForgeRemoteID string `json:"forge_remote_id,omitempty"`
 	}
 
 	TrustedConfiguration struct {

@@ -478,6 +478,7 @@ CREATE TABLE IF NOT EXISTS agents (
     limit_cpu_quota INTEGER,
     host_cpus INTEGER,
     host_mem BIGINT,
+    host_cpu_model VARCHAR(255),
     org_ids TEXT,
     protocol_version INTEGER,
     remote_update VARCHAR(20),

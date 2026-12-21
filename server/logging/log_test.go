@@ -18,7 +18,7 @@ import (
 	"context"
 	"sync"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	"github.com/stretchr/testify/assert"
 
@@ -26,56 +26,56 @@ import (
 )
 
 func TestLogging(t *testing.T) {
-	var (
-		wg sync.WaitGroup
+	synctest.Test(t, func(t *testing.T) {
+		var (
+			wg sync.WaitGroup
 
-		testStepID = int64(123)
-		testEntry  = &model.LogEntry{
-			Data: []byte("test"),
-		}
-	)
+			testStepID = int64(123)
+			testEntry  = &model.LogEntry{
+				Data: []byte("test"),
+			}
+		)
 
-	ctx, cancel := context.WithCancelCause(
-		t.Context(),
-	)
+		ctx, cancel := context.WithCancelCause(t.Context())
 
-	receiver := make(LogChan, 10)
-	defer close(receiver)
+		receiver := make(LogChan, 10)
+		defer close(receiver)
 
-	go func() {
-		for range receiver {
-			wg.Done()
-		}
-	}()
+		go func() {
+			for range receiver {
+				wg.Done()
+			}
+		}()
 
-	logger := New()
-	assert.NoError(t, logger.Open(ctx, testStepID))
-	go func() {
-		assert.NoError(t, logger.Tail(ctx, testStepID, receiver))
-	}()
-	go func() {
-		assert.NoError(t, logger.Tail(ctx, testStepID, receiver))
-	}()
+		logger := New()
+		assert.NoError(t, logger.Open(ctx, testStepID))
+		go func() {
+			assert.NoError(t, logger.Tail(ctx, testStepID, receiver))
+		}()
+		go func() {
+			assert.NoError(t, logger.Tail(ctx, testStepID, receiver))
+		}()
 
-	<-time.After(500 * time.Millisecond)
+		synctest.Wait()
 
-	wg.Add(4)
-	go func() {
-		assert.NoError(t, logger.Write(ctx, testStepID, []*model.LogEntry{testEntry}))
-		assert.NoError(t, logger.Write(ctx, testStepID, []*model.LogEntry{testEntry}))
-	}()
+		wg.Add(4)
+		go func() {
+			assert.NoError(t, logger.Write(ctx, testStepID, []*model.LogEntry{testEntry}))
+			assert.NoError(t, logger.Write(ctx, testStepID, []*model.LogEntry{testEntry}))
+		}()
 
-	wg.Wait()
+		wg.Wait()
 
-	wg.Add(1)
-	go func() {
-		assert.NoError(t, logger.Tail(ctx, testStepID, receiver))
-	}()
+		wg.Add(1)
+		go func() {
+			assert.NoError(t, logger.Tail(ctx, testStepID, receiver))
+		}()
 
-	<-time.After(500 * time.Millisecond)
+		synctest.Wait()
 
-	wg.Wait()
-	cancel(nil)
+		wg.Wait()
+		cancel(nil)
+	})
 }
 
 func TestLog_Close_ExistingStream(t *testing.T) {

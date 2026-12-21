@@ -260,18 +260,19 @@ The agent is fully deleted when that was its last remaining organization.
 
 ## Reported Host Resources
 
-Agents report the CPU core count and total memory of the machine that runs their workloads.
+Agents report the CPU core count, CPU model and total memory of the machine that runs their workloads.
 The agent list and the agent detail page show these totals next to the per-workflow limits, so a limit like `4 GB / 64 GB` reads as "4 GB per workflow on a 64 GB host".
+The agent detail page also shows the CPU model, such as `AMD EPYC 7763 64-Core Processor`.
 
 The numbers describe the workload host, not the agent process.
 An agent that drives a remote Docker daemon reports the daemon's machine.
 
-| Backend    | Reported                                         |
-| ---------- | ------------------------------------------------ |
-| docker     | cores and memory of the Docker daemon host       |
-| podman     | cores and memory of the Podman host              |
-| local      | cores everywhere, memory on Linux only           |
-| kubernetes | nothing, since workloads are spread across nodes |
+| Backend    | Reported                                                                      |
+| ---------- | ----------------------------------------------------------------------------- |
+| docker     | cores and memory of the Docker daemon host, CPU model for a local socket only |
+| podman     | cores and memory of the Podman host, CPU model for a local socket only        |
+| local      | cores and CPU model everywhere, memory on Linux only                          |
+| kubernetes | nothing, since workloads are spread across nodes                              |
 
 Values are read once when the agent starts and refreshed whenever it re-registers.
 Agents older than the server report nothing, and the totals stay hidden for them.
@@ -484,7 +485,18 @@ Agents report it when they register, so an agent that has not restarted since th
 ## Remote Restarts
 
 Admins can ask an agent to restart onto a newer release from its detail page with **Restart to update**.
-The agent operator has to allow this by setting `CROW_AGENT_REMOTE_UPDATE=restart` on the agent, and the button stays disabled for agents that have not.
+The button stays disabled for agents that do not accept restarts.
+
+| Agent `CROW_AGENT_REMOTE_UPDATE` | Accepts restarts                                                |
+| -------------------------------- | --------------------------------------------------------------- |
+| `restart`                        | always                                                          |
+| unset or `default`               | when the server sets `CROW_AGENT_REMOTE_UPDATE_DEFAULT=restart` |
+| `off`                            | never                                                           |
+
+`CROW_AGENT_REMOTE_UPDATE_DEFAULT` on the server defaults to `off`.
+Set it to `restart` only when your agents run under a supervisor that starts them again, since an agent without one stays down after a restart.
+Agents released before this setting ignore it and accept restarts only with `CROW_AGENT_REMOTE_UPDATE=restart`.
+
 The server never sends the agent code or an image reference: the agent only finishes its work and exits, and its supervisor decides what to start next.
 
 After a request, the agent:

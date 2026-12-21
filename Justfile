@@ -75,7 +75,7 @@ fmt: install-dev-deps
     golangci-lint run --fix
     git ls-files -z --cached --others --exclude-standard '*.go' | xargs -0 gci write --skip-vendor --skip-generated -s standard -s default -s "prefix(codefloe.com/crowci/crow)" --custom-order
 
-test: test-agent test-server test-server-datastore test-cli test-lib
+test: test-go test-server-datastore
 
 ## Run all code generations
 
@@ -177,18 +177,23 @@ install-protoc:
 
 ## test
 
+test-go:
+    CGO_ENABLED=1 go test -race -timeout 120s -tags 'test {{ TAGS }}' `go list ./... | grep -v '/server/store\|/node_modules'`
+
 test-agent:
     CGO_ENABLED=1 go test -race -cover -coverprofile agent-coverage.out -timeout 60s -tags 'test {{ TAGS }}' codefloe.com/crowci/crow/v7/cmd/agent/... codefloe.com/crowci/crow/v7/agent/...
 
 test-server:
-    CGO_ENABLED=1 go test -race -cover -coverprofile server-coverage.out -timeout 60s -tags 'test {{ TAGS }}' codefloe.com/crowci/crow/v7/cmd/server `go list codefloe.com/crowci/crow/v7/server/... | grep -v '/store'`
+    CGO_ENABLED=1 go test -race -cover -coverprofile server-coverage.out -timeout 60s -tags 'test {{ TAGS }}' codefloe.com/crowci/crow/v7/cmd/server `go list codefloe.com/crowci/crow/v7/server/... | grep -v '/server/store'`
 
 test-cli:
-    CGO_ENABLED=1 go test -race -cover -coverprofile cli-coverage.out -timeout 60s -tags 'test {{ TAGS }}' codefloe.com/crowci/crow/v7/cmd/cli codefloe.com/crowci/crow/v7/cli/...
+    CGO_ENABLED=1 go test -race -cover -coverprofile cli-coverage.out -timeout 60s -tags 'test {{ TAGS }}' codefloe.com/crowci/crow/v7/cmd/cli codefloe.com/crowci/crow/v7/cli/... codefloe.com/crowci/crow/v7/cmd/cache-plugin
 
 test-server-datastore:
-    CGO_ENABLED=1 go test -timeout 300s -tags 'test {{ TAGS }}' -run TestMigrate codefloe.com/crowci/crow/v7/server/store/...
-    go test -race -timeout 100s -tags 'test {{ TAGS }}' -skip TestMigrate codefloe.com/crowci/crow/v7/server/store/...
+    CGO_ENABLED=1 go test -p 1 -race -timeout 300s -tags 'test {{ TAGS }}' codefloe.com/crowci/crow/v7/server/store/...
+
+test-server-datastore-migrations:
+    CGO_ENABLED=1 go test -race -timeout 300s -tags 'test {{ TAGS }}' codefloe.com/crowci/crow/v7/server/store/datastore/migration/...
 
 test-server-datastore-coverage:
     CGO_ENABLED=1 go test -race -cover -coverprofile datastore-coverage.out -timeout 600s -tags 'test {{ TAGS }}' codefloe.com/crowci/crow/v7/server/store/...

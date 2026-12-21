@@ -166,6 +166,8 @@ type Config struct {
 	// AgentFilter lets the database queue see which tasks agents connected to
 	// other server instances accept. Nil keeps every instance to its own agents.
 	AgentFilter AgentFilterFn
+	// WaitPollInterval overrides how often the database queue polls in Wait (0 = 500ms default).
+	WaitPollInterval time.Duration
 }
 
 // LockService defines the interface for distributed locking.
@@ -207,7 +209,13 @@ func New(ctx context.Context, config Config) (Queue, error) {
 		if ttl == 0 {
 			ttl = DefaultLeaderLockTTL
 		}
-		q = WithMetrics(NewDatabaseQueue(ctx, config.Store, config.LockService, config.InstanceID, ttl, config.Strategy, config.AgentFilter))
+		dbq := NewDatabaseQueue(ctx, config.Store, config.LockService, config.InstanceID, ttl, config.Strategy, config.AgentFilter)
+		if config.WaitPollInterval > 0 {
+			if concrete, ok := dbq.(*DatabaseQueue); ok {
+				concrete.waitPollInterval = config.WaitPollInterval
+			}
+		}
+		q = WithMetrics(dbq)
 	default:
 		return nil, fmt.Errorf("unsupported queue backend: %s", config.Backend)
 	}

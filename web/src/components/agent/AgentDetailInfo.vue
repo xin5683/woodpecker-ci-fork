@@ -148,6 +148,9 @@ const facts = computed(() => {
   if (agent.host_cpus > 0) {
     rows.push({ label: t('admin.settings.agents.host_cpus'), value: formatHostCores(agent.host_cpus, t) });
   }
+  if (agent.host_cpu_model) {
+    rows.push({ label: t('admin.settings.agents.host_cpu_model'), value: agent.host_cpu_model });
+  }
   if (agent.protocol_version) {
     rows.push({ label: t('admin.settings.agents.version.protocol'), value: String(agent.protocol_version) });
   }

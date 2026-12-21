@@ -138,6 +138,7 @@ var newMigrationIDs = []string{
 	"crow-add-agent-workflow-budget",
 	"crow-add-app-login-codes",
 	"crow-add-push-devices",
+	"crow-add-agent-host-cpu-model",
 }
 
 // allKnownMigrations returns a combined list of all known migration IDs.

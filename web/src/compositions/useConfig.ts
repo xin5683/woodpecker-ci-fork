@@ -12,6 +12,8 @@ export interface AgentProtocol {
 export interface AgentAutoRestart {
   policy: '' | 'off' | 'outdated' | 'release';
   max_parallel: number;
+  // agents that leave CROW_AGENT_REMOTE_UPDATE unset accept restarts
+  restart_by_default?: boolean;
 }
 
 export interface AuthConfig {

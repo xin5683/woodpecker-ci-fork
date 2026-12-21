@@ -39,8 +39,9 @@ func TestValidateRemoteUpdate(t *testing.T) {
 		in, want string
 		wantErr  bool
 	}{
-		{in: "", want: ""},
-		{in: "off", want: ""},
+		{in: "", want: "default"},
+		{in: "default", want: "default"},
+		{in: "off", want: "off"},
 		{in: "restart", want: "restart"},
 		{in: "self", wantErr: true},
 	} {
@@ -57,19 +58,21 @@ func TestValidateRemoteUpdate(t *testing.T) {
 func TestRemoteRestartRequest(t *testing.T) {
 	t.Run("ignores requests when off", func(t *testing.T) {
 		started := 0
-		r := &remoteRestart{state: &fakeIdle{}, start: func(func() error) { started++ }}
+		r := &remoteRestart{mode: "off", state: &fakeIdle{}, start: func(func() error) { started++ }}
 		r.request(t.Context())
 		r.request(t.Context())
 		assert.Zero(t, started)
 	})
 
-	t.Run("starts a single drain in restart mode", func(t *testing.T) {
-		started := 0
-		r := &remoteRestart{mode: "restart", state: &fakeIdle{}, start: func(func() error) { started++ }}
-		r.request(t.Context())
-		r.request(t.Context())
-		assert.Equal(t, 1, started)
-	})
+	for _, mode := range []string{"restart", "default"} {
+		t.Run("starts a single drain in "+mode+" mode", func(t *testing.T) {
+			started := 0
+			r := &remoteRestart{mode: mode, state: &fakeIdle{}, start: func(func() error) { started++ }}
+			r.request(t.Context())
+			r.request(t.Context())
+			assert.Equal(t, 1, started)
+		})
+	}
 }
 
 func TestDrainForRestart(t *testing.T) {
@@ -116,7 +119,17 @@ func TestAgentExitsOnRemoteRestart(t *testing.T) {
 	assert.ErrorIs(t, err, ErrRemoteRestart)
 }
 
-// Without opting in, the agent keeps running through restart requests.
+// An agent that leaves the mode unset follows the server, which only asks when
+// its default allows restarts.
+func TestAgentExitsOnRemoteRestartByDefault(t *testing.T) {
+	addr := startFakeServer(t, &fakeCrowServer{restartRequested: true})
+
+	err := runTestAgent(t, addr, "--agent-config", "")
+
+	assert.ErrorIs(t, err, ErrRemoteRestart)
+}
+
+// An agent that opted out keeps running through restart requests.
 func TestAgentIgnoresRemoteRestartWhenOff(t *testing.T) {
 	ctx, cancel := context.WithCancelCause(t.Context())
 	defer cancel(nil)
@@ -124,12 +137,12 @@ func TestAgentIgnoresRemoteRestartWhenOff(t *testing.T) {
 	var once sync.Once
 	srv := &fakeCrowServer{restartRequested: true}
 	srv.onHealth = func() {
-		// Give the agent time to act on the first report before stopping it.
-		once.Do(func() { time.AfterFunc(500*time.Millisecond, func() { cancel(nil) }) })
+		// Give the agent a moment to act on the first report before stopping it.
+		once.Do(func() { time.AfterFunc(50*time.Millisecond, func() { cancel(nil) }) })
 	}
 	addr := startFakeServer(t, srv)
 
-	err := runTestAgentWithContext(ctx, t, addr, "--agent-config", "")
+	err := runTestAgentWithContext(ctx, t, addr, "--agent-config", "", "--remote-update", "off")
 
 	assert.NoError(t, err)
 }

@@ -12,6 +12,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
@@ -75,6 +76,12 @@ func setQuotaChecker(t *testing.T, checker ciquota.Reporter) {
 	previous := server.Config.Services.CIQuotaReporter
 	server.Config.Services.CIQuotaReporter = checker
 	t.Cleanup(func() { server.Config.Services.CIQuotaReporter = previous })
+}
+
+func TestMain(m *testing.M) {
+	ciQuotaRetryDelay = time.Millisecond
+	nextHoldbackDelay = time.Millisecond
+	os.Exit(m.Run())
 }
 
 func TestCheckCIQuotaRetry(t *testing.T) {
@@ -383,4 +390,92 @@ func TestReportCIQuotaUsageAgentIdentity(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Workflows carry no platform of their own before an agent claims them, so
+// the class must follow the agent that runs the workflow (#1884).
+func TestWorkflowQuotaClassFollowsAgent(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		agentPlatform string
+		wfPlatform    string
+		want          string
+	}{
+		{name: "darwin agent, unset workflow platform", agentPlatform: "darwin/arm64", want: "macos"},
+		{name: "windows agent, unset workflow platform", agentPlatform: "windows/amd64", want: "windows"},
+		{name: "agent platform wins over a stale workflow platform", agentPlatform: "linux/arm64", wfPlatform: "darwin/arm64", want: "linux"},
+		{name: "agent without platform falls back to the workflow", wfPlatform: "darwin/arm64", want: "macos"},
+		{name: "neither set", want: "linux"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			agent := &model.Agent{Platform: tc.agentPlatform}
+			workflow := &model.Workflow{Platform: tc.wfPlatform}
+			assert.Equal(t, tc.want, workflowQuotaClass(agent, workflow))
+		})
+	}
+}
+
+func TestCheckCIQuotaUsesAgentPlatform(t *testing.T) {
+	db := new(store_mocks.MockStore)
+	q := new(queue_mocks.MockQueue)
+	s := RPC{store: db, queue: q}
+	// A queued workflow as the store returns it: no platform yet.
+	db.On("WorkflowLoad", int64(42)).Return(&model.Workflow{ID: 42}, nil)
+	db.On("GetRepo", int64(7)).Return(&model.Repo{FullName: "org/repo"}, nil)
+	q.On("Extend", mock.Anything, int64(1), "42").Return(nil)
+	setQuotaChecker(t, quotaTestReporter{t: t, check: func(_ context.Context, _, class, _ string) (*ciquota.Decision, error) {
+		assert.Equal(t, "macos", class)
+		return &ciquota.Decision{Allowed: true}, nil
+	}})
+	agent := &model.Agent{ID: 1, Name: "mac-agent", Platform: "darwin/arm64"}
+	require.NoError(t, s.checkCIQuota(t.Context(), agent, &model.Task{ID: "42", RepoID: 7}))
+}
+
+func TestReportCIQuotaUsageUsesAgentPlatform(t *testing.T) {
+	reports := make(chan ciquota.Usage, 1)
+	setQuotaChecker(t, quotaTestReporter{t: t, report: func(usage ciquota.Usage) error {
+		reports <- usage
+		return nil
+	}})
+	s := RPC{}
+	workflow := &model.Workflow{ID: 42, Started: 1_700_000_000, Finished: 1_700_000_090}
+	s.reportCIQuotaUsage(&model.Repo{FullName: "org/repo"}, workflow, &model.Agent{
+		ID: 123, Name: "mac-agent", Platform: "darwin/arm64",
+	}, zerolog.Nop())
+	select {
+	case usage := <-reports:
+		assert.Equal(t, "macos", usage.Class)
+	case <-time.After(5 * time.Second):
+		t.Fatal("workflow usage was not reported")
+	}
+}
+
+// Init records the platform of the agent that claimed the workflow, so the
+// stored workflow, its metrics and the usage report agree on it.
+func TestInitRecordsAgentPlatform(t *testing.T) {
+	db := new(store_mocks.MockStore)
+	workflow := &model.Workflow{ID: 42, PipelineID: 8, State: model.StatusPending}
+	agent := &model.Agent{ID: 1, Name: "mac-agent", Platform: "darwin/arm64"}
+	db.On("WorkflowLoad", int64(42)).Return(workflow, nil)
+	db.On("AgentFind", int64(1)).Return(agent, nil)
+	db.On("GetPipeline", int64(8)).Return(&model.Pipeline{ID: 8, RepoID: 7, Status: model.StatusRunning}, nil)
+	db.On("GetRepo", int64(7)).Return(&model.Repo{ID: 7, FullName: "org/repo"}, nil)
+	db.On("TaskGetAgentID", "42", int64(1)).Return(true, nil)
+	db.On("GetUser", mock.Anything).Return((*model.User)(nil), errors.New("no forge user")).Maybe()
+	db.On("WorkflowGetTree", mock.Anything).Return([]*model.Workflow{workflow}, nil).Maybe()
+	db.On("AgentUpdate", mock.Anything).Return(nil).Maybe()
+	var updated *model.Workflow
+	db.On("WorkflowUpdate", mock.Anything).Run(func(args mock.Arguments) {
+		w, ok := args.Get(0).(*model.Workflow)
+		require.True(t, ok)
+		updated = w
+	}).Return(nil)
+	q := new(queue_mocks.MockQueue)
+	q.On("RunningCount", mock.Anything, int64(1)).Return(1, true).Maybe()
+	s := RPC{store: db, queue: q, pubsub: pubsub.New(), metrics: newTestGRPCMetrics()}
+	ctx := metadata.NewIncomingContext(t.Context(), metadata.Pairs("agent_id", "1"))
+	require.NoError(t, s.Init(ctx, "42", rpc.WorkflowState{Started: 1_700_000_000}))
+	require.NotNil(t, updated)
+	assert.Equal(t, "darwin/arm64", updated.Platform)
+	assert.Equal(t, int64(1), updated.AgentID)
 }

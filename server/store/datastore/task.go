@@ -213,7 +213,14 @@ func (s storage) TaskRenewLease(taskID string, agentID int64) (bool, error) {
 		return false, err
 	}
 	affected, _ := res.RowsAffected()
-	return affected == 1, nil
+	if affected == 1 {
+		return true, nil
+	}
+	// MySQL reports 0 rows affected when renewing within the same unix second.
+	if s.driver == DriverMysql {
+		return s.TaskGetAgentID(taskID, agentID)
+	}
+	return false, nil
 }
 
 func (s storage) TaskGetAgentID(taskID string, agentID int64) (bool, error) {

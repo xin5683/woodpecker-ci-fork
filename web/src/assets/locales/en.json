@@ -177,7 +177,9 @@
       "attention_tooltip": "{count} item needs attention | {count} items need attention",
       "stuck_title": "Your pipelines stuck in the queue",
       "stuck_blocked": "blocked",
-      "stuck_waiting": "waiting for an agent"
+      "stuck_waiting": "waiting for an agent",
+      "stuck_dismiss": "Dismiss",
+      "stuck_dismiss_all": "Dismiss all"
     },
     "forge_auth_expired": "Forge connections need attention",
     "forge_auth_expired_tooltip": "{count} forge connection expired | {count} forge connections expired",
@@ -473,19 +475,38 @@
     },
     "deploy_pipeline": {
       "title": "Trigger a deployment for the current pipeline #{pipelineId}",
-      "enter_target": {
-        "title": "Target environment for deployment",
-        "desc": "(Required) Target environment like 'production'. Workflows can filter by adding 'environment: production' to their 'when' block."
+      "loading": "Reading the pipeline's config files",
+      "load_failed": "Failed to read the pipeline's config files.",
+      "environment": {
+        "title": "Environment",
+        "desc": "Environments named in the {0} filters of this pipeline's config files.",
+        "none_declared": "The config files name no environment in {0}. Enter the target to deploy to.",
+        "custom": "Other",
+        "custom_placeholder": "Environment name",
+        "patterns": "The config files also match: {patterns}"
       },
-      "enter_task": {
-        "title": "Deployment task",
-        "desc": "(Optional) Deployment task like 'deploy-app'. Workflows can filter by adding 'task: deploy-app' to their 'when' block."
+      "task": {
+        "title": "Task",
+        "desc": "Tasks named in the {0} filters. Optional.",
+        "none": "No task",
+        "custom": "Other",
+        "custom_placeholder": "Task name"
+      },
+      "workflows": {
+        "title": "Workflows that run",
+        "empty": "No workflow runs for this environment and task. Pick another one or add it to a when filter."
+      },
+      "approval": {
+        "by": "Waits for approval by {approvers}.",
+        "anyone": "Waits for approval by anyone with push access.",
+        "team": "team {team}",
+        "timeout": "Declined after {timeout} without approval."
       },
       "trigger": "Deploy",
       "variables": {
         "delete": "Delete variable",
         "title": "Additional pipeline variables",
-        "desc": "Specify additional variables to be used in the pipeline. Variables with the same name are overwritten.",
+        "desc": "Variables the config files do not declare. Every step gets them as environment variables.",
         "name": "Variable name",
         "value": "Variable value"
       }
@@ -1366,6 +1387,8 @@
           "cancel": "Cancel restart",
           "pending": "Restarting after current workflows",
           "not_accepted": "This agent ignores restart requests. Set CROW_AGENT_REMOTE_UPDATE=restart on the agent to allow them.",
+          "opted_out": "This agent opted out of restart requests with CROW_AGENT_REMOTE_UPDATE=off.",
+          "server_default_off": "This agent follows the server default, which ignores restart requests. Set CROW_AGENT_REMOTE_UPDATE_DEFAULT=restart on the server to allow them.",
           "confirm_title": "Restart this agent?",
           "confirm_text": "The agent stops taking new workflows, finishes the running ones and exits, so its supervisor starts it again on the configured image. It only picks up a newer release if the image tag points to one and the image is pulled on restart.",
           "requested": "The agent restarts once its running workflows finish.",
@@ -1396,6 +1419,7 @@
         "resource_hint": "Per-workflow limit / host total",
         "host_mem": "Host memory",
         "host_cpus": "Host CPU",
+        "host_cpu_model": "CPU model",
         "section_host_budget": "Host budget",
         "host_label": "Host",
         "group_by_host": "Group by host",
@@ -1742,6 +1766,9 @@
         "login": "Login",
         "email": "Email",
         "avatar_url": "Avatar URL",
+        "forge_remote_id": "Forge account ID",
+        "forge_remote_id_desc": "Optional. The ID of the user's forge account, not the username. With it, the user can sign in while registration is closed.",
+        "forge": "Forge",
         "save": "Save user",
         "add": "Add user",
         "notify_text_deleted": "User deleted",

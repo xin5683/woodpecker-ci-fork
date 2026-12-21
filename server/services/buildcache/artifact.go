@@ -187,7 +187,7 @@ func (s *Service) ArtifactUploadInParts(ctx context.Context, r *Reservation, ent
 	if err != nil {
 		return err
 	}
-	return startParts(ctx, storage, artifactObject(entry), entry.Size, s.config.URLExpiry, r)
+	return startParts(ctx, storage, artifactObject(entry), entry.Size, s.config.URLExpiry, s.config.PartSize, r)
 }
 
 // writableArtifact loads an artifact of the workflow.

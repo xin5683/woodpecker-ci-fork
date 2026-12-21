@@ -202,10 +202,22 @@ Core server configuration variables.
 ## AGENT_AUTO_RESTART
 
 - Name: `CROW_AGENT_AUTO_RESTART`
-- Description: Restart agents that accept remote restarts (`CROW_AGENT_REMOTE_UPDATE=restart`) without an admin asking.
+- Description: Restart agents that accept remote restarts without an admin asking.
   One of `off`, `outdated` (agents on an older protocol version than the server) or `release` (agents on any other release).
   Each agent is asked at most once per server release.
   See [Rolling Restarts](/dev/configuration/agent#rolling-restarts).
+- Default: `off`
+
+---
+
+## AGENT_REMOTE_UPDATE_DEFAULT
+
+- Name: `CROW_AGENT_REMOTE_UPDATE_DEFAULT`
+- Description: Whether agents that leave `CROW_AGENT_REMOTE_UPDATE` unset accept remote restarts.
+  With `restart`, admins and `CROW_AGENT_AUTO_RESTART` can restart them, and an agent opts out with `CROW_AGENT_REMOTE_UPDATE=off`.
+  With `off`, only agents that set `CROW_AGENT_REMOTE_UPDATE=restart` accept restarts.
+  Agents older than this setting ignore it.
+  See [Remote Restarts](/dev/configuration/agent#remote-restarts).
 - Default: `off`
 
 ---

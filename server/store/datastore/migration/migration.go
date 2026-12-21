@@ -149,6 +149,7 @@ func Migrate(_ context.Context, db *sql.DB, driver string, _ bool) error {
 		{ID: "crow-add-agent-workflow-budget", Migrate: addAgentWorkflowBudget},
 		{ID: "crow-add-app-login-codes", Migrate: addAppLoginCodes(driver)},
 		{ID: "crow-add-push-devices", Migrate: addPushDevices(driver)},
+		{ID: "crow-add-agent-host-cpu-model", Migrate: addAgentHostCPUModel},
 	}
 
 	if len(newMigrations) > 0 {
@@ -1294,6 +1295,15 @@ func addAgentHostMachineName(tx *sql.Tx) error {
 		return nil
 	}
 	return addColumnIfNotExists("agents", "host_machine_name", "VARCHAR(255)")(tx)
+}
+
+// addAgentHostCPUModel adds the model name of the CPU of the host running an
+// agent's workloads.
+func addAgentHostCPUModel(tx *sql.Tx) error {
+	if !tableExists(tx, "agents") {
+		return nil
+	}
+	return addColumnIfNotExists("agents", "host_cpu_model", "VARCHAR(255)")(tx)
 }
 
 // addUserRoles adds users.roles, the JSON list of instance roles besides admin.

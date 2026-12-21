@@ -80,14 +80,17 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue
 import LogFontSizeControl from './LogFontSizeControl.vue';
 import { useLogFontSize } from './useLogFontSize';
 
-const props = defineProps<{
-  source: 'agent' | 'autoscaler';
-  sourceId: number;
-}>();
+const props = withDefaults(
+  defineProps<{
+    source: 'agent' | 'autoscaler';
+    sourceId: number;
+    maxEntries?: number;
+  }>(),
+  { maxEntries: 5000 },
+);
 
 const RATE_LIMIT_MARKER_RE = /^\d+ lines dropped \(rate limit\)$/;
-const MAX_ENTRIES = 5000;
-// The server replays up to MAX_ENTRIES backlog rows on connect, one SSE message
+// The server replays up to props.maxEntries backlog rows on connect, one SSE message
 // each, and a chatty agent keeps that rate up. Rendering per message means one
 // full-list patch plus one forced layout per message, so incoming entries are
 // collected here and flushed at most every FLUSH_INTERVAL ms instead.
@@ -139,7 +142,7 @@ function flush() {
 
   const next = entries.value.concat(pending);
   pending = [];
-  entries.value = next.length > MAX_ENTRIES ? next.slice(next.length - MAX_ENTRIES) : next;
+  entries.value = next.length > props.maxEntries ? next.slice(next.length - props.maxEntries) : next;
 
   void nextTick(() => {
     if (scrollEl.value) {
@@ -155,8 +158,8 @@ function onEntry(entry: ProcLogEntry) {
   if (entry.id <= lastEntryID) return;
   lastEntryID = entry.id;
   pending.push(entry);
-  if (pending.length > MAX_ENTRIES) {
-    pending.splice(0, pending.length - MAX_ENTRIES);
+  if (pending.length > props.maxEntries) {
+    pending.splice(0, pending.length - props.maxEntries);
   }
   // Fixed deadline rather than a debounce: a continuous stream must never
   // starve the flush.

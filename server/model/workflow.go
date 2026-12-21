@@ -22,8 +22,8 @@ type Workflow struct {
 	bun.BaseModel `bun:"table:workflows"`
 
 	ID                          int64               `json:"id"                            bun:"id,pk,autoincrement"`
-	PipelineID                  int64               `json:"pipeline_id"                   bun:"pipeline_id,unique:s"`
-	PID                         int                 `json:"pid"                           bun:"pid,unique:s"`
+	PipelineID                  int64               `json:"pipeline_id"                   bun:"pipeline_id,unique:workflow_pipeline_pid"`
+	PID                         int                 `json:"pid"                           bun:"pid,unique:workflow_pipeline_pid"`
 	Name                        string              `json:"name"                          bun:"name"`
 	PipelineName                string              `json:"pipeline_name"                 bun:"pipeline_name"`
 	State                       StatusValue         `json:"state"                         bun:"state"`

@@ -120,9 +120,8 @@ func TestDistributedLockExtend(t *testing.T) {
 	assert.Len(t, locks, 1)
 	initialExpiry := locks[0].ExpiresAt
 
-	// Wait a moment and extend
-	time.Sleep(2 * time.Second)
-	extended, err := store.DistributedLockExtend("extend-test", "instance-1", 60)
+	// Extend with a longer TTL so the new expiration is strictly greater without sleeping.
+	extended, err := store.DistributedLockExtend("extend-test", "instance-1", 120)
 	assert.NoError(t, err)
 	assert.True(t, extended)
 
@@ -261,8 +260,13 @@ func TestDistributedLockReacquisitionAfterExpiry(t *testing.T) {
 	assert.NoError(t, err)
 	assert.True(t, acquired)
 
-	// Wait for it to expire
-	time.Sleep(2 * time.Second)
+	// Backdate expiration so the lock is expired immediately without sleeping.
+	_, err = store.db.NewUpdate().
+		Model((*model.DistributedLock)(nil)).
+		Set("expires_at = ?", time.Now().Unix()-10).
+		Where("name = ?", "short-ttl").
+		Exec(t.Context())
+	assert.NoError(t, err)
 
 	// Try to acquire from another instance - should succeed without errors
 	acquired, err = store.DistributedLockAcquire("short-ttl", "instance-2", 60)

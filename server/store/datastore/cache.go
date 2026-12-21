@@ -25,7 +25,7 @@ import (
 // CacheGet retrieves a cache entry by key.
 func (s *storage) CacheGet(key string) (*model.CacheEntry, error) {
 	entry := &model.CacheEntry{}
-	err := s.db.NewSelect().Model(entry).Where("\"key\" = ?", key).Scan(context.Background())
+	err := s.db.NewSelect().Model(entry).Where(s.quoteIdent("key")+" = ?", key).Scan(context.Background())
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrCacheNotFound
@@ -57,7 +57,7 @@ func (s *storage) CacheSet(entry *model.CacheEntry) error {
 
 // CacheDelete removes a cache entry.
 func (s *storage) CacheDelete(key string) error {
-	_, err := s.db.NewDelete().Model((*model.CacheEntry)(nil)).Where("\"key\" = ?", key).Exec(context.Background())
+	_, err := s.db.NewDelete().Model((*model.CacheEntry)(nil)).Where(s.quoteIdent("key")+" = ?", key).Exec(context.Background())
 	return err
 }
 

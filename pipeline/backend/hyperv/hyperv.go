@@ -134,10 +134,11 @@ func (e *hyperv) Load(ctx context.Context) (*types.BackendInfo, error) {
 		Msg("hyperv backend ready")
 
 	return &types.BackendInfo{
-		Platform: runtime.GOOS + "/" + runtime.GOARCH,
-		HostCPUs: int32(runtime.NumCPU()), //nolint:gosec // core count never overflows int32
-		HostMem:  e.hostMemTotal(ctx),
-		HostName: common.Hostname(),
+		Platform:     runtime.GOOS + "/" + runtime.GOARCH,
+		HostCPUs:     int32(runtime.NumCPU()), //nolint:gosec // core count never overflows int32
+		HostMem:      e.hostMemTotal(ctx),
+		HostName:     common.Hostname(),
+		HostCPUModel: common.CPUModel(),
 	}, nil
 }
 

@@ -52,9 +52,9 @@ type Secret struct {
 	bun.BaseModel `bun:"table:secrets"`
 
 	ID        int64                 `json:"id"              bun:"id,pk,autoincrement"`
-	OrgID     int64                 `json:"org_id"          bun:"org_id,notnull,default:0,unique:s"`
-	RepoID    int64                 `json:"repo_id"         bun:"repo_id,notnull,default:0,unique:s"`
-	Name      string                `json:"name"            bun:"name,notnull,unique:s"`
+	OrgID     int64                 `json:"org_id"          bun:"org_id,notnull,default:0,unique:secret_org_repo_name"`
+	RepoID    int64                 `json:"repo_id"         bun:"repo_id,notnull,default:0,unique:secret_org_repo_name"`
+	Name      string                `json:"name"            bun:"name,notnull,unique:secret_org_repo_name"`
 	Value     string                `json:"value,omitempty" bun:"value,type:text"`
 	Images    JSONSliceString       `json:"images"          bun:"images,type:text"`
 	Events    JSONSliceWebhookEvent `json:"events"          bun:"events,type:text"`

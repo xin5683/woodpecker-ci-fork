@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PipelineStep, PipelineWorkflow } from '~/lib/api/types';
-import { getDefaultStepId, getRerunFollowStepId } from './usePipelineNavigation';
+import { StepType } from '~/lib/api/types';
+import { getAutoFollowStepId, getDefaultStepId, getRerunFollowStepId } from './usePipelineNavigation';
 
 function step(pid: number, name: string): PipelineStep {
   return {
@@ -85,5 +86,56 @@ describe('getRerunFollowStepId', () => {
     getRerunFollowStepId([first], null, seen);
 
     expect(getRerunFollowStepId([first, second], null, seen)).toBeNull();
+  });
+});
+
+describe('getAutoFollowStepId', () => {
+  function stateStep(pid: number, state: string, type?: StepType) {
+    return { pid, state, type } as PipelineWorkflow['children'][number];
+  }
+
+  function workflowWith(pid: number, children: PipelineWorkflow['children']): PipelineWorkflow {
+    return { pid, children } as PipelineWorkflow;
+  }
+
+  it('follows the running step within the current workflow', () => {
+    const workflows = [workflowWith(1, [stateStep(10, 'success'), stateStep(11, 'running'), stateStep(12, 'pending')])];
+    // currently on the finished first step -> should advance to the running one
+    expect(getAutoFollowStepId(workflows, 10)).toBe(11);
+  });
+
+  it('does not follow a running service step (the reported bug)', () => {
+    // A service stays "running" for the whole workflow. Auto-follow must skip it
+    // and follow the actual running task step instead.
+    const workflows = [
+      workflowWith(1, [
+        stateStep(10, 'running', StepType.Service),
+        stateStep(11, 'success'),
+        stateStep(12, 'running', StepType.Commands),
+      ]),
+    ];
+    // on step 11 -> should advance to the running command step 12, not the service 10
+    expect(getAutoFollowStepId(workflows, 11)).toBe(12);
+  });
+
+  it('does not jump to a service when only the service is running', () => {
+    const workflows = [
+      workflowWith(1, [stateStep(10, 'running', StepType.Service), stateStep(11, 'success'), stateStep(12, 'pending')]),
+    ];
+    // nothing to follow -> stay where we are
+    expect(getAutoFollowStepId(workflows, 11)).toBeNull();
+  });
+
+  it('returns null when already on the running step', () => {
+    const workflows = [workflowWith(1, [stateStep(10, 'success'), stateStep(11, 'running')])];
+    expect(getAutoFollowStepId(workflows, 11)).toBeNull();
+  });
+
+  it('finds the first running task step across workflows when nothing is selected', () => {
+    const workflows = [
+      workflowWith(1, [stateStep(10, 'success')]),
+      workflowWith(2, [stateStep(20, 'running', StepType.Service), stateStep(21, 'running', StepType.Commands)]),
+    ];
+    expect(getAutoFollowStepId(workflows, null)).toBe(21);
   });
 });

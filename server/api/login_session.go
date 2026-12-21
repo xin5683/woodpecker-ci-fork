@@ -99,6 +99,29 @@ func issueSession(c *gin.Context, _store store.Store, user *model.User) bool {
 	return true
 }
 
+// checkForgeLoginFree reports whether user can take the forge login, which
+// every sign-in copies to the user's login. When another user has it, the
+// sign-in would fail on the unique login, so it is refused as login_taken.
+func checkForgeLoginFree(c *gin.Context, _store store.Store, user *model.User, forgeLogin string) bool {
+	if user.Login == forgeLogin {
+		return true
+	}
+	existing, err := _store.GetUserLogin(forgeLogin)
+	switch {
+	case errors.Is(err, types.RecordNotExist):
+		return true
+	case err != nil:
+		log.Error().Err(err).Msgf("cannot check login availability for %s", forgeLogin)
+		c.Redirect(http.StatusSeeOther, server.Config.Server.RootPath+"/login?error=internal_error")
+		return false
+	case existing.ID != user.ID:
+		log.Error().Msgf("cannot sign in user %d as %s: login already taken by user %d", user.ID, forgeLogin, existing.ID)
+		c.Redirect(http.StatusSeeOther, server.Config.Server.RootPath+"/login?error=login_taken")
+		return false
+	}
+	return true
+}
+
 // ensureUserOrg creates or adopts the user's personal org, or renames it after
 // a login change.
 func ensureUserOrg(_store store.Store, user *model.User, forgeID int64) error {
@@ -127,8 +150,10 @@ func ensureUserOrg(_store store.Store, user *model.User, forgeID int64) error {
 				Private: false,
 				ForgeID: user.ForgeID,
 			}
+			// Without an org the user would keep org ID 0, which stands for no
+			// org at all, so a failed create stops the sign-in.
 			if err := _store.OrgCreate(org); err != nil {
-				log.Error().Err(err).Msgf("cannot create org for user %s", user.Login)
+				return fmt.Errorf("cannot create org for user %s: %w", user.Login, err)
 			}
 			user.OrgID = org.ID
 		}

@@ -860,7 +860,9 @@ type AgentInfo struct {
 	// how the agent reacts to a restart request from the server: "restart" or empty for off
 	RemoteUpdate string `protobuf:"bytes,13,opt,name=remote_update,json=remoteUpdate,proto3" json:"remote_update,omitempty"`
 	// resource budget shared with the other agents on the same host, unset for agents predating protocol 22
-	HostCapacity  *HostCapacity `protobuf:"bytes,14,opt,name=host_capacity,json=hostCapacity,proto3" json:"host_capacity,omitempty"`
+	HostCapacity *HostCapacity `protobuf:"bytes,14,opt,name=host_capacity,json=hostCapacity,proto3" json:"host_capacity,omitempty"`
+	// model name of the CPU of the machine running the workloads, empty when unknown
+	HostCpuModel  string `protobuf:"bytes,15,opt,name=host_cpu_model,json=hostCpuModel,proto3" json:"host_cpu_model,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -991,6 +993,13 @@ func (x *AgentInfo) GetHostCapacity() *HostCapacity {
 		return x.HostCapacity
 	}
 	return nil
+}
+
+func (x *AgentInfo) GetHostCpuModel() string {
+	if x != nil {
+		return x.HostCpuModel
+	}
+	return ""
 }
 
 // HostCapacity is the resource budget of the host the agent runs its workloads on,
@@ -2077,7 +2086,7 @@ const file_crow_proto_rawDesc = "" +
 	"\x18workflow_polling_healthy\x18\x02 \x01(\bR\x16workflowPollingHealthy\x128\n" +
 	"\rhost_capacity\x18\x03 \x01(\v2\x13.proto.HostCapacityR\fhostCapacity\"+\n" +
 	"\x10ClaimTaskRequest\x12\x17\n" +
-	"\atask_id\x18\x01 \x01(\tR\x06taskId\"\xc2\x04\n" +
+	"\atask_id\x18\x01 \x01(\tR\x06taskId\"\xe8\x04\n" +
 	"\tAgentInfo\x12\x1a\n" +
 	"\bplatform\x18\x01 \x01(\tR\bplatform\x12\x1a\n" +
 	"\bcapacity\x18\x02 \x01(\x05R\bcapacity\x12\x18\n" +
@@ -2094,7 +2103,8 @@ const file_crow_proto_rawDesc = "" +
 	"\bhost_mem\x18\v \x01(\x03R\ahostMem\x12)\n" +
 	"\x10protocol_version\x18\f \x01(\x05R\x0fprotocolVersion\x12#\n" +
 	"\rremote_update\x18\r \x01(\tR\fremoteUpdate\x128\n" +
-	"\rhost_capacity\x18\x0e \x01(\v2\x13.proto.HostCapacityR\fhostCapacity\x1a?\n" +
+	"\rhost_capacity\x18\x0e \x01(\v2\x13.proto.HostCapacityR\fhostCapacity\x12$\n" +
+	"\x0ehost_cpu_model\x18\x0f \x01(\tR\fhostCpuModel\x1a?\n" +
 	"\x11CustomLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc3\x02\n" +

@@ -57,6 +57,7 @@ const sampleAgent = {
   limit_cpu_quota: 0,
   host_cpus: 0,
   host_mem: 0,
+  host_cpu_model: '',
   host_group: '',
   host_machine: '',
   host_machine_name: '',
@@ -112,13 +113,18 @@ describe('agentList', () => {
   });
 
   it('clears a search from the no-results action', async () => {
-    const wrapper = mountWithAgent(sampleAgent);
-    await wrapper.setProps({ agents: [], agentFilters: { ...wrapper.props('agentFilters'), search: 'missing' } });
-    const clear = wrapper.findAll('button').find((button) => button.text() === 'clear_filters');
-    expect(clear).toBeDefined();
-    await clear!.trigger('click');
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    expect(wrapper.emitted('updateFilters')).toContainEqual([{ search: '' }]);
+    vi.useFakeTimers();
+    try {
+      const wrapper = mountWithAgent(sampleAgent);
+      await wrapper.setProps({ agents: [], agentFilters: { ...wrapper.props('agentFilters'), search: 'missing' } });
+      const clear = wrapper.findAll('button').find((button) => button.text() === 'clear_filters');
+      expect(clear).toBeDefined();
+      await clear!.trigger('click');
+      await vi.advanceTimersByTimeAsync(350);
+      expect(wrapper.emitted('updateFilters')).toContainEqual([{ search: '' }]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('renders agent metadata and aligns columns', () => {

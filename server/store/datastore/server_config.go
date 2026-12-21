@@ -22,7 +22,7 @@ import (
 
 func (s storage) ServerConfigGet(key string) (string, error) {
 	config := new(model.ServerConfig)
-	err := wrapGet(s.db.NewSelect().Model(config).Where("\"key\" = ?", key).Scan(context.Background()))
+	err := wrapGet(s.db.NewSelect().Model(config).Where(s.quoteIdent("key")+" = ?", key).Scan(context.Background()))
 	if err != nil {
 		return "", err
 	}
@@ -50,5 +50,5 @@ func (s storage) ServerConfigSet(key, value string) error {
 }
 
 func (s storage) ServerConfigDelete(key string) error {
-	return wrapDelete(s.db.NewDelete().Model((*model.ServerConfig)(nil)).Where("\"key\" = ?", key).Exec(context.Background()))
+	return wrapDelete(s.db.NewDelete().Model((*model.ServerConfig)(nil)).Where(s.quoteIdent("key")+" = ?", key).Exec(context.Background()))
 }

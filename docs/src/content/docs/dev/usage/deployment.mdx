@@ -96,7 +96,8 @@ The rules above (deployments enabled, team restriction) apply to every deploymen
 - restarting a deployment pipeline, and rerunning one of its workflows or steps
 - deployment webhooks from the forge (GitHub).
   With **Deployments** off, Crow ignores them.
-  With a team restriction, the user who created the deployment on the forge must have logged in to Crow with that forge account; otherwise the webhook is rejected and the forge shows the reason in its webhook delivery log.
+  With a team restriction, the user who created the deployment on the forge must have logged in to Crow with that forge account.
+  Otherwise the webhook is rejected and the forge shows the reason in its webhook delivery log.
 
 A new deployment can only start from a pipeline that **succeeded**.
 Restarting a deployment pipeline to the same target is a retry and is allowed after a failure.
@@ -110,10 +111,22 @@ Click the **Deploy** button to open the deployment dialog:
 
 ![Deployment Popup](img/deployment2.png)
 
-| Field | Required | Description |
+The dialog reads the config files the source pipeline ran with, which the deployment runs with too:
+
+| Field | Required | Source in the config files |
 | --- | --- | --- |
-| Environment | Yes | Target environment (e.g., `production`, `staging`) |
-| Task | No | Secondary filter to narrow down deployment jobs |
+| Environment | Yes | Names in `when.environment` of workflows and steps that run on `deployment`. **Other** takes a name that is not listed. It shows only when a glob pattern or a workflow without an environment filter would accept one. |
+| Task | No | Names in `when.task` of the workflows that run for the selected environment. |
+| Variables | Depends on the declaration | The `variables:` block and the `when.evaluate` expressions of the workflows that run, as described in [Declaring variables](/dev/usage/pipelines/#declaring-variables). |
+| Additional variables | No | Free-form variables for steps that read them without a declaration. |
+
+The dialog lists the workflows that will run for the selected environment and task, and keeps **Deploy** disabled while none does.
+A workflow with an [approval gate](/dev/usage/workflow-syntax/#approval) shows the users and teams that may approve it, or that anyone with push access may, and its timeout.
+The API lists the same data at `GET /api/v1/repos/{repo_id}/pipelines/{number}/deploy?environment=<name>&task=<name>`.
+
+A new deployment through the dialog, the API or the CLI is refused with `400 Bad Request` when the config files filter on deployments and no workflow runs for the target and task, or when a variable breaks the `options`, `pattern` or `required` setting of a workflow that runs.
+The error names the environments the config files declare.
+Variables without a declaration are passed on unchecked.
 
 From the CLI:
 
@@ -121,7 +134,8 @@ From the CLI:
 crow pipeline deploy acme/app last production --task migrate-db
 ```
 
-`last` picks the newest successful `push` pipeline on the default branch; `--branch`, `--event` and `--status` change that filter.
+`last` selects the newest successful `push` pipeline on the default branch.
+`--branch`, `--event` and `--status` change that filter.
 Only successful pipelines can start a new deployment, so `--status` other than `success` is useful only together with `--event deployment`, to retry a failed deployment to the same target.
 
 ## Filtering Deployments in Workflows

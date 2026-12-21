@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Agent } from '~/lib/api/types';
 
 import {
+  agentAcceptsRestart,
   formatAgentCPU,
   formatAgentMemory,
   formatBytes,
@@ -77,6 +78,7 @@ function agentWith(fields: Partial<Agent>): Agent {
     limit_cpu_quota: 0,
     host_cpus: 0,
     host_mem: 0,
+    host_cpu_model: '',
     ...fields,
   } as Agent;
 }
@@ -132,6 +134,20 @@ describe('hasAgentResources', () => {
 
   it('is false for backends that report nothing', () => {
     expect(hasAgentResources(agentWith({ backend: 'kubernetes' }))).toBe(false);
+  });
+});
+
+describe('agentAcceptsRestart', () => {
+  it('accepts agents that opted in, whatever the server default', () => {
+    expect(agentAcceptsRestart({ remote_update: 'restart' }, false)).toBe(true);
+  });
+  it('follows the server default for agents that leave the mode unset', () => {
+    expect(agentAcceptsRestart({ remote_update: 'default' }, false)).toBe(false);
+    expect(agentAcceptsRestart({ remote_update: 'default' }, true)).toBe(true);
+  });
+  it('refuses agents that opted out and older agents', () => {
+    expect(agentAcceptsRestart({ remote_update: 'off' }, true)).toBe(false);
+    expect(agentAcceptsRestart({ remote_update: '' }, true)).toBe(false);
   });
 });
 

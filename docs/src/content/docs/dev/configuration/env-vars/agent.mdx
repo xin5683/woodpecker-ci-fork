@@ -9,7 +9,8 @@ Core agent configuration variables.
 ### AGENT_CONFIG_FILE
 
 - Name: `CROW_AGENT_CONFIG_FILE`
-- Description: Agent config file path. If set empty the agent will be stateless and unregister on termination.
+- Description: Agent config file path.
+  If set empty the agent will be stateless and unregister on termination.
 - Default: `/etc/crow/agent.conf`
 
 ---
@@ -17,7 +18,8 @@ Core agent configuration variables.
 ### AGENT_SECRET
 
 - Name: `CROW_AGENT_SECRET`
-- Description: A shared secret used by server and agents to authenticate communication. A secret can be generated via `openssl rand -hex 32`.
+- Description: A shared secret used by server and agents to authenticate communication.
+  A secret can be generated via `openssl rand -hex 32`.
 - Default: none
 
 ---
@@ -25,7 +27,7 @@ Core agent configuration variables.
 ### AGENT_SECRET_FILE
 
 - Name: `CROW_AGENT_SECRET_FILE`
-- Description: Filepath containing the agent secret, e.g. `/etc/woodpecker/agent-secret.conf`
+- Description: Path to a file containing the agent secret, for example `/etc/woodpecker/agent-secret.conf`
 - Default: none
 
 ---
@@ -49,7 +51,8 @@ Core agent configuration variables.
 ### HOSTNAME
 
 - Name: `CROW_HOSTNAME`
-- Description: Agent hostname. Used for workflow filtering via `labels: hostname:` and as the default agent name if not explicitly configured.
+- Description: Agent hostname.
+  Used for workflow filtering via `labels: hostname:` and as the default agent name if not explicitly configured.
 - Default: none
 
 ---
@@ -59,7 +62,10 @@ Core agent configuration variables.
 ### AGENT_LABELS
 
 - Name: `CROW_AGENT_LABELS`
-- Description: Configures custom labels for the agent, to enable workflow filtering. Accepts a list of key-value pairs like `key=value,second-key=*`. Agents provide three additional labels `platform=os/arch`, `hostname=my-agent` and `repo=*` which can be overwritten if needed. Labels with the reserved `crowci/` prefix are ignored, because the server uses them for task metadata and for scoping agents to organizations.
+- Description: Configures custom labels for the agent, to enable workflow filtering.
+  Accepts a list of key-value pairs like `key=value,second-key=*`.
+  Agents provide three additional labels `platform=os/arch`, `hostname=my-agent` and `repo=*` which can be overwritten if needed.
+  Labels with the reserved `crowci/` prefix are ignored, because the server uses them for task metadata and for scoping agents to organizations.
 - Default: none
 
 ---
@@ -69,7 +75,8 @@ Core agent configuration variables.
 ### BACKEND
 
 - Name: `CROW_BACKEND`
-- Description: Crow backend to use. Possible values are `auto-detect`, `docker`, `local` or `kubernetes`.
+- Description: Crow backend to use.
+  Possible values are `auto-detect`, `docker`, `local` or `kubernetes`.
 - Default: `auto-detect`
 
 ---
@@ -85,7 +92,9 @@ Core agent configuration variables.
 ### WORKFLOW_MEM
 
 - Name: `CROW_WORKFLOW_MEM`
-- Description: Memory one workflow reserves from the host budget set in the host file, e.g. `8Gi`. Required when the host file limits memory, unless the backend has a memory limit to fall back to. See [Sharing a Host Between Agents](/dev/configuration/agent/#sharing-a-host-between-agents).
+- Description: Memory one workflow reserves from the host budget set in the host file, for example, `8Gi`.
+  Required when the host file limits memory, unless the backend has a memory limit to fall back to.
+  See [Sharing a Host Between Agents](/dev/configuration/agent/#sharing-a-host-between-agents).
 - Default: `CROW_BACKEND_DOCKER_LIMIT_MEM` on Docker, the VM memory on Tart and Hyper-V
 
 ---
@@ -93,7 +102,9 @@ Core agent configuration variables.
 ### WORKFLOW_CPUS
 
 - Name: `CROW_WORKFLOW_CPUS`
-- Description: CPUs one workflow reserves from the host budget set in the host file, e.g. `2` or `1500m`. Required when the host file limits CPUs, unless the backend has a CPU limit to fall back to. See [Sharing a Host Between Agents](/dev/configuration/agent/#sharing-a-host-between-agents).
+- Description: CPUs one workflow reserves from the host budget set in the host file, for example, `2` or `1500m`.
+  Required when the host file limits CPUs, unless the backend has a CPU limit to fall back to.
+  See [Sharing a Host Between Agents](/dev/configuration/agent/#sharing-a-host-between-agents).
 - Default: `CROW_BACKEND_DOCKER_LIMIT_CPU_QUOTA` on Docker, the VM CPUs on Tart and Hyper-V
 
 ---
@@ -101,14 +112,22 @@ Core agent configuration variables.
 ### AGENT_MAX_LIFETIME_WORKFLOWS
 
 - Name: `CROW_AGENT_MAX_LIFETIME_WORKFLOWS`
-- Description: Number of workflows the agent runs before it retires: it stops polling, drains what it is running, flushes workflow logs, reports retirement and exits with status 0. Agents registered with an individual token, such as those the autoscaler creates, remain on record as retired until their owner removes the machine and the record. Use `1` for single-use agents that get a fresh machine per job, and make sure the supervisor does not restart the process. `0` disables the limit. See [Single-Use Agents](/dev/configuration/agent/#single-use-agents).
+- Description: Number of workflows the agent runs before it retires: it stops polling, drains what it is running, flushes workflow logs, reports retirement and exits with status 0.
+  Agents registered with an individual token, such as those the autoscaler creates, remain on record as retired until their owner removes the machine and the record.
+  Use `1` for single-use agents that get a fresh machine per job, and make sure the supervisor does not restart the process.
+  `0` disables the limit.
+  See [Single-Use Agents](/dev/configuration/agent/#single-use-agents).
 - Default: `0`
 
 ### AGENT_REMOTE_UPDATE
 
 - Name: `CROW_AGENT_REMOTE_UPDATE`
-- Description: How the agent reacts when an admin asks it to restart onto a newer release. With `restart`, it stops taking new workflows, finishes the running ones and exits with a non-zero status, so its supervisor starts it again. With `off`, it logs the request and keeps running. See [Remote Restarts](/dev/configuration/agent/#remote-restarts).
-- Default: `off`
+- Description: How the agent reacts when an admin asks it to restart onto a newer release.
+  With `restart`, it stops taking new workflows, finishes the running ones and exits with a non-zero status, so its supervisor starts it again.
+  With `off`, it logs the request and keeps running.
+  With `default` or unset, the agent follows the server's `CROW_AGENT_REMOTE_UPDATE_DEFAULT`.
+  See [Remote Restarts](/dev/configuration/agent/#remote-restarts).
+- Default: `default`
 
 ---
 
@@ -125,7 +144,8 @@ Core agent configuration variables.
 ### GRPC_VERIFY
 
 - Name: `CROW_GRPC_VERIFY`
-- Description: Whether the `grpc` server certificate should be verified. Only valid when `CROW_GRPC_SECURE=true`.
+- Description: Whether the `grpc` server certificate should be verified.
+  Only valid when `CROW_GRPC_SECURE=true`.
 - Default: `true`
 
 ---
@@ -165,7 +185,10 @@ Core agent configuration variables.
 ### GRPC_MAX_ERROR_DURATION
 
 - Name: `CROW_GRPC_MAX_ERROR_DURATION`
-- Description: How long the agent keeps retrying gRPC calls to the server before giving up and exiting for a supervisor restart. Sized to outlast a normal server bounce (kernel auto-reboot, deploy, cert renewal) so transient outages do not cost the whole agent process. Each successful call resets the timer; only an uninterrupted error window beyond this duration triggers the exit.
+- Description: How long the agent keeps retrying gRPC calls to the server before giving up and exiting for a supervisor restart.
+  Sized to outlast a normal server bounce (kernel reboot, deploy, cert renewal) so transient outages do not cost the whole agent process.
+  Each successful call resets the timer.
+  Only an uninterrupted error window beyond this duration triggers the exit.
 - Default: `5m`
 
 ---
@@ -195,7 +218,8 @@ Supervisors (Docker, Kubernetes, systemd) should be configured to restart the ag
 ### LOG_LEVEL
 
 - Name: `CROW_LOG_LEVEL`
-- Description: Logging level. Possible values are `trace`, `debug`, `info`, `warn`, `error`, `fatal`, `panic`, and `disabled`.
+- Description: Logging level.
+  Possible values are `trace`, `debug`, `info`, `warn`, `error`, `fatal`, `panic`, and `disabled`.
 - Default: none
 
 ---
@@ -203,7 +227,8 @@ Supervisors (Docker, Kubernetes, systemd) should be configured to restart the ag
 ### LOG_FILE
 
 - Name: `CROW_LOG_FILE`
-- Description: Output destination for logs. `stdout` and `stderr` can be used as special keywords.
+- Description: Output destination for logs.
+  `stdout` and `stderr` can be used as special keywords.
 - Default: `stderr`
 
 ---
@@ -235,7 +260,8 @@ Supervisors (Docker, Kubernetes, systemd) should be configured to restart the ag
 ### PROCLOG_LOCAL_BUFFER
 
 - Name: `CROW_PROCLOG_LOCAL_BUFFER`
-- Description: Local ring buffer size (lines) for outgoing process logs. Lines accumulated during a temporary gRPC outage are back-filled on reconnect.
+- Description: Local ring buffer size (lines) for outgoing process logs.
+  Lines accumulated during a temporary gRPC outage are back-filled on reconnect.
 - Default: `500`
 
 ---
@@ -259,5 +285,7 @@ Supervisors (Docker, Kubernetes, systemd) should be configured to restart the ag
 ### PROCLOG_RATE_LIMIT
 
 - Name: `CROW_PROCLOG_RATE_LIMIT`
-- Description: Token-bucket refill rate (lines/sec); bucket capacity is 2× this value. Lines exceeding the limit are collapsed into a single `"N dropped (rate limit)"` line per second.
+- Description: Token-bucket refill rate (lines/sec).
+  Bucket capacity is 2× this value.
+  Lines exceeding the limit are collapsed into a single `"N dropped (rate limit)"` line per second.
 - Default: `100`

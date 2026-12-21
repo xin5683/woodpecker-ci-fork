@@ -18,6 +18,7 @@ import (
 	"context"
 
 	"codefloe.com/crowci/crow/v7/server/model"
+	"codefloe.com/crowci/crow/v7/server/store/types"
 )
 
 // WorkflowsAwaitingApprovalBefore returns workflows whose approval gate has
@@ -65,4 +66,51 @@ func (s storage) WorkflowsPendingApprovalForUser(_ int64) ([]*model.Workflow, er
 		Where("approval_state = ?", model.ApprovalPending).
 		Scan(context.Background())
 	return out, err
+}
+
+// WorkflowUpdateApproval checks the source state in the write itself. A
+// cancellation or another decision can win after the caller loads the row.
+func (s storage) WorkflowUpdateApproval(workflow *model.Workflow) error {
+	state, approval := model.StatusBlocked, model.ApprovalPending
+	if workflow.ApprovalState == model.ApprovalPending {
+		state, approval = model.StatusPending, model.ApprovalNone
+	}
+	result, err := s.db.NewUpdate().Model(workflow).WherePK().
+		Column("state", "approval_state", "approval_deadline").
+		Where("state = ? AND approval_state = ?", state, approval).
+		Exec(context.Background())
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err == nil && n == 0 {
+		return types.RecordNotExist
+	}
+	return err
+}
+
+// UpdatePipelineApprovalStatus keeps a delayed gate notification from
+// overwriting a cancellation after the workflow transition succeeded.
+func (s storage) UpdatePipelineApprovalStatus(pipeline *model.Pipeline) error {
+	ctx := context.Background()
+	result, err := s.db.NewUpdate().Model(pipeline).WherePK().Column("status").
+		Where("status <> ?", model.StatusKilled).Exec(ctx)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil || n > 0 {
+		return err
+	}
+	// MySQL counts changed rows, not matched ones, so a status that another
+	// refresh already saved also reads as zero rows.
+	open, err := s.db.NewSelect().Model((*model.Pipeline)(nil)).
+		Where("id = ? AND status <> ?", pipeline.ID, model.StatusKilled).Exists(ctx)
+	if err != nil {
+		return err
+	}
+	if !open {
+		return types.RecordNotExist
+	}
+	return nil
 }

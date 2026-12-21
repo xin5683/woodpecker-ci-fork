@@ -139,8 +139,13 @@ func (s storage) UserListAll() ([]*model.User, error) {
 
 func (s storage) DeleteUser(user *model.User) error {
 	return s.db.RunInTx(context.Background(), nil, func(ctx context.Context, tx bun.Tx) error {
-		if err := s.orgDelete(ctx, &tx, user.OrgID); err != nil {
-			return fmt.Errorf("failed to delete org: %w", err)
+		// A user an admin tied to a forge account has no personal org until the
+		// first sign-in. Org ID 0 is no org: deleting it would remove every
+		// secret and repo that has no org.
+		if user.OrgID != 0 {
+			if err := s.orgDelete(ctx, &tx, user.OrgID); err != nil {
+				return fmt.Errorf("failed to delete org: %w", err)
+			}
 		}
 
 		res, err := tx.NewDelete().Model((*model.User)(nil)).Where("id = ?", user.ID).Exec(ctx)

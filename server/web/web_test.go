@@ -18,16 +18,33 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"codefloe.com/crowci/crow/v7/server"
 )
 
+func newCustomFileRouter() *gin.Engine {
+	e := gin.New()
+	e.GET("/assets/*filepath", handleCustomFilesAndAssets(nil))
+	return e
+}
+
 func Test_custom_file_returns_OK_and_empty_content_and_fitting_mimetype(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+
+	origJS := server.Config.Server.CustomJsFile
+	origCSS := server.Config.Server.CustomCSSFile
+	t.Cleanup(func() {
+		server.Config.Server.CustomJsFile = origJS
+		server.Config.Server.CustomCSSFile = origCSS
+	})
+	server.Config.Server.CustomJsFile = ""
+	server.Config.Server.CustomCSSFile = ""
 
 	filesToTest := []struct {
 		fileURL       string
@@ -43,14 +60,14 @@ func Test_custom_file_returns_OK_and_empty_content_and_fitting_mimetype(t *testi
 		},
 	}
 
+	router := newCustomFileRouter()
 	for _, f := range filesToTest {
 		t.Run(f.fileURL, func(t *testing.T) {
 			request, err := http.NewRequest(http.MethodGet, f.fileURL, nil)
 			request.RequestURI = f.fileURL // additional required for mocking
-			assert.NoError(t, err)
+			require.NoError(t, err)
 
 			rr := httptest.NewRecorder()
-			router, _ := New()
 			router.ServeHTTP(rr, request)
 
 			assert.Equal(t, 200, rr.Code)
@@ -63,29 +80,32 @@ func Test_custom_file_returns_OK_and_empty_content_and_fitting_mimetype(t *testi
 func Test_custom_file_return_actual_content(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	temp, err := os.CreateTemp(os.TempDir(), "data.txt")
-	assert.NoError(t, err)
-	_, err = temp.Write([]byte("EXPECTED-DATA"))
-	assert.NoError(t, err)
-	err = temp.Close()
-	assert.NoError(t, err)
+	origJS := server.Config.Server.CustomJsFile
+	origCSS := server.Config.Server.CustomCSSFile
+	t.Cleanup(func() {
+		server.Config.Server.CustomJsFile = origJS
+		server.Config.Server.CustomCSSFile = origCSS
+	})
 
-	server.Config.Server.CustomJsFile = temp.Name()
-	server.Config.Server.CustomCSSFile = temp.Name()
+	tempPath := filepath.Join(t.TempDir(), "data.txt")
+	require.NoError(t, os.WriteFile(tempPath, []byte("EXPECTED-DATA"), 0o600))
+
+	server.Config.Server.CustomJsFile = tempPath
+	server.Config.Server.CustomCSSFile = tempPath
 
 	customRequestedFilesToTest := []string{
 		"/assets/custom.js",
 		"/assets/custom.css",
 	}
 
+	router := newCustomFileRouter()
 	for _, f := range customRequestedFilesToTest {
 		t.Run(f, func(t *testing.T) {
 			request, err := http.NewRequest(http.MethodGet, f, nil)
 			request.RequestURI = f // additional required for mocking
-			assert.NoError(t, err)
+			require.NoError(t, err)
 
 			rr := httptest.NewRecorder()
-			router, _ := New()
 			router.ServeHTTP(rr, request)
 
 			assert.Equal(t, 200, rr.Code)

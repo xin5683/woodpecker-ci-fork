@@ -408,6 +408,9 @@ func HandleAuth(c *gin.Context) {
 			c.Redirect(http.StatusSeeOther, server.Config.Server.RootPath+"/login?error=internal_error")
 			return
 		}
+		if !checkForgeLoginFree(c, _store, user, userFromForge.Login) {
+			return
+		}
 	} else {
 		// Fall back to the legacy `users` row, for installations that predate the
 		// user_forges table. The lookup is scoped to this forge: an account on
@@ -422,6 +425,16 @@ func HandleAuth(c *gin.Context) {
 
 		// If user exists but has no UserForge entry, create one (migration from legacy)
 		if user != nil {
+			if !checkForgeLoginFree(c, _store, user, userFromForge.Login) {
+				return
+			}
+			if user.Login != userFromForge.Login {
+				// An admin may have tied the user to this account by its remote ID
+				// under another login. A wrong ID admits the wrong person, so the
+				// link is logged for the admin to check.
+				log.Warn().Msgf("linking forge %d account %s (remote ID %s) to user %s, whose login is replaced with the forge login",
+					forgeID, userFromForge.Login, userFromForge.ForgeRemoteID, user.Login)
+			}
 			userForge = &model.UserForge{
 				UserID:        user.ID,
 				ForgeID:       forgeID,
@@ -521,6 +534,10 @@ func HandleAuth(c *gin.Context) {
 		}
 	}
 
+	// The personal org is looked up and named by the forge login, which is
+	// forge-verified. A login an admin chose must never pick the org.
+	user.Login = userFromForge.Login
+
 	// create or set the user's organization if it isn't linked yet
 	if err := ensureUserOrg(_store, user, forgeID); err != nil {
 		log.Error().Err(err).Msg("cannot set up personal org")
@@ -561,73 +578,6 @@ func HandleAuth(c *gin.Context) {
 	}
 
 	c.Redirect(http.StatusSeeOther, server.Config.Server.RootPath+"/")
-}
-
-func updateRepoPermissions(c *gin.Context, user *model.User, _store store.Store) error {
-	userForges, err := _store.UserForgeList(user.ID)
-	if err != nil {
-		return fmt.Errorf("failed to get user forges: %w", err)
-	}
-
-	for _, uf := range userForges {
-		_forge, err := server.Config.Services.Manager.ForgeByID(uf.ForgeID)
-		if err != nil {
-			log.Error().Err(err).Int64("forge_id", uf.ForgeID).Msg("cannot get forge by ID for permission sync, skipping")
-			continue
-		}
-
-		// Build a user with this forge's credentials
-		forgeUser := *user
-		forgeUser.ForgeID = uf.ForgeID
-		forgeUser.AccessToken = uf.AccessToken
-		forgeUser.RefreshToken = uf.RefreshToken
-		forgeUser.Expiry = uf.Expiry
-
-		// The forge lists the repos the user owns, collaborates on or reaches
-		// through a team or org, so these are the repos the user is a member
-		// of. Forge admin rights do not add repos to it.
-		repos, reposErr := _forge.Repos(c, &forgeUser)
-		memberRepoIDs := make([]int64, 0, len(repos))
-
-		for _, forgeRepo := range repos {
-			dbRepo, err := _store.GetRepoByForgeAndRemoteID(uf.ForgeID, forgeRepo.ForgeRemoteID)
-			if err != nil && errors.Is(err, types.RecordNotExist) {
-				continue
-			}
-			if err != nil {
-				log.Error().Err(err).Msg("failed to get repo by forge ID during permission sync")
-				continue
-			}
-
-			if !dbRepo.IsActive {
-				continue
-			}
-
-			log.Debug().Msgf("synced user permission for user %s and repo %s", user.Login, dbRepo.FullName)
-			perm := forgeRepo.Perm
-			perm.Repo = dbRepo
-			perm.RepoID = dbRepo.ID
-			perm.UserID = user.ID
-			perm.Synced = time.Now().Unix()
-			perm.Member = true
-			if err := _store.PermUpsert(perm); err != nil {
-				log.Error().Err(err).Msg("failed to upsert permission during sync")
-				continue
-			}
-			memberRepoIDs = append(memberRepoIDs, dbRepo.ID)
-		}
-
-		// A partial list would drop repos the user is still a member of.
-		if reposErr != nil {
-			log.Warn().Err(reposErr).Int64("forge_id", uf.ForgeID).Msg("cannot list the user's repos, keeping their repo list as it is")
-			continue
-		}
-		if err := _store.PermResetMembership(user.ID, uf.ForgeID, memberRepoIDs); err != nil {
-			log.Error().Err(err).Int64("forge_id", uf.ForgeID).Msg("failed to update the user's repo list during sync")
-		}
-	}
-
-	return nil
 }
 
 func GetLogout(c *gin.Context) {

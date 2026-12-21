@@ -35,18 +35,18 @@ var ErrRemoteRestart = errors.New("restart requested by the server to update the
 // last workflow has finished. A variable so tests do not have to wait.
 var remoteRestartPollInterval = 2 * time.Second
 
-const remoteUpdateOff = "off"
-
 // validateRemoteUpdate checks the CROW_AGENT_REMOTE_UPDATE value and returns
-// the mode reported to the server, empty when restart requests are ignored.
+// the mode reported to the server. Unset means the agent follows the server's
+// CROW_AGENT_REMOTE_UPDATE_DEFAULT.
 func validateRemoteUpdate(mode string) (string, error) {
 	switch mode {
-	case "", remoteUpdateOff:
-		return "", nil
-	case rpc.RemoteUpdateRestart:
+	case "", rpc.RemoteUpdateDefault:
+		return rpc.RemoteUpdateDefault, nil
+	case rpc.RemoteUpdateOff, rpc.RemoteUpdateRestart:
 		return mode, nil
 	default:
-		return "", fmt.Errorf("invalid remote update mode %q, use %q or %q", mode, remoteUpdateOff, rpc.RemoteUpdateRestart)
+		return "", fmt.Errorf("invalid remote update mode %q, use %q, %q or %q",
+			mode, rpc.RemoteUpdateDefault, rpc.RemoteUpdateRestart, rpc.RemoteUpdateOff)
 	}
 }
 
@@ -55,10 +55,11 @@ type idleState interface {
 	Idle() bool
 }
 
-// remoteRestart reacts to restart requests from the server. With the restart
-// mode it drains once: the server already stopped handing the agent new work,
-// so it waits for the running workflows and then shuts the agent down with
-// ErrRemoteRestart. Otherwise it logs once that the request is ignored.
+// remoteRestart reacts to restart requests from the server. Unless the agent
+// opted out, it drains once: the server already stopped handing the agent new
+// work, so it waits for the running workflows and then shuts the agent down
+// with ErrRemoteRestart. An agent that opted out logs once that the request is
+// ignored.
 type remoteRestart struct {
 	mode  string
 	state idleState
@@ -70,8 +71,10 @@ type remoteRestart struct {
 
 func (r *remoteRestart) request(ctx context.Context) {
 	r.once.Do(func() {
-		if r.mode != rpc.RemoteUpdateRestart {
-			log.Warn().Msg("server requested a restart to update the agent, ignoring it because CROW_AGENT_REMOTE_UPDATE is not set to restart")
+		// With the default mode the server only asks when its own default
+		// allows restarts, so only an explicit opt-out ignores the request.
+		if r.mode == rpc.RemoteUpdateOff {
+			log.Warn().Msg("server requested a restart to update the agent, ignoring it because CROW_AGENT_REMOTE_UPDATE is set to off")
 			return
 		}
 		log.Info().Msg("server requested a restart to update the agent, finishing running workflows first")

@@ -30,4 +30,25 @@ describe('useStuckPipelines', () => {
     expect(s.isStuck(3, 43)).toBe(false);
     expect(s.isStuck(4, 42)).toBe(false);
   });
+
+  it('hides dismissed pipelines and forgets them once they are no longer stuck', async () => {
+    const a: StuckPipeline = { repo_id: 1, repo_full_name: 'o/a', pipeline_number: 1, created: 1, workflows: [] };
+    const b: StuckPipeline = { repo_id: 1, repo_full_name: 'o/a', pipeline_number: 2, created: 1, workflows: [] };
+    getUserStuckPipelines.mockResolvedValue([a, b]);
+
+    const s = useStuckPipelines();
+    await s.load();
+    s.dismiss(a);
+
+    expect(s.visible.value).toEqual([b]);
+    expect(s.isStuck(1, 1)).toBe(true);
+    expect(JSON.parse(localStorage.getItem('crow-stuck-pipelines-dismissed') ?? '[]')).toEqual(['1-1']);
+
+    getUserStuckPipelines.mockResolvedValue([b]);
+    await s.load();
+    expect(JSON.parse(localStorage.getItem('crow-stuck-pipelines-dismissed') ?? '[]')).toEqual([]);
+
+    s.dismissAll();
+    expect(s.visible.value).toEqual([]);
+  });
 });

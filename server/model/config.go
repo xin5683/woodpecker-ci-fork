@@ -22,9 +22,9 @@ type Config struct {
 	bun.BaseModel `bun:"table:configs"`
 
 	ID     int64  `json:"-"    bun:"id,pk,autoincrement"`
-	RepoID int64  `json:"-"    bun:"repo_id,unique:s"`
-	Hash   string `json:"hash" bun:"hash,unique:s"`
-	Name   string `json:"name" bun:"name,unique:s"`
+	RepoID int64  `json:"-"    bun:"repo_id,unique:config_repo_hash_name"`
+	Hash   string `json:"hash" bun:"hash,unique:config_repo_hash_name"`
+	Name   string `json:"name" bun:"name,unique:config_repo_hash_name"`
 	Data   []byte `json:"data" bun:"data"`
 	// GeneratedFrom names the config this one was produced from, for configs that
 	// are not fetched from the forge but computed by the server. Currently this is
@@ -51,8 +51,8 @@ func (Config) TableName() string {
 type PipelineConfig struct {
 	bun.BaseModel `bun:"table:pipeline_configs"`
 
-	ConfigID   int64 `json:"-"   bun:"config_id,notnull,unique:s"`
-	PipelineID int64 `json:"-"   bun:"pipeline_id,notnull,unique:s"`
+	ConfigID   int64 `json:"-"   bun:"config_id,notnull,unique:pipeline_config_pair"`
+	PipelineID int64 `json:"-"   bun:"pipeline_id,notnull,unique:pipeline_config_pair"`
 }
 
 func (PipelineConfig) TableName() string {

@@ -17,6 +17,7 @@ package pipeline
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -570,11 +571,21 @@ func RerunStep(ctx context.Context, _forge forge.Forge, _store store.Store, curr
 	return nil
 }
 
-// collectRerunSteps determines which steps to keep for a step rerun:
-// the target step, any steps that depend on it (transitively), the steps whose
-// outputs those reference, plus all clone and service steps.
-// Clone/service steps are added after the cascade to avoid pulling in all steps
-// (since the compiler sets implicit DependsOn=[clone] on every step).
+// collectRerunSteps determines which steps to keep for a step rerun: the
+// target step, the steps that depend on it (transitively), and everything those
+// steps need to run, plus all clone and service steps.
+//
+// A rerun runs in a new workflow with a new workspace, so the steps a kept step
+// depends on, and the steps whose outputs it takes with `from_step`, run again
+// too. Without them a step would start before the clone and cache restore steps
+// and find an empty workspace. Those upstream steps do not pull in their own
+// dependents.
+//
+// Cache steps do not pull in their dependencies: the cache save and artifact
+// upload steps depend on every work step, and would turn the rerun into a full
+// workflow rerun. Clone and service steps are added last, so they do not drive
+// the forward cascade either (the compiler makes every step without explicit
+// dependencies depend on the clone step).
 func collectRerunSteps(targetStepName string, cfg *backend_types.Config) map[string]bool {
 	keepNames := map[string]bool{targetStepName: true}
 
@@ -602,19 +613,21 @@ func collectRerunSteps(targetStepName string, cfg *backend_types.Config) map[str
 		}
 	}
 
-	// Steps whose outputs the kept steps take with `from_step` run again too,
-	// since outputs are not kept between runs. They do not pull in their own
-	// dependents.
+	// Backward closure: what the kept steps depend on or take outputs from.
 	changed = true
 	for changed {
 		changed = false
 		for _, step := range allSteps {
-			if !keepNames[step.Name] {
+			if !keepNames[step.Name] || step.Type == backend_types.StepTypeCache {
 				continue
 			}
+			needs := slices.Clone(step.DependsOn)
 			for _, ref := range step.OutputRefs {
-				if !keepNames[ref.Step] {
-					keepNames[ref.Step] = true
+				needs = append(needs, ref.Step)
+			}
+			for _, name := range needs {
+				if !keepNames[name] {
+					keepNames[name] = true
 					changed = true
 				}
 			}
@@ -632,13 +645,17 @@ func collectRerunSteps(targetStepName string, cfg *backend_types.Config) map[str
 }
 
 // filterConfigInPlace removes steps not in keepNames from the config's stages,
-// and drops stages that become empty.
+// drops stages that become empty, and removes the dependencies on removed
+// steps, so the kept steps never wait on a step that is not in the workflow.
 func filterConfigInPlace(cfg *backend_types.Config, keepNames map[string]bool) {
 	var filteredStages []*backend_types.Stage
 	for _, stage := range cfg.Stages {
 		var filteredSteps []*backend_types.Step
 		for _, step := range stage.Steps {
 			if keepNames[step.Name] {
+				step.DependsOn = slices.DeleteFunc(slices.Clone(step.DependsOn), func(dep string) bool {
+					return !keepNames[dep]
+				})
 				filteredSteps = append(filteredSteps, step)
 			}
 		}

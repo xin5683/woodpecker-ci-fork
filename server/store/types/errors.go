@@ -24,5 +24,8 @@ var RecordNotExist = sql.ErrNoRows
 // ErrNameTaken reports that a login or org name is already in use.
 var ErrNameTaken = errors.New("name already taken")
 
+// ErrForgeAccountTaken reports that a forge account already belongs to a user.
+var ErrForgeAccountTaken = errors.New("forge account already taken")
+
 // ErrConflict reports that a record with the same unique key already exists.
 var ErrConflict = errors.New("record already exists")

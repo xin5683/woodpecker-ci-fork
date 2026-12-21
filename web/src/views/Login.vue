@@ -29,12 +29,14 @@
             <Button
               v-if="showOidcButton"
               size="lg"
-              class="h-11 w-full justify-center"
+              class="h-auto min-h-11 w-full justify-center whitespace-normal py-2"
               :disabled="oidcLoading"
               @click="doOidcLogin"
             >
               <Icon v-if="oidcLoading" name="spinner" class="h-5 w-5 animate-spin" aria-hidden="true" />
-              <span v-else>{{ $t('sign_in_with', { name: appConfig.auth.oidc.name }) }}</span>
+              <span v-else class="min-w-0 text-center [overflow-wrap:anywhere]">{{
+                $t('sign_in_with', { name: appConfig.auth.oidc.name })
+              }}</span>
             </Button>
             <div
               v-if="showOidcButton && showLdapForm"
@@ -55,13 +57,13 @@
                 :key="forge.id"
                 :variant="onlySignInMethod ? 'default' : 'outline'"
                 size="lg"
-                class="h-11 w-full justify-center"
+                class="h-auto min-h-11 w-full justify-center whitespace-normal py-2"
                 :disabled="loading === forge.id"
                 :aria-label="$t('sign_in_with', { name: forgeLabel(forge) })"
                 @click="doLogin(forge.id)"
               >
                 <Icon v-if="loading === forge.id" name="spinner" class="h-5 w-5 animate-spin" aria-hidden="true" />
-                <span v-else class="flex items-center gap-2">
+                <span v-else class="flex min-w-0 items-center gap-2">
                   <!-- the forge artwork follows the page mode, so a filled button sets it on the page color -->
                   <span class="flex shrink-0" :class="{ 'bg-background p-0.5': onlySignInMethod }">
                     <Icon v-if="hasBuiltInIcon(forge)" :name="forge.type as IconNames" size="1.5rem" />
@@ -75,7 +77,9 @@
                       @error="onFaviconError($event)"
                     />
                   </span>
-                  {{ $t('sign_in_with', { name: forgeLabel(forge) }) }}
+                  <span class="min-w-0 text-left [overflow-wrap:anywhere]">{{
+                    $t('sign_in_with', { name: forgeLabel(forge) })
+                  }}</span>
                 </span>
               </Button>
             </template>

@@ -29,6 +29,11 @@ const (
 	ciQuotaCheckTimeout = 20 * time.Second
 )
 
+var (
+	ciQuotaRetryDelay = time.Second
+	nextHoldbackDelay = time.Second
+)
+
 // checkCIQuota runs after the queue claims the task but before any executable
 // workflow data reaches the agent. Retries keep the claim alive and never start
 // work while the quota service is unavailable.
@@ -50,7 +55,7 @@ func (s *RPC) checkCIQuota(ctx context.Context, agent *model.Agent, task *model.
 	if err != nil {
 		return fmt.Errorf("CI quota: load repository: %w", err)
 	}
-	class := quotaClass(workflow.Platform)
+	class := workflowQuotaClass(agent, workflow)
 	checkCtx, cancel := context.WithTimeout(ctx, ciQuotaCheckTimeout)
 	defer cancel()
 	for attempt := 0; attempt < ciQuotaCheckAttempts; attempt++ {
@@ -80,7 +85,7 @@ func (s *RPC) checkCIQuota(ctx context.Context, agent *model.Agent, task *model.
 		err = checkErr
 		log.Warn().Err(err).Str("workflow_id", task.ID).Int("attempt", attempt+1).Msg("could not check CI quota before dispatch")
 		if attempt < ciQuotaCheckAttempts-1 {
-			timer := time.NewTimer(time.Second)
+			timer := time.NewTimer(ciQuotaRetryDelay)
 			select {
 			case <-checkCtx.Done():
 				timer.Stop()

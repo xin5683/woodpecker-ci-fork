@@ -41,6 +41,7 @@ func TestStepFind(t *testing.T) {
 			State:      model.StatusSuccess,
 			Error:      "pc load letter",
 			ExitCode:   255,
+			Attempt:    1,
 		},
 	}
 	assert.NoError(t, store.stepCreate(ctx, store.db, steps))
@@ -197,6 +198,7 @@ func TestStepByUUID(t *testing.T) {
 			State:      "pending",
 			Error:      "pc load letter",
 			ExitCode:   255,
+			Attempt:    1,
 		},
 	}))
 
@@ -232,6 +234,7 @@ func TestStepLoad(t *testing.T) {
 			State:      "pending",
 			Error:      "pc load letter",
 			ExitCode:   255,
+			Attempt:    1,
 		},
 	}))
 

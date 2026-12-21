@@ -65,9 +65,25 @@ func ParsePolicy(s string) (Policy, error) {
 	}
 }
 
+// AcceptsRestart reports whether the agent restarts when asked: it opted in,
+// or it follows the server's default and that default allows restarts.
+func AcceptsRestart(agent *model.Agent, restartByDefault bool) bool {
+	switch agent.RemoteUpdate {
+	case rpc.RemoteUpdateRestart:
+		return true
+	case rpc.RemoteUpdateDefault:
+		return restartByDefault
+	default:
+		return false
+	}
+}
+
 // Config controls the rollout.
 type Config struct {
 	Policy Policy
+	// RestartByDefault lets the server restart agents that leave
+	// CROW_AGENT_REMOTE_UPDATE unset, see AcceptsRestart.
+	RestartByDefault bool
 	// MaxParallel is how many agents may drain for a restart at the same time.
 	MaxParallel int
 	// ServerVersion is the release agents are brought onto.
@@ -122,7 +138,7 @@ func Reconcile(s store.Store, cfg Config, now time.Time) (int, error) {
 			draining++
 			continue
 		}
-		if agent.RemoteUpdate != rpc.RemoteUpdateRestart {
+		if !AcceptsRestart(agent, cfg.RestartByDefault) {
 			continue
 		}
 		switch {

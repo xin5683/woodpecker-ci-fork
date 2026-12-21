@@ -51,9 +51,9 @@ function entry(id: number): ProcLogEntry {
   };
 }
 
-function mountViewer() {
+function mountViewer(maxEntries?: number) {
   return mount(ProcLogViewer, {
-    props: { source: 'agent' as const, sourceId: 1 },
+    props: { source: 'agent' as const, sourceId: 1, maxEntries },
     global: {
       stubs: {
         Select: true,
@@ -101,18 +101,18 @@ describe('procLogViewer', () => {
   });
 
   it('drops the oldest entries beyond the render cap', async () => {
-    const wrapper = mountViewer();
+    const wrapper = mountViewer(25);
     await flushPromises();
 
-    for (let i = 1; i <= 5100; i += 1) {
+    for (let i = 1; i <= 35; i += 1) {
       emit(entry(i));
     }
     await vi.advanceTimersByTimeAsync(200);
     await flushPromises();
 
     const rendered = rows(wrapper);
-    expect(rendered).toHaveLength(5000);
-    expect(rendered[0].text()).toContain('line 101');
+    expect(rendered).toHaveLength(25);
+    expect(rendered[0].text()).toContain('line 11');
     wrapper.unmount();
   });
 

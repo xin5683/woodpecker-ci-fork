@@ -19,7 +19,6 @@ import (
 	"context"
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -183,8 +182,11 @@ func TestPipelineListFilter(t *testing.T) {
 	}
 	err := store.CreatePipeline(pipeline1, []*model.Step{}...)
 	assert.NoError(t, err)
-	time.Sleep(1 * time.Second)
-	before := time.Now().Unix()
+	// Backdate pipeline1 so pipeline2 is strictly newer without sleeping.
+	pipeline1.Created -= 10
+	_, err = store.db.NewUpdate().Model(pipeline1).Column("created").WherePK().Exec(t.Context())
+	assert.NoError(t, err)
+	before := pipeline1.Created + 5
 	err = store.CreatePipeline(pipeline2, []*model.Step{}...)
 	assert.NoError(t, err)
 

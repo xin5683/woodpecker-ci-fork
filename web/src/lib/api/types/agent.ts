@@ -51,6 +51,8 @@ export interface Agent {
   host_cpus: number;
   /** total memory in bytes of the machine running the workloads, 0 when unknown */
   host_mem: number;
+  /** model name of the CPU of the machine running the workloads, empty when unknown */
+  host_cpu_model: string;
   /** id from the host file of the machine running the workloads, empty when it defines no budget */
   host_group: string;
   /** memory budget in bytes of the host group, 0 when unlimited */
@@ -63,7 +65,10 @@ export interface Agent {
   workflow_milli_cpus: number;
   /** agent protocol version reported on registration, 0 when unknown */
   protocol_version: number;
-  /** "restart" when the agent drains and exits on a restart request, empty when it ignores them */
+  /**
+   * how the agent reacts to a restart request: "restart", "off", or "default" to follow the
+   * server's CROW_AGENT_REMOTE_UPDATE_DEFAULT; empty for older agents that ignore them
+   */
   remote_update: string;
   /** an admin asked the agent to restart once its running workflows finish */
   restart_requested: boolean;

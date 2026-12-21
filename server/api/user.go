@@ -129,6 +129,7 @@ func GetRepos(ctx context.Context, input *GetReposInput) (*GetReposOutput, error
 		return &GetReposOutput{Body: repos}, nil
 	}
 
+	syncRepoMembershipIfStale(c, user, _store)
 	repos, err := listActiveReposWithPipelines(_store, user, false)
 	if err != nil {
 		return nil, err
@@ -201,6 +202,7 @@ func GetActiveRepos(ctx context.Context, input *GetActiveReposInput) (*GetActive
 	_store := store.FromContext(c)
 	user := session.User(c)
 
+	syncRepoMembershipIfStale(c, user, _store)
 	repos, err := listActiveReposWithPipelines(_store, user, input.IncludeHidden)
 	if err != nil {
 		return nil, err

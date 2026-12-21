@@ -46,7 +46,7 @@ func TestApproveWorkflowPublishesPipelineUpdate(t *testing.T) {
 	}
 
 	s.On("WorkflowLoad", int64(42)).Return(wf, nil)
-	s.On("WorkflowUpdate", mock.MatchedBy(func(w *model.Workflow) bool {
+	s.On("WorkflowUpdateApproval", mock.MatchedBy(func(w *model.Workflow) bool {
 		return w.ApprovalState == model.ApprovalApproved
 	})).Return(nil)
 	s.On("WorkflowApprovalEventCreate", mock.AnythingOfType("*model.WorkflowApprovalEvent")).
@@ -57,7 +57,7 @@ func TestApproveWorkflowPublishesPipelineUpdate(t *testing.T) {
 	s.On("GetPipeline", int64(99)).Return(pl, nil)
 	s.On("GetRepo", int64(1)).Return(repo, nil)
 	s.On("WorkflowGetTree", pl).Return([]*model.Workflow{wf}, nil)
-	s.On("UpdatePipeline", mock.MatchedBy(func(p *model.Pipeline) bool {
+	s.On("UpdatePipelineApprovalStatus", mock.MatchedBy(func(p *model.Pipeline) bool {
 		// Pipeline rollup with a lone approved-but-not-yet-run gate is Success
 		// (no Failing() workflows). The pipeline was previously Blocked, so a
 		// status change is persisted.
@@ -99,7 +99,7 @@ func TestDeclineWorkflowPublishesPipelineUpdate(t *testing.T) {
 	}
 
 	s.On("WorkflowLoad", int64(42)).Return(wf, nil)
-	s.On("WorkflowUpdate", mock.MatchedBy(func(w *model.Workflow) bool {
+	s.On("WorkflowUpdateApproval", mock.MatchedBy(func(w *model.Workflow) bool {
 		return w.State == model.StatusDeclined &&
 			w.ApprovalState == model.ApprovalDeclined
 	})).Return(nil)
@@ -118,7 +118,7 @@ func TestDeclineWorkflowPublishesPipelineUpdate(t *testing.T) {
 
 	// refreshAndPublishPipeline: pipeline rollup now collapses to Declined.
 	s.On("GetRepo", int64(1)).Return(repo, nil)
-	s.On("UpdatePipeline", mock.MatchedBy(func(p *model.Pipeline) bool {
+	s.On("UpdatePipelineApprovalStatus", mock.MatchedBy(func(p *model.Pipeline) bool {
 		return p.ID == 99 && p.Status == model.StatusDeclined
 	})).Return(nil)
 
@@ -155,7 +155,7 @@ func TestExpireWorkflowFallsBackToRepoOwnerForForgeAuth(t *testing.T) {
 	}
 
 	s.On("WorkflowLoad", int64(42)).Return(wf, nil)
-	s.On("WorkflowUpdate", mock.MatchedBy(func(w *model.Workflow) bool {
+	s.On("WorkflowUpdateApproval", mock.MatchedBy(func(w *model.Workflow) bool {
 		return w.ApprovalState == model.ApprovalExpired
 	})).Return(nil)
 	// Expired gate has no children in this fixture.
@@ -177,7 +177,7 @@ func TestExpireWorkflowFallsBackToRepoOwnerForForgeAuth(t *testing.T) {
 	// CRITICAL: with the actor.ID == 0 we must resolve a forge-auth user via
 	// the repo owner lookup.
 	s.On("GetUser", int64(7)).Return(repoOwner, nil)
-	s.On("UpdatePipeline", mock.MatchedBy(func(p *model.Pipeline) bool {
+	s.On("UpdatePipelineApprovalStatus", mock.MatchedBy(func(p *model.Pipeline) bool {
 		return p.ID == 99 && p.Status == model.StatusDeclined
 	})).Return(nil)
 
@@ -215,7 +215,7 @@ func TestBlockOnApprovalPublishesPipelineUpdate(t *testing.T) {
 	}
 
 	s.On("WorkflowLoad", int64(42)).Return(wf, nil)
-	s.On("WorkflowUpdate", mock.MatchedBy(func(w *model.Workflow) bool {
+	s.On("WorkflowUpdateApproval", mock.MatchedBy(func(w *model.Workflow) bool {
 		return w.State == model.StatusBlocked &&
 			w.ApprovalState == model.ApprovalPending
 	})).Return(nil)

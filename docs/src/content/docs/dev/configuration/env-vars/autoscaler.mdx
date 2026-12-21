@@ -5,7 +5,8 @@ title: "Autoscaler"
 Autoscaler configuration variables.
 
 :::note
-The provider-specific settings are documented in their respective source files to keep this page tidy. All links can be found [in the Autoscaler documentation](/dev/configuration/autoscaler/).
+The provider-specific settings are documented in their respective source files to keep this page tidy.
+All links can be found [in the Autoscaler documentation](/dev/configuration/autoscaler/).
 :::
 
 ## LOG_LEVEL
@@ -51,11 +52,31 @@ The provider-specific settings are documented in their respective source files t
 
 ---
 
+## PROVIDER_BILLING_CYCLE
+
+- Name: `CROW_PROVIDER_BILLING_CYCLE`
+- Description: unit in which the provider bills a VM, such as `1h`.
+  Idle agents are only removed within the release window at the end of each cycle, and `0` disables it.
+  See [Billing Cycle](/dev/configuration/autoscaler/#billing-cycle).
+- Default: `1h` for Hetzner Cloud, Linode, Scaleway and Vultr, `0` for the other providers
+
+---
+
+## PROVIDER_RELEASE_WINDOW
+
+- Name: `CROW_PROVIDER_RELEASE_WINDOW`
+- Description: time before the end of a billing cycle in which idle agents are removed, as duration string like `5m`.
+  Must be shorter than `CROW_PROVIDER_BILLING_CYCLE` and at least `CROW_RECONCILIATION_INTERVAL`.
+- Default: `5m`
+
+---
+
 ## FILTER_LABELS
 
 - Name: `CROW_FILTER_LABELS`
 - Description: only count queued tasks matching these labels toward scaling decisions.
-  Format: a comma-separated list of `key=value` pairs (e.g. `tier=heavy,arch=arm64`); a task must match **all** of them.
+  Format: a comma-separated list of `key=value` pairs, for example `tier=heavy,arch=arm64`.
+  A task must match **all** of them.
   Required when running [multiple autoscalers](/dev/configuration/autoscaler/#multiple-autoscalers) to prevent each autoscaler from scaling for tasks meant for another.
 - Default: none (all pending tasks are counted)
 - Synonyms:
@@ -66,10 +87,10 @@ The provider-specific settings are documented in their respective source files t
 ## AGENT_ENV
 
 - Name: `CROW_AGENT_ENV`
-- Description: environment variables passed to spawned agents, as a comma-separated list of `KEY=value` pairs (e.g. `CROW_LOG_LEVEL=debug,CROW_HEALTHCHECK=false`).
+- Description: environment variables passed to spawned agents, as a comma-separated list of `KEY=value` pairs, for example `CROW_LOG_LEVEL=debug,CROW_HEALTHCHECK=false`.
   Agent labels are configured here through `CROW_AGENT_LABELS`, whose value is itself a comma-separated list of `key=value` labels.
   Because `CROW_AGENT_ENV` is also comma-separated, the autoscaler reassembles a multi-label `CROW_AGENT_LABELS` value: `CROW_AGENT_ENV=CROW_AGENT_LABELS=tier=heavy,gpu=true` is read as the two labels `tier=heavy` and `gpu=true` rather than dropping `gpu`.
-  For this to work, label keys must be lower-case — env var names are upper-case, which is how the two are told apart.
+  For this to work, label keys must be lower-case: env var names are upper-case, which is how the two are told apart.
 - Default: none
 - Synonyms:
     - `WOODPECKER_AGENT_ENV`
@@ -80,8 +101,8 @@ The provider-specific settings are documented in their respective source files t
 
 - Name: `CROW_AGENT_IMAGE`
 - Description: container image used for spawned agents.
-  When not set, the autoscaler automatically uses the agent image matching the Crow server version (e.g. `codefloe.com/crowci/crow-agent:<version>`).
-- Default: auto-detected from server version
+  When not set, the autoscaler automatically uses the agent image matching the Crow server version, for example `codefloe.com/crowci/crow-agent:<version>`.
+- Default: detected from the server version
 - Synonyms:
     - `WOODPECKER_AGENT_IMAGE`
 
@@ -90,7 +111,8 @@ The provider-specific settings are documented in their respective source files t
 ## PLUGINS_PRIVILEGED
 
 - Name: `CROW_PLUGINS_PRIVILEGED`
-- Description: List of plugin images allowed to run in privileged mode. Matching is controlled by `CROW_PLUGINS_PRIVILEGED_MATCH_TYPE`.
+- Description: List of plugin images allowed to run in privileged mode.
+  Matching is controlled by `CROW_PLUGINS_PRIVILEGED_MATCH_TYPE`.
 - Default: none
 
 ---
@@ -98,5 +120,7 @@ The provider-specific settings are documented in their respective source files t
 ## PLUGINS_PRIVILEGED_MATCH_TYPE
 
 - Name: `CROW_PLUGINS_PRIVILEGED_MATCH_TYPE`
-- Description: Type of match for privileged plugins. Possible values are `semver`, `semver-range`, `regex`, or `exact`. Controls how entries in `CROW_PLUGINS_PRIVILEGED` are matched against plugin images.
+- Description: Type of match for privileged plugins.
+  Possible values are `semver`, `semver-range`, `regex`, or `exact`.
+  Controls how entries in `CROW_PLUGINS_PRIVILEGED` are matched against plugin images.
 - Default: `semver`

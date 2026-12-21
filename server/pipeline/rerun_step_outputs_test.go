@@ -48,3 +48,67 @@ func TestCollectRerunStepsKeepsOutputProducers(t *testing.T) {
 	keep := collectRerunSteps("publish", cfg)
 	assert.Equal(t, map[string]bool{"clone": true, "base": true, "version": true, "publish": true, "notify": true}, keep)
 }
+
+// A rerun step runs in a new workspace, so it keeps the steps it depends on,
+// and through them the clone and cache restore steps, but not their other
+// dependents. The cache save step stays as a dependent without pulling in
+// every work step, and dependencies on removed steps are dropped (#1890).
+func TestRerunStepKeepsUpstreamSteps(t *testing.T) {
+	step := func(name string, typ backend_types.StepType, deps ...string) *backend_types.Step {
+		return &backend_types.Step{Name: name, Type: typ, DependsOn: deps}
+	}
+	cmd := backend_types.StepTypeCommands
+	cfg := &backend_types.Config{Stages: []*backend_types.Stage{
+		{Steps: []*backend_types.Step{step("database", backend_types.StepTypeService)}},
+		{Steps: []*backend_types.Step{step("clone", backend_types.StepTypeClone)}},
+		{Steps: []*backend_types.Step{step("cache-restore", backend_types.StepTypeCache, "clone")}},
+		{Steps: []*backend_types.Step{
+			step("prepare", cmd, "clone", "cache-restore"),
+			step("lint", cmd, "clone", "cache-restore"),
+		}},
+		{Steps: []*backend_types.Step{
+			step("test", cmd, "prepare"),
+			step("docs", cmd, "prepare"),
+		}},
+		{Steps: []*backend_types.Step{step("report", cmd, "test", "lint")}},
+		{Steps: []*backend_types.Step{step("cache-save", backend_types.StepTypeCache, "prepare", "lint", "test", "docs", "report")}},
+	}}
+
+	keep := collectRerunSteps("test", cfg)
+	assert.Equal(t, map[string]bool{
+		"database": true, "clone": true, "cache-restore": true, "prepare": true,
+		"lint": true, "test": true, "report": true, "cache-save": true,
+	}, keep)
+
+	filterConfigInPlace(cfg, keep)
+	deps := map[string][]string{}
+	for _, stage := range cfg.Stages {
+		for _, s := range stage.Steps {
+			deps[s.Name] = s.DependsOn
+		}
+	}
+	assert.NotContains(t, deps, "docs")
+	assert.Equal(t, []string{"prepare"}, deps["test"])
+	assert.Equal(t, []string{"clone", "cache-restore"}, deps["prepare"])
+	assert.Equal(t, []string{"prepare", "lint", "test", "report"}, deps["cache-save"])
+}
+
+// Rerunning a step whose `depends_on` names only work steps keeps the chain
+// back to the clone step, so it never starts before the workspace exists.
+func TestRerunStepWaitsForClone(t *testing.T) {
+	cfg := &backend_types.Config{Stages: []*backend_types.Stage{
+		{Steps: []*backend_types.Step{{Name: "clone", Type: backend_types.StepTypeClone}}},
+		{Steps: []*backend_types.Step{{Name: "prepare", Type: backend_types.StepTypeCommands, DependsOn: []string{"clone"}}}},
+		{Steps: []*backend_types.Step{{Name: "test", Type: backend_types.StepTypeCommands, DependsOn: []string{"prepare"}}}},
+	}}
+
+	filterConfigInPlace(cfg, collectRerunSteps("test", cfg))
+
+	var names []string
+	for _, stage := range cfg.Stages {
+		for _, s := range stage.Steps {
+			names = append(names, s.Name)
+		}
+	}
+	assert.Equal(t, []string{"clone", "prepare", "test"}, names)
+}

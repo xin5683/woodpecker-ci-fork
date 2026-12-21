@@ -65,6 +65,21 @@
                 <Input :id="id" v-model="selectedUser.avatar_url" />
               </div>
             </InputField>
+            <template v-if="!isEditingUser">
+              <InputField :label="$t('admin.settings.users.forge_remote_id')">
+                <template #description>{{ $t('admin.settings.users.forge_remote_id_desc') }}</template>
+                <template #default="{ id }">
+                  <Input :id="id" v-model="forgeRemoteId" autocomplete="off" />
+                </template>
+              </InputField>
+              <InputField v-if="forges.length > 1" v-slot="{ id }" :label="$t('admin.settings.users.forge')">
+                <SelectField
+                  :id="id"
+                  v-model="forgeId"
+                  :options="forges.map((forge) => ({ value: String(forge.id), text: forge.url }))"
+                />
+              </InputField>
+            </template>
             <InputField :label="$t('admin.settings.users.admin.admin')">
               <Checkbox
                 :model-value="selectedUser.admin || false"
@@ -99,6 +114,7 @@ import { useI18n } from 'vue-i18n';
 import Icon from '~/components/atomic/Icon.vue';
 import EntityTable from '~/components/admin/EntityTable.vue';
 import Checkbox from '~/components/form/Checkbox.vue';
+import SelectField from '~/components/form/SelectField.vue';
 import InputField from '~/components/form/InputField.vue';
 import Settings from '~/components/layout/Settings.vue';
 import { Button } from '~/components/ui/button';
@@ -107,6 +123,7 @@ import { Input } from '~/components/ui/input';
 import useApiClient from '~/compositions/useApiClient';
 import { useAsyncAction } from '~/compositions/useAsyncAction';
 import { useCrowTitle } from '~/compositions/useCrowTitle';
+import { useForges } from '~/compositions/useForges';
 import useNotifications from '~/compositions/useNotifications';
 import { usePaginationWithPages } from '~/compositions/usePaginate';
 import usePermissions from '~/compositions/usePermissions';
@@ -124,6 +141,11 @@ useListQuery('admin-settings-entities', { search: searchTerm });
 const isEditDialogOpen = ref(false);
 const selectedUser = ref<Partial<User>>({});
 const isEditingUser = computed(() => !!selectedUser.value.id);
+// The forge account a new user is tied to, so that the user can sign in while
+// registration is closed.
+const forgeRemoteId = ref('');
+const forgeId = ref('');
+const { forges } = useForges();
 
 async function loadEntities(page: number): Promise<Entity[] | null> {
   return apiClient.getEntities({
@@ -168,6 +190,8 @@ function handleEditUser(entity: Entity) {
 
 function showAddUser() {
   selectedUser.value = { login: '', email: '', avatar_url: '', admin: false };
+  forgeRemoteId.value = '';
+  forgeId.value = forges.value.length > 0 ? String(forges.value[0].id) : '';
   isEditDialogOpen.value = true;
 }
 
@@ -184,7 +208,17 @@ const {
     await apiClient.updateUser(selectedUser.value, { silent: true });
     notifications.notify({ title: t('admin.settings.users.notify_text_saved'), type: 'success' });
   } else {
-    await apiClient.createUser(selectedUser.value, { silent: true });
+    const remoteId = forgeRemoteId.value.trim();
+    await apiClient.createUser(
+      remoteId
+        ? {
+            ...selectedUser.value,
+            forge_remote_id: remoteId,
+            forge_id: forges.value.length > 1 ? Number(forgeId.value) : undefined,
+          }
+        : selectedUser.value,
+      { silent: true },
+    );
     announce(t('admin.settings.users.notify_text_created'));
   }
 

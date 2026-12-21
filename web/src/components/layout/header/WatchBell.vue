@@ -20,22 +20,48 @@
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end" class="w-96">
       <template v-if="stuck.length > 0">
-        <DropdownMenuLabel>{{ $t('navbar.watches.stuck_title') }}</DropdownMenuLabel>
+        <DropdownMenuLabel class="flex items-center justify-between gap-2">
+          <span>{{ $t('navbar.watches.stuck_title') }}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            class="h-6 px-2 text-xs"
+            data-testid="stuck-bell-dismiss-all"
+            @click.prevent="dismissAllStuck()"
+          >
+            {{ $t('navbar.watches.stuck_dismiss_all') }}
+          </Button>
+        </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <div class="max-h-60 overflow-y-auto">
-          <router-link
+          <div
             v-for="item in stuck"
             :key="`${item.repo_id}-${item.pipeline_number}`"
-            :to="{ name: 'repo-pipeline', params: { repoId: item.repo_id, pipelineId: item.pipeline_number } }"
-            class="flex min-w-0 flex-col gap-0.5 rounded-sm px-2 py-2 hover:bg-accent"
+            class="flex items-start justify-between gap-2 rounded-sm px-2 py-2 hover:bg-accent"
             data-testid="stuck-bell-row"
           >
-            <span class="truncate text-sm font-medium">{{ item.repo_full_name }}</span>
-            <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
-            <span class="truncate text-xs text-muted-foreground">#{{ item.pipeline_number }}</span>
-            <span class="truncate text-xs text-destructive">{{ stuckWorkflowNames(item) }}</span>
-            <span class="text-xs text-muted-foreground">{{ timeAgo(item.created * 1000) }}</span>
-          </router-link>
+            <router-link
+              :to="{ name: 'repo-pipeline', params: { repoId: item.repo_id, pipelineId: item.pipeline_number } }"
+              class="flex min-w-0 flex-1 flex-col gap-0.5"
+            >
+              <span class="truncate text-sm font-medium">{{ item.repo_full_name }}</span>
+              <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
+              <span class="truncate text-xs text-muted-foreground">#{{ item.pipeline_number }}</span>
+              <span class="truncate text-xs text-destructive">{{ stuckWorkflowNames(item) }}</span>
+              <span class="text-xs text-muted-foreground">{{ timeAgo(item.created * 1000) }}</span>
+            </router-link>
+            <Button
+              variant="ghost"
+              size="icon"
+              class="size-7 shrink-0"
+              :title="$t('navbar.watches.stuck_dismiss')"
+              :aria-label="$t('navbar.watches.stuck_dismiss')"
+              data-testid="stuck-bell-dismiss"
+              @click.prevent="dismissStuck(item)"
+            >
+              <Icon name="ph:x" class="size-4" />
+            </Button>
+          </div>
         </div>
         <DropdownMenuSeparator />
       </template>
@@ -135,10 +161,10 @@ import { watchLabel } from '~/lib/watchKey';
 
 const { timeAgo } = useDate();
 const { failing, unreadCount, load, markRead: doMarkRead, markAllRead } = useWatches();
-const { stuck, load: loadStuck } = useStuckPipelines();
+const { visible: stuck, load: loadStuck, dismiss: dismissStuck, dismissAll: dismissAllStuck } = useStuckPipelines();
 const { t } = useI18n();
 
-// Stuck pipelines have no read state: they count until they start or are canceled.
+// Stuck pipelines count until they start, are canceled or are dismissed.
 const attentionCount = computed(() => unreadCount.value + stuck.value.length);
 const bellTooltip = computed(() =>
   stuck.value.length > 0

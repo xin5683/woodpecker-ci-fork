@@ -20,9 +20,9 @@ type Redirection struct {
 	bun.BaseModel `bun:"table:redirections"`
 
 	ID       int64  `bun:"id,pk,autoincrement"`
-	ForgeID  int64  `bun:"forge_id,unique:forge"`
+	ForgeID  int64  `bun:"forge_id,unique:redirection_forge_full_name"`
 	RepoID   int64  `bun:"repo_id"`
-	FullName string `bun:"repo_full_name,unique:forge"`
+	FullName string `bun:"repo_full_name,unique:redirection_forge_full_name"`
 }
 
 func (r Redirection) TableName() string {

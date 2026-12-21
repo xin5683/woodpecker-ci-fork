@@ -16,6 +16,7 @@ package kubernetes
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -23,8 +24,10 @@ import (
 	"github.com/stretchr/testify/require"
 	v1 "k8s.io/api/core/v1"
 	meta_v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/watch"
 	"k8s.io/client-go/informers"
 	"k8s.io/client-go/kubernetes/fake"
+	ktesting "k8s.io/client-go/testing"
 
 	"codefloe.com/crowci/crow/v7/pipeline/backend/types"
 )
@@ -52,6 +55,29 @@ func testEngine(objects ...*v1.Pod) (*kube, *fake.Clientset) {
 	return &kube{client: client, config: &config{Namespace: "crow"}}, client
 }
 
+// watchPodsReady installs a non-intercepting watch reactor so tests can wait
+// for the informer's watch to open instead of sleeping for a fixed duration.
+func watchPodsReady(client *fake.Clientset) <-chan struct{} {
+	ready := make(chan struct{})
+	var once sync.Once
+	client.PrependWatchReactor("pods", func(ktesting.Action) (bool, watch.Interface, error) {
+		once.Do(func() { close(ready) })
+		return false, nil, nil
+	})
+	return ready
+}
+
+func waitForInformerWatch(t *testing.T, ready <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-ready:
+		// Give the reflector a moment to attach the returned watch stream.
+		time.Sleep(15 * time.Millisecond)
+	case <-time.After(waitStepTimeout):
+		t.Fatal("informer did not start watching pods")
+	}
+}
+
 // A pod deleted while WaitStep is watching must be reported through the
 // informer's delete handler rather than blocking forever.
 func TestWaitStepReturnsWhenPodIsDeleted(t *testing.T) {
@@ -60,6 +86,7 @@ func TestWaitStepReturnsWhenPodIsDeleted(t *testing.T) {
 	require.NoError(t, err)
 
 	engine, client := testEngine(runningPod(podName))
+	watching := watchPodsReady(client)
 
 	ctx, cancel := context.WithCancelCause(context.Background())
 	defer cancel(nil)
@@ -70,9 +97,9 @@ func TestWaitStepReturnsWhenPodIsDeleted(t *testing.T) {
 		done <- err
 	}()
 
-	// Give the informer a moment to sync so the deletion is seen as an event
-	// rather than by the already-gone lookup, which is the path under test.
-	time.Sleep(500 * time.Millisecond)
+	// Wait until the informer has listed and opened its watch so the deletion
+	// arrives as a watch event rather than the already-gone lookup.
+	waitForInformerWatch(t, watching)
 	require.NoError(t, client.CoreV1().Pods("crow").Delete(ctx, podName, meta_v1.DeleteOptions{}))
 
 	select {
@@ -113,7 +140,8 @@ func TestWaitStepReturnsOnContextCancel(t *testing.T) {
 	podName, err := stepToPodName(step)
 	require.NoError(t, err)
 
-	engine, _ := testEngine(runningPod(podName))
+	engine, client := testEngine(runningPod(podName))
+	watching := watchPodsReady(client)
 
 	ctx, cancel := context.WithCancelCause(context.Background())
 
@@ -123,7 +151,7 @@ func TestWaitStepReturnsOnContextCancel(t *testing.T) {
 		done <- err
 	}()
 
-	time.Sleep(500 * time.Millisecond)
+	waitForInformerWatch(t, watching)
 	cancel(nil)
 
 	select {
@@ -194,7 +222,8 @@ func TestTailStepReturnsOnContextCancel(t *testing.T) {
 
 	pod := runningPod(podName)
 	pod.Status.Phase = v1.PodPending
-	engine, _ := testEngine(pod)
+	engine, client := testEngine(pod)
+	watching := watchPodsReady(client)
 
 	ctx, cancel := context.WithCancelCause(context.Background())
 
@@ -204,7 +233,7 @@ func TestTailStepReturnsOnContextCancel(t *testing.T) {
 		done <- err
 	}()
 
-	time.Sleep(500 * time.Millisecond)
+	waitForInformerWatch(t, watching)
 	cancel(nil)
 
 	select {
@@ -231,6 +260,7 @@ func TestWaitStepReportsOOMKilled(t *testing.T) {
 			require.NoError(t, err)
 
 			engine, client := testEngine(runningPod(podName))
+			watching := watchPodsReady(client)
 
 			ctx, cancel := context.WithTimeout(context.Background(), waitStepTimeout)
 			defer cancel()
@@ -245,8 +275,8 @@ func TestWaitStepReportsOOMKilled(t *testing.T) {
 				done <- result{state, err}
 			}()
 
-			// Let the informer sync so the transition arrives as an update event.
-			time.Sleep(500 * time.Millisecond)
+			// Wait for the informer watch so the transition arrives as an update event.
+			waitForInformerWatch(t, watching)
 			pod, err := client.CoreV1().Pods("crow").Get(ctx, podName, meta_v1.GetOptions{})
 			require.NoError(t, err)
 			pod.Status.Phase = v1.PodFailed

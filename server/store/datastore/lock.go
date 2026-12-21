@@ -51,6 +51,21 @@ func (s storage) DistributedLockAcquire(lockName string, instanceID string, ttlS
 	if affected, _ := res.RowsAffected(); affected > 0 {
 		return true, nil
 	}
+	// MySQL reports 0 rows affected when re-acquiring in the same second leaves
+	// every column unchanged; verify whether we already hold the active lock.
+	if s.driver == DriverMysql {
+		held, err := s.db.NewSelect().Model((*model.DistributedLock)(nil)).
+			Where("name = ?", lockName).
+			Where("instance_id = ?", instanceID).
+			Where("expires_at >= ?", now).
+			Exists(ctx)
+		if err != nil {
+			return false, err
+		}
+		if held {
+			return true, nil
+		}
+	}
 
 	// Step 2: Row doesn't exist yet — INSERT, suppressing duplicate key.
 	lock := &model.DistributedLock{
@@ -102,7 +117,16 @@ func (s storage) DistributedLockExtend(lockName string, instanceID string, ttlSe
 	}
 
 	affected, _ := res.RowsAffected()
-	return affected > 0, nil
+	if affected > 0 {
+		return true, nil
+	}
+	if s.driver == DriverMysql {
+		return s.db.NewSelect().Model((*model.DistributedLock)(nil)).
+			Where("name = ?", lockName).
+			Where("instance_id = ?", instanceID).
+			Exists(context.Background())
+	}
+	return false, nil
 }
 
 // DistributedLockCleanup removes expired locks to prevent accumulation.

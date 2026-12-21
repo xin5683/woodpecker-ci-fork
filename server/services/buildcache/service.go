@@ -152,6 +152,8 @@ type Config struct {
 	PendingTTL time.Duration
 	// URLExpiry is the lifetime of presigned storage URLs.
 	URLExpiry time.Duration
+	// PartSize overrides the multipart upload threshold and part size (0 = 16 MiB default).
+	PartSize int64
 	// Artifacts tunes artifacts, which keep their own limits.
 	Artifacts ArtifactConfig
 }
@@ -567,20 +569,23 @@ func (s *Service) UploadInParts(ctx context.Context, r *Reservation) error {
 	if err != nil {
 		return err
 	}
-	return startParts(ctx, storage, objectName(r.Entry), r.Entry.Size, s.config.URLExpiry, r)
+	return startParts(ctx, storage, objectName(r.Entry), r.Entry.Size, s.config.URLExpiry, s.config.PartSize, r)
 }
 
 // startParts starts an upload in parts of an object of total bytes, if it is
 // large enough and the storage supports it.
-func startParts(ctx context.Context, plain Storage, object string, total int64, expiry time.Duration, r *Reservation) error {
-	if total <= partSize {
+func startParts(ctx context.Context, plain Storage, object string, total int64, expiry time.Duration, minPartSize int64, r *Reservation) error {
+	if minPartSize <= 0 {
+		minPartSize = partSize
+	}
+	if total <= minPartSize {
 		return nil
 	}
 	storage, ok := plain.(MultipartStorage)
 	if !ok {
 		return nil
 	}
-	size := max(partSize, (total+maxParts-1)/maxParts)
+	size := max(minPartSize, (total+maxParts-1)/maxParts)
 	parts := int((total + size - 1) / size)
 	uploadID, urls, err := storage.StartMultipart(ctx, object, parts, expiry)
 	if err != nil {

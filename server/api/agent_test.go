@@ -229,6 +229,52 @@ func TestPatchAgent(t *testing.T) {
 		assert.NotNil(t, output)
 		assert.Equal(t, "updated-agent", output.Body.Name)
 	})
+
+	t.Run("should store the drain before kicking the agent's polls", func(t *testing.T) {
+		var calls []string
+		mockStore := new(store_mocks.MockStore)
+		mockStore.On("AgentFind", int64(1)).Return(&model.Agent{ID: 1, Name: "agent"}, nil)
+		mockStore.On("AgentUpdate", mock.MatchedBy(func(agent *model.Agent) bool {
+			return agent.NoSchedule
+		})).Run(func(mock.Arguments) { calls = append(calls, "AgentUpdate") }).Return(nil)
+
+		mockQueue := new(queue_mocks.MockQueue)
+		mockQueue.On("KickAgentWorkers", int64(1)).Run(func(mock.Arguments) { calls = append(calls, "KickAgentWorkers") }).Return()
+		server.Config.Services.Queue = mockQueue
+
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Set("store", mockStore)
+		c.Request, _ = http.NewRequest(http.MethodPatch, "/", nil)
+
+		_, err := PatchAgent(testCtx(c), &PatchAgentInput{
+			AgentID: 1,
+			Body:    PatchAgentBody{Name: "agent", NoSchedule: true},
+		})
+
+		require.NoError(t, err)
+		assert.Equal(t, []string{"AgentUpdate", "KickAgentWorkers"}, calls)
+	})
+
+	t.Run("should not kick the agent's polls when the drain is not stored", func(t *testing.T) {
+		mockStore := new(store_mocks.MockStore)
+		mockStore.On("AgentFind", int64(1)).Return(&model.Agent{ID: 1, Name: "agent"}, nil)
+		mockStore.On("AgentUpdate", mock.Anything).Return(errors.New("conflict"))
+
+		mockQueue := new(queue_mocks.MockQueue)
+		server.Config.Services.Queue = mockQueue
+
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Set("store", mockStore)
+		c.Request, _ = http.NewRequest(http.MethodPatch, "/", nil)
+
+		_, err := PatchAgent(testCtx(c), &PatchAgentInput{
+			AgentID: 1,
+			Body:    PatchAgentBody{Name: "agent", NoSchedule: true},
+		})
+
+		require.Error(t, err)
+		mockQueue.AssertNotCalled(t, "KickAgentWorkers", mock.Anything)
+	})
 }
 
 func TestPostAgent(t *testing.T) {
@@ -699,6 +745,40 @@ func TestAgentRestart(t *testing.T) {
 		mockStore.AssertNotCalled(t, "AgentSetRestartRequested", mock.Anything, mock.Anything)
 	})
 
+	t.Run("should follow the server default for agents that leave the mode unset", func(t *testing.T) {
+		t.Cleanup(func() { server.Config.Agent.RestartByDefault = false })
+		mockStore := new(store_mocks.MockStore)
+		mockStore.On("AgentFind", int64(1)).Return(&model.Agent{ID: 1, RemoteUpdate: "default"}, nil)
+		mockStore.On("AgentSetRestartRequested", int64(1), true).Return(nil)
+		mockQueue := new(queue_mocks.MockQueue)
+		mockQueue.On("KickAgentWorkers", int64(1)).Return()
+		server.Config.Services.Queue = mockQueue
+
+		_, err := PostAgentRestart(newCtx(mockStore), &AgentRestartInput{AgentID: 1})
+		var humaErr huma.StatusError
+		require.ErrorAs(t, err, &humaErr)
+		assert.Equal(t, http.StatusConflict, humaErr.GetStatus())
+
+		server.Config.Agent.RestartByDefault = true
+		out, err := PostAgentRestart(newCtx(mockStore), &AgentRestartInput{AgentID: 1})
+		require.NoError(t, err)
+		assert.True(t, out.Body.RestartRequested)
+	})
+
+	t.Run("should refuse agents that opted out even with a restart default", func(t *testing.T) {
+		t.Cleanup(func() { server.Config.Agent.RestartByDefault = false })
+		server.Config.Agent.RestartByDefault = true
+		mockStore := new(store_mocks.MockStore)
+		mockStore.On("AgentFind", int64(1)).Return(&model.Agent{ID: 1, RemoteUpdate: "off"}, nil)
+
+		_, err := PostAgentRestart(newCtx(mockStore), &AgentRestartInput{AgentID: 1})
+
+		var humaErr huma.StatusError
+		require.ErrorAs(t, err, &humaErr)
+		assert.Equal(t, http.StatusConflict, humaErr.GetStatus())
+		mockStore.AssertNotCalled(t, "AgentSetRestartRequested", mock.Anything, mock.Anything)
+	})
+
 	t.Run("should withdraw a request for any agent", func(t *testing.T) {
 		mockStore := new(store_mocks.MockStore)
 		mockStore.On("AgentFind", int64(1)).Return(&model.Agent{ID: 1, RestartRequested: true}, nil)
@@ -719,6 +799,26 @@ func TestAgentRestart(t *testing.T) {
 			{ID: 4, RemoteUpdate: "restart", Version: "0.0.1", RestartRequested: true},
 			{ID: 5, RemoteUpdate: "restart", Version: "0.0.1", RestartQueued: true},
 			{ID: 6, RemoteUpdate: "restart", Version: "0.0.1", Retired: true},
+			{ID: 7, RemoteUpdate: "default", Version: "0.0.1"},
+			{ID: 8, RemoteUpdate: "off", Version: "0.0.1"},
+		}, nil)
+		mockStore.On("AgentQueueRestart", int64(1)).Return(nil)
+
+		out, err := PostAgentRestarts(newCtx(mockStore), nil)
+
+		assert.NoError(t, err)
+		assert.Equal(t, 1, out.Body.Queued)
+		mockStore.AssertNumberOfCalls(t, "AgentQueueRestart", 1)
+	})
+
+	t.Run("should also queue agents following a restart default", func(t *testing.T) {
+		t.Cleanup(func() { server.Config.Agent.RestartByDefault = false })
+		server.Config.Agent.RestartByDefault = true
+		mockStore := new(store_mocks.MockStore)
+		mockStore.On("AgentList", mock.Anything).Return([]*model.Agent{
+			{ID: 1, RemoteUpdate: "default", Version: "0.0.1"},
+			{ID: 2, RemoteUpdate: "off", Version: "0.0.1"},
+			{ID: 3, Version: "0.0.1"},
 		}, nil)
 		mockStore.On("AgentQueueRestart", int64(1)).Return(nil)
 

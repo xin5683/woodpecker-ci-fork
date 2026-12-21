@@ -104,12 +104,12 @@ export default defineConfig({
           ],
         }),
         starlightVersions({
-          current: { label: 'v7.3 (latest)', redirect: 'root' },
+          current: { label: 'v7.4 (latest)', redirect: 'root' },
           versions: [
+            { slug: 'v7-4', label: 'v7.4' },
             { slug: 'v7-3', label: 'v7.3' },
             { slug: 'v7-2', label: 'v7.2' },
             { slug: 'v7-1', label: 'v7.1' },
-            { slug: 'v7-0', label: 'v7.0' },
             { slug: 'v6-12', label: 'v6.12' },
             { slug: 'v5-13', label: 'v5.13' },
             { slug: 'dev', label: 'dev' },

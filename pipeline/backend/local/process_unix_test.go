@@ -64,9 +64,31 @@ func TestLocalDaemonHelper(t *testing.T) {
 	os.Exit(0)
 }
 
+func newProcessCleanupCmd(ctx context.Context, mode, pidfile string) *exec.Cmd {
+	if _, err := exec.LookPath("setsid"); err == nil {
+		// Avoid re-execing the race-instrumented Go test binary when setsid is available.
+		var script string
+		switch mode {
+		case "ordinary":
+			script = `sleep 120 </dev/null >/dev/null 2>&1 & printf %s "$!" > "$1"`
+		case "cancel":
+			script = `setsid sh -c 'printf %s "$$" > "$1"; exec sleep 120' _ "$1" </dev/null >/dev/null 2>&1 & exec sleep 120`
+		case "failure":
+			script = `setsid sh -c 'printf %s "$$" > "$1"; exec sleep 120' _ "$1" </dev/null >/dev/null 2>&1 & exit 1`
+		default:
+			script = `setsid sh -c 'printf %s "$$" > "$1"; exec sleep 120' _ "$1" </dev/null >/dev/null 2>&1 & exit 0`
+		}
+		return exec.CommandContext(ctx, "/bin/sh", "-c", script, "_", pidfile)
+	}
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestLocalDaemonHelper$")
+	cmd.Env = append(os.Environ(), "CROW_TEST_DAEMON="+mode, "CROW_TEST_PIDFILE="+pidfile)
+	return cmd
+}
+
 func TestWorkflowProcessCleanup(t *testing.T) {
 	for _, mode := range []string{"success", "failure", "cancel", "ordinary"} {
 		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
 			start := func(mode string) (*local, *workflowState, context.CancelFunc, int) {
 				t.Helper()
 				engine := &local{os: runtime.GOOS, sandboxLevel: sandboxLevelNone}
@@ -75,8 +97,7 @@ func TestWorkflowProcessCleanup(t *testing.T) {
 				pidfile := filepath.Join(state.baseDir, "pid")
 				ctx, cancel := context.WithCancelCause(context.Background())
 				t.Cleanup(func() { cancel(nil) })
-				cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestLocalDaemonHelper$")
-				cmd.Env = append(os.Environ(), "CROW_TEST_DAEMON="+mode, "CROW_TEST_PIDFILE="+pidfile)
+				cmd := newProcessCleanupCmd(ctx, mode, pidfile)
 				require.NoError(t, engine.startStepCmd(ctx, cmd, &types.Step{UUID: "step"}, state))
 				t.Cleanup(func() { require.NoError(t, cleanupWorkflowProcesses(state)) })
 				var pid int
@@ -87,7 +108,7 @@ func TestWorkflowProcessCleanup(t *testing.T) {
 					}
 					pid, err = strconv.Atoi(string(data))
 					return err == nil
-				}, 5*time.Second, 20*time.Millisecond)
+				}, 5*time.Second, 10*time.Millisecond)
 				if mode != "cancel" {
 					status, err := engine.WaitStep(ctx, &types.Step{UUID: "step"}, "test")
 					require.NoError(t, err)
@@ -107,7 +128,7 @@ func TestWorkflowProcessCleanup(t *testing.T) {
 				cancel()
 				_, err := engine.WaitStep(context.Background(), &types.Step{UUID: "step"}, "test")
 				require.NoError(t, err)
-				require.Eventually(t, func() bool { return !processAlive(pid) }, time.Second, 20*time.Millisecond)
+				require.Eventually(t, func() bool { return !processAlive(pid) }, time.Second, 10*time.Millisecond)
 			}
 			require.NoError(t, engine.DestroyWorkflow(context.Background(), nil, "test"))
 			require.NoDirExists(t, state.baseDir)

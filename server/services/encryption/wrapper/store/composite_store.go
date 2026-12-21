@@ -464,6 +464,10 @@ func (c *CompositeEncryptedStore) UpdatePipeline(pipeline *model.Pipeline) error
 	return c.baseStore.UpdatePipeline(pipeline)
 }
 
+func (c *CompositeEncryptedStore) UpdatePipelineApprovalStatus(pipeline *model.Pipeline) error {
+	return c.baseStore.UpdatePipelineApprovalStatus(pipeline)
+}
+
 func (c *CompositeEncryptedStore) UpdatePipelineErrors(pipeline *model.Pipeline) error {
 	return c.baseStore.UpdatePipelineErrors(pipeline)
 }
@@ -937,6 +941,10 @@ func (c *CompositeEncryptedStore) WorkflowUpdate(workflow *model.Workflow) error
 	return c.baseStore.WorkflowUpdate(workflow)
 }
 
+func (c *CompositeEncryptedStore) WorkflowUpdateApproval(workflow *model.Workflow) error {
+	return c.baseStore.WorkflowUpdateApproval(workflow)
+}
+
 func (c *CompositeEncryptedStore) WorkflowNamesByRepo(repoID int64) ([]string, error) {
 	return c.baseStore.WorkflowNamesByRepo(repoID)
 }
@@ -1205,6 +1213,10 @@ func (c *CompositeEncryptedStore) UserIdentityDelete(identity *model.UserIdentit
 
 func (c *CompositeEncryptedStore) UserCreateWithIdentity(user *model.User, identity *model.UserIdentity) error {
 	return c.baseStore.UserCreateWithIdentity(user, identity)
+}
+
+func (c *CompositeEncryptedStore) UserCreateForForgeAccount(user *model.User) error {
+	return c.baseStore.UserCreateForForgeAccount(user)
 }
 
 // Push devices carry no secrets - passed through to baseStore.

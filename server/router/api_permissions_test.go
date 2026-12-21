@@ -15,9 +15,11 @@
 package router
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -36,33 +38,34 @@ type guardStore struct{ store.Store }
 
 func (guardStore) UserForgeList(int64) ([]*model.UserForge, error) { return nil, nil }
 
-func newGuardEngine(t *testing.T, user *model.User) *gin.Engine {
-	t.Helper()
-	return newGuardEngineWithAutoscaler(t, user, nil)
+type testEngineDepsKey struct{}
+
+type testEngineDeps struct {
+	store      store.Store
+	user       *model.User
+	autoscaler *model.Autoscaler
 }
 
-func newGuardEngineWithAutoscaler(t *testing.T, user *model.User, autoscaler *model.Autoscaler) *gin.Engine {
-	t.Helper()
-	return newTestEngine(t, guardStore{}, user, autoscaler)
-}
-
-func newTestEngine(t *testing.T, s store.Store, user *model.User, autoscaler *model.Autoscaler) *gin.Engine {
-	t.Helper()
+var sharedTestEngine = sync.OnceValue(func() *gin.Engine {
 	// The /debug group is only registered at debug log level.
 	prev := zerolog.GlobalLevel()
 	zerolog.SetGlobalLevel(zerolog.DebugLevel)
-	t.Cleanup(func() { zerolog.SetGlobalLevel(prev) })
+	defer zerolog.SetGlobalLevel(prev)
 
 	gin.SetMode(gin.TestMode)
 	e := gin.New()
+	// Match Load(): keep encoded "/" inside a single path segment.
+	e.UseRawPath = true
 	e.Use(gin.Recovery())
 	e.Use(func(c *gin.Context) {
-		store.ToContext(c, s)
-		if user != nil {
-			c.Set("user", user)
-		}
-		if autoscaler != nil {
-			c.Set("autoscaler", autoscaler)
+		if deps, ok := c.Request.Context().Value(testEngineDepsKey{}).(testEngineDeps); ok {
+			store.ToContext(c, deps.store)
+			if deps.user != nil {
+				c.Set("user", deps.user)
+			}
+			if deps.autoscaler != nil {
+				c.Set("autoscaler", deps.autoscaler)
+			}
 		}
 		c.Next()
 	})
@@ -70,6 +73,26 @@ func newTestEngine(t *testing.T, s store.Store, user *model.User, autoscaler *mo
 	apiBase := base.Group("/api/v1")
 	apiRoutes(base, apiBase, newHumaAPI(e, apiBase, "test", "test"))
 	return e
+})
+
+func newGuardEngine(t *testing.T, user *model.User) http.Handler {
+	t.Helper()
+	return newGuardEngineWithAutoscaler(t, user, nil)
+}
+
+func newGuardEngineWithAutoscaler(t *testing.T, user *model.User, autoscaler *model.Autoscaler) http.Handler {
+	t.Helper()
+	return newTestEngine(t, guardStore{}, user, autoscaler)
+}
+
+func newTestEngine(t *testing.T, s store.Store, user *model.User, autoscaler *model.Autoscaler) http.Handler {
+	t.Helper()
+	engine := sharedTestEngine()
+	deps := testEngineDeps{store: s, user: user, autoscaler: autoscaler}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), testEngineDepsKey{}, deps)
+		engine.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
 
 type guardedRoute struct {

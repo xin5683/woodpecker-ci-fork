@@ -196,6 +196,7 @@ func (s *CrowServer) RegisterAgent(c context.Context, req *proto.RegisterAgentRe
 		LimitCPUQuota:   agentInfo.GetLimitCpuQuota(),
 		HostCPUs:        agentInfo.GetHostCpus(),
 		HostMem:         agentInfo.GetHostMem(),
+		HostCPUModel:    agentInfo.GetHostCpuModel(),
 		RemoteUpdate:    agentInfo.GetRemoteUpdate(),
 		HostCapacity:    hostCapacityFromProto(agentInfo.GetHostCapacity()),
 	})

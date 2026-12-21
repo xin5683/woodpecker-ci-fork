@@ -278,6 +278,14 @@ func TestPostUserBodySchema(t *testing.T) {
 		validateBody(t, typ, `{"login": "jdoe", "email": "j@ex.com", "avatar_url": "https://example.com/a.png"}`)
 	})
 
+	t.Run("with forge account", func(t *testing.T) {
+		validateBody(t, typ, `{"login": "jdoe", "email": "j@ex.com", "forge_remote_id": "42", "forge_id": 2}`)
+	})
+
+	t.Run("rejects empty forge remote id", func(t *testing.T) {
+		rejectBody(t, typ, `{"login": "jdoe", "email": "j@ex.com", "forge_remote_id": ""}`)
+	})
+
 	t.Run("rejects missing login", func(t *testing.T) {
 		rejectBody(t, typ, `{"email": "jdoe@example.com"}`)
 	})

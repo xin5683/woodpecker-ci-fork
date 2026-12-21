@@ -119,6 +119,13 @@ export function formatAgentCPU(agent: Agent, t: Translator): string {
   return agent.limit_cpu_quota > 0 ? `${formatCPUQuota(agent.limit_cpu_quota, t)} / ${host}` : host;
 }
 
+// agentAcceptsRestart reports whether the agent restarts when asked: it opted
+// in, or it follows the server default and that default allows restarts.
+export function agentAcceptsRestart(agent: Pick<Agent, 'remote_update'>, restartByDefault: boolean): boolean {
+  if (agent.remote_update === 'restart') return true;
+  return agent.remote_update === 'default' && restartByDefault;
+}
+
 export function getAgentDisplayName(agent: Agent): string {
   return agent.name || `Agent ${agent.id}`;
 }

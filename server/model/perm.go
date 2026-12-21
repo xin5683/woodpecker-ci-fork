@@ -21,8 +21,8 @@ import "github.com/uptrace/bun"
 type Perm struct {
 	bun.BaseModel `bun:"table:perms"`
 
-	UserID int64 `json:"-"       bun:"user_id,notnull,unique:s"`
-	RepoID int64 `json:"-"       bun:"repo_id,notnull,unique:s"`
+	UserID int64 `json:"-"       bun:"user_id,notnull,unique:perm_user_repo"`
+	RepoID int64 `json:"-"       bun:"repo_id,notnull,unique:perm_user_repo"`
 	Repo   *Repo `json:"-"       bun:"-"`
 	Pull   bool  `json:"pull"    bun:"pull"`
 	Push   bool  `json:"push"    bun:"push"`

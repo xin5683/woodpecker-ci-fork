@@ -65,6 +65,8 @@ func (e *SchemaError) Column() int {
 	return e.column
 }
 
+var compiledSchema = sync.OnceValues(compileSchema)
+
 // compileSchema compiles the embedded schema definition.
 func compileSchema() (*jsonschema.Schema, error) {
 	schemaDoc, err := jsonschema.UnmarshalJSON(bytes.NewReader(schemaDefinition))
@@ -522,8 +524,8 @@ func escapePointerSegment(s string) string {
 
 // Lint lints an io.Reader against the Crow `schema.json`.
 func Lint(r io.Reader) ([]*SchemaError, error) {
-	// Compile schema
-	sch, err := compileSchema()
+	// Load compiled schema (compiled once and reused across calls)
+	sch, err := compiledSchema()
 	if err != nil {
 		return nil, err
 	}

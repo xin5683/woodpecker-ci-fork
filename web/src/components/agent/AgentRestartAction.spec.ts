@@ -63,6 +63,26 @@ describe('agentRestartAction', () => {
     expect(wrapper.get('span[title]').attributes('title')).toBe('admin.settings.agents.restart.not_accepted');
   });
 
+  it('explains an explicit opt-out', () => {
+    const wrapper = mountAction({ remote_update: 'off' });
+    expect(wrapper.get('[data-testid="agent-restart-request"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('span[title]').attributes('title')).toBe('admin.settings.agents.restart.opted_out');
+  });
+
+  it('follows the server default for agents that leave the mode unset', () => {
+    const wrapper = mountAction({ remote_update: 'default' });
+    expect(wrapper.get('[data-testid="agent-restart-request"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('span[title]').attributes('title')).toBe('admin.settings.agents.restart.server_default_off');
+
+    window.CROW_AGENT_AUTO_RESTART = { policy: 'off', max_parallel: 1, restart_by_default: true };
+    try {
+      const allowed = mountAction({ remote_update: 'default' });
+      expect(allowed.get('[data-testid="agent-restart-request"]').attributes('disabled')).toBeUndefined();
+    } finally {
+      window.CROW_AGENT_AUTO_RESTART = undefined;
+    }
+  });
+
   it('requests a restart after confirmation and emits the updated agent', async () => {
     requestAgentRestart.mockResolvedValueOnce({ ...baseAgent, restart_requested: true });
     const wrapper = mountAction();

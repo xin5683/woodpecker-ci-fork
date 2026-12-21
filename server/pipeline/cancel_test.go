@@ -16,8 +16,11 @@
 package pipeline
 
 import (
+	"context"
 	"errors"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -29,7 +32,10 @@ import (
 	"codefloe.com/crowci/crow/v7/server/pubsub"
 	"codefloe.com/crowci/crow/v7/server/queue"
 	queue_mocks "codefloe.com/crowci/crow/v7/server/queue/mocks"
+	"codefloe.com/crowci/crow/v7/server/store"
+	"codefloe.com/crowci/crow/v7/server/store/datastore"
 	store_mocks "codefloe.com/crowci/crow/v7/server/store/mocks"
+	"codefloe.com/crowci/crow/v7/server/store/types"
 )
 
 func TestCancelWorkflow(t *testing.T) {
@@ -594,4 +600,134 @@ func TestCancel(t *testing.T) {
 		assert.Equal(t, model.StatusSkipped, stepState)
 		mockQueue.AssertExpectations(t)
 	})
+
+	// A canceled pipeline can no longer be approved, so work that waits for
+	// approval is skipped like pending work. Only a workflow that waits at a
+	// gate of its own has a task in the queue: nothing of a pipeline that
+	// waits as a whole was queued, and nothing of it is evicted.
+	t.Run("blocked workflows and steps are skipped", func(t *testing.T) {
+		tests := []struct {
+			name     string
+			status   model.StatusValue
+			workflow *model.Workflow
+			evicted  bool
+		}{
+			{
+				name: "a pipeline that waits as a whole", status: model.StatusBlocked,
+				workflow: &model.Workflow{ID: 1, PipelineID: 1, State: model.StatusBlocked, Children: []*model.Step{{ID: 10, State: model.StatusBlocked}}},
+			},
+			{
+				name: "a workflow that waits at a gate of its own", status: model.StatusBlocked,
+				workflow: &model.Workflow{
+					ID: 1, PipelineID: 1, State: model.StatusBlocked, RequiresApproval: true, ApprovalState: model.ApprovalPending,
+					Children: []*model.Step{{ID: 10, State: model.StatusPending}},
+				},
+				evicted: true,
+			},
+		}
+		for _, test := range tests {
+			t.Run(test.name, func(t *testing.T) {
+				pipeline := &model.Pipeline{ID: 1, RepoID: 1, Status: test.status}
+
+				mockStore := new(store_mocks.MockStore)
+				mockStore.On("WorkflowGetTree", mock.AnythingOfType("*model.Pipeline")).Return([]*model.Workflow{test.workflow}, nil)
+				mockStore.On("UpdatePipeline", mock.AnythingOfType("*model.Pipeline")).Return(nil)
+				var updated *model.Workflow
+				mockStore.On("WorkflowUpdate", mock.AnythingOfType("*model.Workflow")).Run(func(args mock.Arguments) {
+					wf, ok := args.Get(0).(*model.Workflow)
+					require.True(t, ok)
+					updated = wf
+				}).Return(nil)
+				stepStates := map[int64]model.StatusValue{}
+				mockStore.On("StepUpdate", mock.AnythingOfType("*model.Step")).Run(func(args mock.Arguments) {
+					st, ok := args.Get(0).(*model.Step)
+					require.True(t, ok)
+					stepStates[st.ID] = st.State
+				}).Return(nil)
+
+				originalQueue := server.Config.Services.Queue
+				mockQueue := new(queue_mocks.MockQueue)
+				if test.evicted {
+					mockQueue.On("EvictAtOnce", ctx, []string{"1"}).Return(nil)
+					mockQueue.On("ErrorAtOnce", ctx, []string{"1"}, queue.ErrCancel).Return(nil)
+				}
+				server.Config.Services.Queue = mockQueue
+				defer func() { server.Config.Services.Queue = originalQueue }()
+
+				originalPubsub := server.Config.Services.Pubsub
+				server.Config.Services.Pubsub = pubsub.New()
+				defer func() { server.Config.Services.Pubsub = originalPubsub }()
+
+				require.NoError(t, Cancel(ctx, new(forge_mocks.MockForge), mockStore, repo, user, pipeline))
+				require.NotNil(t, updated)
+				assert.Equal(t, model.StatusSkipped, updated.State)
+				assert.Equal(t, model.ApprovalNone, updated.ApprovalState, "no gate stays open")
+				assert.Equal(t, model.StatusSkipped, stepStates[10])
+				if test.evicted {
+					mockStore.On("WorkflowLoad", updated.ID).Return(updated, nil)
+					assert.ErrorIs(t, ApproveWorkflow(ctx, mockStore, mockQueue, user, updated.ID, ""), ErrApprovalNotPending)
+					assert.ErrorIs(t, DeclineWorkflow(ctx, mockStore, mockQueue, user, updated.ID, ""), ErrApprovalNotPending)
+				}
+				mockQueue.AssertExpectations(t)
+			})
+		}
+	})
+}
+
+// The queue activates a gate asynchronously. Hold that callback until Cancel
+// has evicted the task and persisted the skipped workflow.
+func TestCancelBeforeGateActivation(t *testing.T) {
+	ctx := t.Context()
+	db, err := datastore.NewEngine(&store.Opts{Driver: "sqlite3", Config: ":memory:"})
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, db.Close()) })
+	require.NoError(t, db.Migrate(ctx, true))
+	user := &model.User{Login: "owner", Hash: "owner-hash", ForgeID: 1}
+	require.NoError(t, db.CreateUser(user))
+	repo := &model.Repo{Name: "repo", Owner: "owner", FullName: "owner/repo", UserID: user.ID, ForgeID: 1, ForgeRemoteID: "1"}
+	require.NoError(t, db.CreateRepo(repo))
+	pl := &model.Pipeline{RepoID: repo.ID, Status: model.StatusRunning}
+	require.NoError(t, db.CreatePipeline(pl))
+	wf := &model.Workflow{PipelineID: pl.ID, PID: 1, Name: "apply", State: model.StatusPending, RequiresApproval: true}
+	require.NoError(t, db.WorkflowsCreate([]*model.Workflow{wf}))
+	forge, cleanup := withApprovalPublishServices(t, repo)
+	defer cleanup()
+	q := queue.NewMemoryQueue(ctx, nil)
+	previous := server.Config.Services.Queue
+	server.Config.Services.Queue = q
+	defer func() { server.Config.Services.Queue = previous }()
+	started := make(chan struct{})
+	resume := make(chan struct{})
+	done := make(chan error, 1)
+	q.SetBlockOnApprovalHook(func(ctx context.Context, _ string) {
+		close(started)
+		select {
+		case <-resume:
+		case <-ctx.Done():
+			return
+		}
+		done <- BlockOnApproval(ctx, db, q, wf.ID, time.Hour)
+	})
+	require.NoError(t, q.Push(ctx, &model.Task{ID: strconv.FormatInt(wf.ID, 10), RequiresApproval: true, Data: []byte("{}")}))
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("gate callback did not start")
+	}
+	require.NoError(t, Cancel(ctx, forge, db, repo, user, pl))
+	close(resume)
+	require.NoError(t, <-done)
+
+	// A gate that opened just before cancellation may still have a stale
+	// pipeline status to publish.
+	pl.Status = model.StatusBlocked
+	require.ErrorIs(t, db.UpdatePipelineApprovalStatus(pl), types.RecordNotExist)
+
+	got, err := db.WorkflowLoad(wf.ID)
+	require.NoError(t, err)
+	assert.Equal(t, model.StatusSkipped, got.State)
+	assert.Equal(t, model.ApprovalNone, got.ApprovalState)
+	current, err := db.GetPipeline(pl.ID)
+	require.NoError(t, err)
+	assert.Equal(t, model.StatusKilled, current.Status)
 }

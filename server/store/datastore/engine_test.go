@@ -19,21 +19,25 @@ import (
 	"database/sql"
 	"os"
 	"testing"
-	"time"
 
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/stretchr/testify/assert"
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/sqlitedialect"
 )
 
 func testDriverConfig() (driver, config string) {
-	driver = "sqlite3"
+	driver = DriverSqlite
 	config = ":memory:"
 
-	if os.Getenv("WOODPECKER_DATABASE_DRIVER") != "" {
+	switch {
+	case os.Getenv("CROW_DATABASE_DRIVER") != "":
+		driver = os.Getenv("CROW_DATABASE_DRIVER")
+		config = os.Getenv("CROW_DATABASE_DATASOURCE")
+	case os.Getenv("WOODPECKER_DATABASE_DRIVER") != "":
 		driver = os.Getenv("WOODPECKER_DATABASE_DRIVER")
 		config = os.Getenv("WOODPECKER_DATABASE_DATASOURCE")
+	}
+	if driver == DriverSqlite && config == "" {
+		config = ":memory:"
 	}
 	return driver, config
 }
@@ -42,16 +46,25 @@ func testDriverConfig() (driver, config string) {
 // The database driver and connection string are provided by
 // environment variables, with fallback to in-memory sqlite.
 func newTestStore(t *testing.T, tables ...any) (*storage, func()) {
+	t.Helper()
 	driver, dsn := testDriverConfig()
 
 	sqldb, err := sql.Open(driver, dsn)
 	if !assert.NoError(t, err) {
 		t.FailNow()
 	}
+	if driver == DriverSqlite {
+		sqldb.SetMaxOpenConns(1)
+	}
 
-	db := bun.NewDB(sqldb, sqlitedialect.New())
+	db := newBunDB(sqldb, driver)
 
 	ctx := context.Background()
+	if driver != DriverSqlite {
+		for i := len(tables) - 1; i >= 0; i-- {
+			_, _ = db.NewDropTable().Model(tables[i]).IfExists().Cascade().Exec(ctx)
+		}
+	}
 	for _, table := range tables {
 		_, err := db.NewCreateTable().Model(table).IfNotExists().Exec(ctx)
 		if !assert.NoError(t, err) {
@@ -61,16 +74,12 @@ func newTestStore(t *testing.T, tables ...any) (*storage, func()) {
 
 	cleanup := func() {
 		ctx := context.Background()
-		for _, table := range tables {
-			_, _ = db.NewDropTable().Model(table).IfExists().Cascade().Exec(ctx)
+		for i := len(tables) - 1; i >= 0; i-- {
+			_, _ = db.NewDropTable().Model(tables[i]).IfExists().Cascade().Exec(ctx)
 		}
 		if err := db.Close(); err != nil {
 			t.Error(err)
 			t.FailNow()
-		}
-
-		if driver == "mysql" || driver == "postgres" {
-			time.Sleep(10 * time.Millisecond)
 		}
 	}
 

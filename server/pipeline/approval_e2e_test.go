@@ -120,7 +120,7 @@ func TestApprovalGate_DAG_Approve(t *testing.T) {
 	q := queue_mocks.NewMockQueue(t)
 
 	s.On("WorkflowLoad", d.gate.ID).Return(d.gate, nil)
-	s.On("WorkflowUpdate", mock.MatchedBy(func(w *model.Workflow) bool {
+	s.On("WorkflowUpdateApproval", mock.MatchedBy(func(w *model.Workflow) bool {
 		return w.ID == d.gate.ID &&
 			w.State == model.StatusPending &&
 			w.ApprovalState == model.ApprovalApproved
@@ -144,7 +144,7 @@ func TestApprovalGate_DAG_Approve(t *testing.T) {
 	s.On("GetRepo", int64(1)).Return(repo, nil)
 	s.On("WorkflowGetTree", d.pipeline).
 		Return([]*model.Workflow{d.build, d.gate, d.deploy}, nil)
-	s.On("UpdatePipeline", mock.MatchedBy(func(p *model.Pipeline) bool {
+	s.On("UpdatePipelineApprovalStatus", mock.MatchedBy(func(p *model.Pipeline) bool {
 		return p.ID == d.pipeline.ID
 	})).Return(nil).Maybe()
 
@@ -188,7 +188,7 @@ func TestApprovalGate_DAG_Decline(t *testing.T) {
 
 	// Decline transition on the gate.
 	s.On("WorkflowLoad", d.gate.ID).Return(d.gate, nil)
-	s.On("WorkflowUpdate", mock.MatchedBy(func(w *model.Workflow) bool {
+	s.On("WorkflowUpdateApproval", mock.MatchedBy(func(w *model.Workflow) bool {
 		return w.ID == d.gate.ID &&
 			w.State == model.StatusDeclined &&
 			w.ApprovalState == model.ApprovalDeclined
@@ -231,7 +231,7 @@ func TestApprovalGate_DAG_Decline(t *testing.T) {
 	// is StatusDeclined, which differs from the prior Blocked, so the pipeline
 	// status is persisted via UpdatePipeline.
 	s.On("GetRepo", int64(1)).Return(repo, nil)
-	s.On("UpdatePipeline", mock.MatchedBy(func(p *model.Pipeline) bool {
+	s.On("UpdatePipelineApprovalStatus", mock.MatchedBy(func(p *model.Pipeline) bool {
 		return p.ID == d.pipeline.ID && p.Status == model.StatusDeclined
 	})).Return(nil)
 
@@ -298,7 +298,7 @@ func TestApprovalGate_DAG_Timeout(t *testing.T) {
 
 	// ExpireWorkflow path on the gate.
 	s.On("WorkflowLoad", d.gate.ID).Return(d.gate, nil)
-	s.On("WorkflowUpdate", mock.MatchedBy(func(w *model.Workflow) bool {
+	s.On("WorkflowUpdateApproval", mock.MatchedBy(func(w *model.Workflow) bool {
 		return w.ID == d.gate.ID &&
 			w.State == model.StatusDeclined &&
 			w.ApprovalState == model.ApprovalExpired
@@ -341,7 +341,7 @@ func TestApprovalGate_DAG_Timeout(t *testing.T) {
 	// ExpireWorkflow passes a UserID=0 system stub, then publish.
 	s.On("GetRepo", int64(1)).Return(repo, nil)
 	s.On("GetUser", int64(7)).Return(repoOwner, nil)
-	s.On("UpdatePipeline", mock.MatchedBy(func(p *model.Pipeline) bool {
+	s.On("UpdatePipelineApprovalStatus", mock.MatchedBy(func(p *model.Pipeline) bool {
 		return p.ID == d.pipeline.ID && p.Status == model.StatusDeclined
 	})).Return(nil)
 

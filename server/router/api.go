@@ -659,6 +659,11 @@ func apiRoutes(e *gin.RouterGroup, apiBase *gin.RouterGroup, humaAPI huma.API) {
 		Security: BearerSecurity, Middlewares: repoPushMW,
 	}, api.GetPipelineMetadata)
 	huma.Register(humaAPI, huma.Operation{
+		OperationID: "get-pipeline-deploy-options", Method: http.MethodGet, Path: "/repos/{repo_id}/pipelines/{number}/deploy",
+		Summary: "List the deploy targets, tasks and variables of a pipeline's config", Tags: []string{"Pipelines"},
+		Security: BearerSecurity, Middlewares: repoPullMW,
+	}, api.GetPipelineDeployOptions)
+	huma.Register(humaAPI, huma.Operation{
 		OperationID: "post-pipeline", Method: http.MethodPost, Path: "/repos/{repo_id}/pipelines/{number}",
 		Summary: "Restart a pipeline", Tags: []string{"Pipelines"},
 		Security: BearerSecurity, Middlewares: repoPushMW,

@@ -65,10 +65,14 @@ type Server struct {
 	codes map[string]pendingCode
 }
 
+var sharedTestRSAKey = sync.OnceValues(func() (*rsa.PrivateKey, error) {
+	return rsa.GenerateKey(rand.Reader, rsaKeyBits)
+})
+
 // New starts a fake provider that is closed when the test ends.
 func New(t *testing.T) *Server {
 	t.Helper()
-	key, err := rsa.GenerateKey(rand.Reader, rsaKeyBits)
+	key, err := sharedTestRSAKey()
 	require.NoError(t, err)
 
 	s := &Server{ClientID: "crow", ClientSecret: "crow-secret", key: key, codes: map[string]pendingCode{}}

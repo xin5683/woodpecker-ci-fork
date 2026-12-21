@@ -95,8 +95,7 @@ var flags = []cli.Flag{
 	&cli.StringFlag{
 		Sources: cli.EnvVars("CROW_AGENT_REMOTE_UPDATE"),
 		Name:    "remote-update",
-		Usage:   "how the agent reacts when an admin requests an update: 'restart' finishes running workflows and exits non-zero so the supervisor restarts it on a newer image, 'off' ignores the request",
-		Value:   remoteUpdateOff,
+		Usage:   "how the agent reacts when the server requests an update: 'restart' finishes running workflows and exits non-zero so the supervisor restarts it on a newer image, 'off' ignores the request, 'default' (or unset) follows the server's CROW_AGENT_REMOTE_UPDATE_DEFAULT",
 	},
 	&cli.BoolFlag{
 		Sources: cli.EnvVars("WOODPECKER_HEALTHCHECK", "CROW_HEALTHCHECK"),

@@ -32,8 +32,8 @@ type Step struct {
 
 	ID             int64           `json:"id"                   bun:"id,pk,autoincrement"`
 	UUID           string          `json:"uuid"                 bun:"uuid"`
-	PipelineID     int64           `json:"pipeline_id"          bun:"pipeline_id,unique:s"`
-	PID            int             `json:"pid"                  bun:"pid,unique:s"`
+	PipelineID     int64           `json:"pipeline_id"          bun:"pipeline_id,unique:step_pipeline_pid"`
+	PID            int             `json:"pid"                  bun:"pid,unique:step_pipeline_pid"`
 	PPID           int             `json:"ppid"                 bun:"ppid"`
 	Name           string          `json:"name"                 bun:"name"`
 	State          StatusValue     `json:"state"                bun:"state"`
