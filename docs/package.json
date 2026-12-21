@@ -1,0 +1,38 @@
+{
+  "name": "crow-docs",
+  "type": "module",
+  "version": "0.0.1",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build:astro": "astro build",
+    "build:latest": "node scripts/build-latest-redirects.mjs",
+    "build:pagefind": "pagefind --site dist",
+    "build": "bun run build:astro && bun run build:latest && bun run build:pagefind",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/markdoc": "2.1.5",
+    "@astrojs/markdown-remark": "7.3.9",
+    "@astrojs/starlight": "0.43.1",
+    "@astrojs/starlight-markdoc": "^0.7.0",
+    "@microflash/rehype-figure": "^2.1.4",
+    "astro": "7.4.12",
+    "pagefind": "^1.6.0",
+    "playwright": "^1.65.1",
+    "rehype-mermaid": "^3.0.0",
+    "sharp": "^0.35.5",
+    "starlight-image-zoom": "^0.16.3",
+    "starlight-links-validator": "^0.27.0",
+    "starlight-scroll-to-top": "^2.0.0",
+    "starlight-theme-celestia": "^0.3.4",
+    "starlight-versions": "^0.10.2"
+  },
+  "overrides": {
+    "@emnapi/core": "1.11.1",
+    "@emnapi/runtime": "1.11.1",
+    "internmap": "1.0.1",
+    "typescript": "6.0.3"
+  }
+}

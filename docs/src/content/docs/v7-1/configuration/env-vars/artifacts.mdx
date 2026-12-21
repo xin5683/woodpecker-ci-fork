@@ -1,0 +1,54 @@
+---
+title: Artifacts
+---
+
+[Artifacts](/dev/usage/artifacts/) are kept in the storage of [`CROW_CACHE_BACKEND`](/dev/configuration/env-vars/cache/), which must be set.
+
+## ARTIFACT_ENABLED
+
+- Name: `CROW_ARTIFACT_ENABLED`
+- Description: Lets workflows keep artifacts. The server does not start if this is set without `CROW_CACHE_BACKEND`.
+- Default: `false`
+
+---
+
+## ARTIFACT_MAX_RETENTION_DAYS
+
+- Name: `CROW_ARTIFACT_MAX_RETENTION_DAYS`
+- Description: Longest `retention_days` a workflow may set.
+  A higher value is a pipeline error, it is never shortened silently.
+- Default: `90`
+
+---
+
+## ARTIFACT_MAX_REPO_SIZE
+
+- Name: `CROW_ARTIFACT_MAX_REPO_SIZE`
+- Description: Maximum artifact size of one repository (e.g. `10GiB`). `0` means unlimited.
+- Default: `10GiB`
+
+---
+
+## ARTIFACT_MAX_ORG_SIZE
+
+- Name: `CROW_ARTIFACT_MAX_ORG_SIZE`
+- Description: Default maximum artifact size of one user or organization. `0` means unlimited.
+  Admins can override it per organization.
+- Default: `50GiB`
+
+---
+
+## ARTIFACT_MAX_TOTAL_SIZE
+
+- Name: `CROW_ARTIFACT_MAX_TOTAL_SIZE`
+- Description: Maximum artifact size of all repositories. `0` means unlimited.
+- Default: `100GiB`
+
+---
+
+## ARTIFACT_MAX_ORG_EGRESS
+
+- Name: `CROW_ARTIFACT_MAX_ORG_EGRESS`
+- Description: Default maximum bytes one user or organization downloads as artifacts per calendar month (UTC). `0` means unlimited.
+  Admins can override it per organization.
+- Default: `0`

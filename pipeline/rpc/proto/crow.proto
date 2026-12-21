@@ -1,0 +1,281 @@
+// Copyright 2021 Crow Authors
+// Copyright 2011 Drone.IO Inc.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+syntax = "proto3";
+
+option go_package = "codefloe.com/crowci/crow/v7/pipeline/rpc/proto";
+package proto;
+
+// !IMPORTANT!
+// Increase Version in version.go by 1 if you change something here!
+// Keep changes additive (new fields, new RPCs) so older agents keep working.
+// Only raise MinAgentVersion in version.go when a change breaks older agents.
+// !IMPORTANT!
+
+// Crow Server Service
+service Crow {
+  rpc Version         (Empty)                returns (VersionResponse) {}
+  rpc Next            (NextRequest)          returns (NextResponse) {}
+  rpc Init            (InitRequest)          returns (Empty) {}
+  rpc Wait            (WaitRequest)          returns (Empty) {}
+  rpc Done            (DoneRequest)          returns (Empty) {}
+  rpc Extend          (ExtendRequest)        returns (Empty) {}
+  rpc Update          (UpdateRequest)        returns (Empty) {}
+  rpc Log             (LogRequest)           returns (Empty) {}
+  rpc RegisterAgent   (RegisterAgentRequest) returns (RegisterAgentResponse) {}
+  rpc UnregisterAgent (Empty)                returns (Empty) {}
+  rpc RetireAgent     (Empty)                returns (Empty) {}
+  rpc ReportHealth    (ReportHealthRequest)          returns (ReportHealthResponse) {}
+  rpc ReportDockerCleanup (DockerCleanupResultRequest) returns (Empty) {}
+  rpc ClaimTask       (ClaimTaskRequest)              returns (ClaimTaskResponse) {}
+  rpc StreamProcLogs (stream ProcLogBatch) returns (ProcLogAck) {}
+}
+
+//
+// Basic Types
+//
+
+message StepState {
+  string step_uuid = 1;
+  int64  started = 2;
+  int64  finished = 3;
+  bool   exited = 4;
+  int32  exit_code = 5;
+  string error = 6;
+  bool   preparing = 7;
+}
+
+message WorkflowState {
+  int64  started = 4;
+  int64  finished = 5;
+  string error = 6;
+}
+
+message LogEntry {
+  string step_uuid = 1;
+  int64  time = 2;
+  int32  line = 3;
+  int32  type = 4; // 0 = stdout, 1 = stderr, 2 = exit-code, 3 = metadata, 4 = progress
+  bytes  data = 5;
+}
+
+message Filter {
+  map<string, string> labels = 1;
+}
+
+message Workflow {
+  string id = 1;
+  int64 timeout = 2;
+  bytes payload = 3;
+}
+
+//
+// Request types
+//
+
+message NextRequest {
+  Filter filter = 1;
+}
+
+message InitRequest {
+  string id = 1;
+  WorkflowState state = 2;
+}
+
+message WaitRequest {
+  string id = 1;
+}
+
+message DoneRequest {
+  string id = 1;
+  WorkflowState state = 2;
+}
+
+message ExtendRequest {
+  string id = 1;
+}
+
+message UpdateRequest {
+  string id = 1;
+  StepState state = 2;
+}
+
+message LogRequest {
+  repeated LogEntry logEntries = 1;
+}
+
+message Empty {
+}
+
+message ReportHealthRequest {
+  string status = 1;
+  bool workflow_polling_healthy = 2;
+  // re-sent with every report so the server sees changes to the host file without a re-registration
+  HostCapacity host_capacity = 3;
+}
+
+message ClaimTaskRequest {
+  string task_id = 1;
+}
+
+message AgentInfo {
+  string platform = 1;
+  int32  capacity = 2;
+  string backend  = 3;
+  string version  = 4;
+  map<string, string> customLabels = 5;
+  int32 priority = 6;
+  int64 limit_mem = 7;
+  int64 limit_cpu_quota = 8;
+  string build_date = 9;
+  // total resources of the machine running the workloads, 0 when unknown
+  int32 host_cpus = 10;
+  int64 host_mem = 11;
+  // protocol version the agent was built with, 0 for agents predating protocol negotiation
+  int32 protocol_version = 12;
+  // how the agent reacts to a restart request from the server: "restart" or empty for off
+  string remote_update = 13;
+  // resource budget shared with the other agents on the same host, unset for agents predating protocol 22
+  HostCapacity host_capacity = 14;
+}
+
+// HostCapacity is the resource budget of the host the agent runs its workloads on,
+// read from the host file, and what one workflow of this agent reserves from it.
+// An empty group means the host has no budget and the agent is scheduled on its own.
+// machine is the machine id of that host, reported even without a host file so the
+// server can hold back agents that do not see the file of a host that has one.
+// instance is the agent's entry in the host's usage ledger, and usage lists the
+// entries of the other agents in the same group, so a server can account for
+// workflows that agents of other Crow servers run on the host.
+message HostCapacity {
+  string group = 1;
+  int64 budget_mem = 2;
+  int64 budget_milli_cpus = 3;
+  int64 workflow_mem = 4;
+  int64 workflow_milli_cpus = 5;
+  string machine = 6;
+  string instance = 7;
+  repeated HostUsage usage = 8;
+  string machine_name = 9;
+}
+
+// HostUsage is what one agent on the host currently runs, from the usage ledger.
+message HostUsage {
+  string instance = 1;
+  int64 workflows = 2;
+  int64 mem = 3;
+  int64 milli_cpus = 4;
+}
+
+message RegisterAgentRequest {
+  AgentInfo info = 1;
+}
+
+//
+// Response types
+//
+
+message VersionResponse {
+  // frozen at the last version agents compared for an exact match, see LegacyVersion in version.go
+  int32  grpc_version   = 1;
+  string server_version = 2;
+  // protocol version the server was built with, 0 for servers predating protocol negotiation
+  int32  protocol_version = 3;
+  // oldest agent protocol version the server still accepts
+  int32  min_agent_protocol_version = 4;
+}
+
+message NextResponse {
+  Workflow workflow = 1;
+}
+
+message RegisterAgentResponse {
+  int64 agent_id = 1;
+  string agent_name = 2;
+}
+
+message ClaimTaskResponse {
+  Workflow workflow = 1;  // nil if task couldn't be claimed
+  // what the server recorded for every step of the workflow, so the adopting
+  // agent does not replay steps that already finished; empty from servers
+  // older than protocol 23
+  repeated AdoptedStep steps = 2;
+}
+
+message AdoptedStep {
+  string uuid = 1;
+  bool finished = 2;
+  // only meaningful when finished
+  bool failed = 3;
+  int32 exit_code = 4;
+  string error = 5;
+}
+
+message ReportHealthResponse {
+  DockerCleanupConfig docker_cleanup_config = 1;
+  // an admin asked the agent to finish its workflows and exit, so its supervisor restarts it on a newer release
+  bool restart_requested = 2;
+}
+
+message DockerCleanupConfig {
+  bool enabled = 1;
+  int64 stale_threshold_seconds = 2;  // default 3600 (1h)
+  int64 interval_seconds = 3;         // how often agent runs cleanup
+  bool run_now = 4;                   // server-triggered immediate run
+}
+
+message DockerCleanupResultRequest {
+  int64 containers_found = 1;
+  int64 containers_removed = 2;
+  int64 networks_found = 3;
+  int64 networks_removed = 4;
+  int64 volumes_found = 5;
+  int64 volumes_removed = 6;
+  bool success = 7;
+  string error = 8;
+  int64 duration_ms = 9;
+  bool manual = 10;
+}
+
+// Crow auth service is a simple service to authenticate agents and acquire a token
+
+service CrowAuth {
+  rpc Auth          (AuthRequest)          returns (AuthResponse) {}
+}
+
+message AuthRequest {
+  string agent_token = 1;
+  int64  agent_id    = 2;
+}
+
+message AuthResponse {
+  string status        = 1;
+  int64  agent_id      = 2;
+  string access_token  = 3;
+}
+
+message ProcLogBatch {
+  repeated ProcLogEntry entries = 1;
+}
+
+message ProcLogEntry {
+  int64  time   = 1; // unix nanos, producer-side
+  string level  = 2; // "debug" | "info" | "warn" | "error"
+  string line   = 3; // raw human-readable line
+}
+
+message ProcLogAck {
+  int64 received = 1;
+}

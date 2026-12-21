@@ -1,0 +1,295 @@
+{
+  "admin": {
+    "settings": {
+      "agents": {
+        "add": "Tambahkan agen",
+        "agents": "Agen",
+        "backend": {
+          "backend": "Backend",
+          "badge": "backend"
+        },
+        "capacity": {
+          "capacity": "Kapasitas",
+          "desc": "Jumlah maksimal jalur pipa paralel yang dijalankan oleh agen ini."
+        },
+        "delete_agent": "Hapus agen",
+        "delete_confirm": "Apakah Anda ingin menghapus agen ini. Itu tidak akan terhubung lagi ke server.",
+        "desc": "Agen terdaftar untuk server",
+        "edit_agent": "Sunting agen",
+        "id": "ID",
+        "name": {
+          "name": "Nama",
+          "placeholder": "Nama agen"
+        },
+        "never": "Tidak pernah",
+        "no_schedule": {
+          "name": "Nonaktifkan agen",
+          "placeholder": "Hentikan agen untuk mengambil tugas baru"
+        },
+        "none": "Belum ada agen.",
+        "platform": {
+          "badge": "platform",
+          "platform": "Platform"
+        },
+        "save": "Simpan agen",
+        "show": "Tampilkan agen",
+        "token": "Token"
+      },
+      "queue": {
+        "desc": "Tugas tertunda yang akan dilakukan oleh agen",
+        "pause": "Jeda",
+        "paused": "Antrean dijeda",
+        "queue": "Antrean",
+        "resume": "Lanjutkan",
+        "stats": {
+          "pending_count": "Menunggu",
+          "running_count": "Berjalan",
+          "waiting_on_deps_count": "Menunggu ketergantungan",
+          "worker_count": "Bebas"
+        },
+        "tasks": "Tugas",
+        "waiting_for": "menunggu"
+      },
+      "repos": {
+        "desc": "Repositori yang sudah atau sebelumnya diaktifkan di server ini",
+        "none": "Belum ada repositori.",
+        "repair": {
+          "repair": "Perbaiki semua"
+        },
+        "repos": "Repositori",
+        "settings": "Pengaturan repositori",
+        "view": "Tampilkan repositori"
+      },
+      "secrets": {
+        "desc": "Rahasia global dapat diberikan untuk semua langkah jalur pipa repositori individu saat berjalan sebagai variabel lingkungan.",
+        "warning": "Rahasia ini akan tersedia untuk pengguna peladen."
+      },
+      "settings": "Pengaturan",
+      "users": {
+        "add": "Tambahkan pengguna",
+        "admin": {
+          "admin": "Admin",
+          "placeholder": "Pengguna adalah admin"
+        },
+        "avatar_url": "URL Avatar",
+        "edit_user": "Sunting pengguna",
+        "email": "Surel",
+        "login": "Masuk",
+        "save": "Simpan pengguna"
+      }
+    }
+  },
+  "api": "API",
+  "back": "Kembali",
+  "cancel": "Batal",
+  "docs": "Dokumentasi",
+  "documentation_for": "Dokumentasi untuk \"{topic}\"",
+  "errors": {
+    "not_found": "Server tidak dapat mencari objek yang diminta"
+  },
+  "global_level_secret": "rahasia global",
+  "info": "Info",
+  "login": "Masuk",
+  "logout": "Keluar",
+  "not_found": {
+    "back_home": "Kembali ke beranda",
+    "not_found": "Aduh 404, mungkin kami membuat sesuatu rusak atau Anda salah ketik :-/"
+  },
+  "org": {
+    "settings": {
+      "secrets": {
+        "desc": "Rahasia organisasi dapat diberikan ke semua langkah jalur pipa repositori organisasi individu saat berjalan sebagai variabel lingkungan."
+      }
+    }
+  },
+  "org_level_secret": "rahasia organisasi",
+  "password": "Kata sandi",
+  "pipeline_feed": "Umpan jalur pipa",
+  "repo": {
+    "activity": "Aktivitas",
+    "add": "Tambahkan repositori",
+    "deploy_pipeline": {
+      "title": "Picu perisitiwa peluncuran untuk jalur pipa #{pipelineId}",
+      "trigger": "Luncurkan",
+      "variables": {
+        "desc": "Tetapkan variabel tambahan untuk digunakan dalam jalur pipa Anda. Variabel dengan nama yang sama akan ditimpa.",
+        "name": "Nama variabel",
+        "title": "Variabel jalur pipa tambahan",
+        "value": "Nilai variabel"
+      }
+    },
+    "enable": {
+      "enable": "Aktifkan",
+      "enabled": "Sudah diaktifkan"
+    },
+    "manual_pipeline": {
+      "select_branch": "Pilih cabang",
+      "title": "Picu sebuah jalur pipa",
+      "trigger": "Jalankan jalur pipa",
+      "variables": {
+        "desc": "Tetapkan variabel tambahan untuk digunakan dalam jalur pipa Anda. Variabel dengan nama yang sama akan ditimpa.",
+        "name": "Nama variabel",
+        "title": "Variabel jalur pipa tambahan",
+        "value": "Nilai variabel"
+      }
+    },
+    "open_in_forge": "Buka Repositori dalam Sistem Kendali Versi",
+    "pipeline": {
+      "actions": {
+        "cancel": "Batalkan",
+        "canceled": "Langkah ini telah dibatalkan.",
+        "deploy": "Luncurkan",
+        "log_auto_scroll": "Gulir ke bawah secara otomatis",
+        "log_auto_scroll_off": "Matikan pengguliran otomatis",
+        "log_download": "Unduh",
+        "restart": "Mulai ulang"
+      },
+      "config": "Konfigurasi",
+      "errors": "Kesalahan ({count})",
+      "event": {
+        "cron": "Kron",
+        "deploy": "Luncur",
+        "manual": "Manual",
+        "pr": "Permintaan Penarikan",
+        "push": "Dorongan",
+        "tag": "Tag"
+      },
+      "exit_code": "kode keluar {exitCode}",
+      "files": "Berkas yang diubah ({files})",
+      "loading": "Memuat…",
+      "log_download_error": "Terjadi sebuah kesalahan saat mengunduh berkas catatan",
+      "no_pipeline_steps": "Tidak ada langkah jalur pipa yang tersedia!",
+      "no_pipelines": "Belum ada jalur pipa yang dimulai.",
+      "pipeline": "Jalur pipa #{pipelineId}",
+      "protected": {
+        "awaits": "Jalur pipa ini menunggu untuk disetujui oleh seorang pemelihara!",
+        "decline": "Tolak",
+        "declined": "Jalur pipa ini telah ditolak!"
+      },
+      "show_errors": "Tampilkan kesalahan",
+      "status": {
+        "blocked": "diblokir",
+        "declined": "ditolak",
+        "error": "terjadi kesalahan",
+        "failure": "gagal",
+        "killed": "dibatalkan",
+        "pending": "menunggu",
+        "running": "berjalan",
+        "skipped": "dilewati",
+        "started": "dimulai",
+        "status": "Status: {status}",
+        "success": "berhasil"
+      },
+      "step_not_started": "Langkah ini belum dijalankan.",
+      "tasks": "Tugas",
+      "warnings": "Peringatan ({count})",
+      "we_got_some_errors": "Aduh, kami mendapatkan beberapa kesalahan!"
+    },
+    "settings": {
+      "actions": {
+        "actions": "Tindakan",
+        "delete": {
+          "delete": "Hapus repositori"
+        },
+        "disable": {
+          "disable": "Nonaktifkan repositori"
+        },
+        "enable": {
+          "enable": "Aktifkan repositori"
+        },
+        "repair": {
+          "repair": "Perbaiki repositori"
+        }
+      },
+      "badge": {
+        "badge": "Lencana",
+        "branch": "Cabang",
+        "type": "Sintaks",
+        "type_html": "HTML",
+        "type_markdown": "Markdown",
+        "type_url": "URL"
+      },
+      "crons": {
+        "add": "Tambahkan cron",
+        "branch": {
+          "placeholder": "Cabang (menggunakan cabang bawaan jika kosong)",
+          "title": "Cabang"
+        },
+        "crons": "Cron",
+        "delete": "Hapus cron",
+        "desc": "Pekerja cron dapat digunakan untuk memicu jalur pipa pada waktu yang ditentukan.",
+        "edit": "Sunting cron",
+        "name": {
+          "name": "Nama",
+          "placeholder": "Nama pekerja cron"
+        },
+        "next_exec": "Eksekusi berikutnya",
+        "none": "Belum ada cron.",
+        "not_executed_yet": "Belum dieksekusi",
+        "run": "Jalankan sekarang",
+        "save": "Simpan cron",
+        "schedule": {
+          "placeholder": "Jadwal",
+          "title": "Jadwal (berdasarkan UTC)"
+        },
+        "show": "Tampilkan cron"
+      },
+      "general": {
+        "allow_pr": {
+          "allow": "Perbolehkan Permintaan Penarikan",
+          "desc": "Jalur pipa dapat berjalan pada permintaan penarikan."
+        },
+        "cancel_prev": {
+          "cancel": "Batalkan jalur pipa sebelumnya",
+          "desc": "Aktifkan untuk membatalkan jalur pipa yang menunggu dan yang berjalan dari peristiwa dan konteks yang sama sebelum memulai picuan yang baru."
+        },
+        "general": "Umum",
+        "netrc_only_trusted": {
+          "desc": "Hanya masukkan kredensial netrc ke kontainer yang terpercaya (disarankan).",
+          "netrc_only_trusted": "Hanya masukkan kredensial netrc ke kontainer yang terpercaya"
+        },
+        "pipeline_path": {
+          "default": "Secara bawaan: .crow/*.{'{yaml,yml}'} → .woodpecker.yaml → .woodpecker.yml",
+          "desc": "Jalur ke konfigurasi jalur pipa Anda (misalnya {0}). Folder seharusnya berakhir dengan sebuah {1}.",
+          "desc_path_example": "jalur/saya/",
+          "path": "Jalur pipa"
+        },
+        "project": "Pengaturan proyek",
+        "save": "Simpan pengaturan",
+        "timeout": {
+          "minutes": "menit",
+          "timeout": "Waktu habis"
+        },
+        "trusted": {
+          "trusted": "Dipercayai"
+        }
+      },
+      "settings": "Pengaturan"
+    },
+    "user_none": "Organisasi/pengguna belum memiliki proyek apa pun."
+  },
+  "running_version": "Anda sedang menjalankan Crow {0}",
+  "search": "Cari…",
+  "time": {
+    "not_started": "belum dimulai"
+  },
+  "unknown_error": "Terjadi sebuah kesalahan yang tidak diketahui",
+  "update_crow": "Mohon tingkatkan server Crow Anda ke {0}",
+  "user": {
+    "settings": {
+      "general": {
+        "general": "Umum",
+        "language": "Bahasa",
+        "theme": {
+          "auto": "Otomatis",
+          "dark": "Gelap",
+          "light": "Terang"
+        }
+      },
+      "settings": "Pengaturan Pengguna"
+    }
+  },
+  "username": "Nama pengguna",
+  "welcome_to_crow": "Selamat datang di Crow CI",
+  "login_oauth_message": "Masuk dengan aman menggunakan penyedia OAuth Anda."
+}

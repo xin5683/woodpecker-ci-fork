@@ -1,0 +1,416 @@
+{
+  "admin": {
+    "settings": {
+      "queue": {
+        "stats": {
+          "worker_count": "Liberi",
+          "running_count": "In esecuzione",
+          "waiting_on_deps_count": "In attesa delle dipendenze",
+          "pending_count": "In attesa"
+        },
+        "waiting_for": "in attesa di",
+        "pause": "Sospendi",
+        "resume": "Riprendi",
+        "paused": "Coda sospesa",
+        "tasks": "Attività",
+        "desc": "Attività in attesa di essere eseguiti dagli agenti",
+        "queue": "Coda"
+      },
+      "users": {
+        "add": "Aggiungi utente",
+        "admin": {
+          "admin": "Amministatore",
+          "placeholder": "L'utente è un amministratore"
+        },
+        "edit_user": "Modifica utente",
+        "login": "Accesso",
+        "email": "E-mail",
+        "avatar_url": "URL Avatar",
+        "save": "Salva utente"
+      },
+      "agents": {
+        "agents": "Agenti",
+        "desc": "Agenti registrati su questo server.",
+        "none": "Ancora nessun agente.",
+        "id": "ID",
+        "add": "Aggiungi agente",
+        "save": "Salva agente",
+        "show": "Mostra agenti",
+        "name": {
+          "name": "Nome",
+          "placeholder": "Nome dell'agente"
+        },
+        "no_schedule": {
+          "name": "Disabilita agente",
+          "placeholder": "Impedisci all'agente di accettare nuove attività"
+        },
+        "token": "Token",
+        "platform": {
+          "platform": "Piattaforma",
+          "badge": "piattaforma"
+        },
+        "backend": {
+          "backend": "Backend",
+          "badge": "backend"
+        },
+        "capacity": {
+          "capacity": "Capacità",
+          "desc": "Quantità massima di pipeline parallele eseguite da questo agente."
+        },
+        "never": "Mai",
+        "delete_confirm": "Vuoi davvero eliminare questo agente? Non sarà più in grado di connettersi al server.",
+        "edit_agent": "Modifica agente",
+        "delete_agent": "Elimina agente",
+        "custom_labels": {
+          "custom_labels": "Etichette Personalizzate",
+          "desc": "Le etichette personalizzate impostate dall'amministratore dell'agente all'avvio dell'agente."
+        }
+      },
+      "secrets": {
+        "warning": "Questi segreti saranno disponibili a tutti gli utenti.",
+        "desc": "I segreti globali possono essere passati ad ogni step della pipeline del repositorio, come variabili d'ambiente."
+      },
+      "repos": {
+        "settings": "Impostazioni repositorio",
+        "repos": "Repositori",
+        "desc": "Repositori che sono o sono stati abilitati su questo server.",
+        "none": "Ancora nessun repositorio.",
+        "view": "Mostra repositorio",
+        "repair": {
+          "repair": "Ripara tutti"
+        }
+      },
+      "registries": {
+        "desc": "È possibile aggiungere credenziali di registro globale per utilizzare immagini private per tutte le pipeline.",
+        "warning": "Queste credenziali di registro saranno disponibili a tutti gli utenti."
+      }
+    }
+  },
+  "back": "Indietro",
+  "cancel": "Annulla",
+  "docs": "Documentazione",
+  "documentation_for": "Documentazione per \"{topic}\"",
+  "errors": {
+    "not_found": "Il server non è riuscito a trovare l'oggetto richiesto"
+  },
+  "login": "Accedi",
+  "logout": "Esci",
+  "not_found": {
+    "back_home": "Torna alla pagina principale",
+    "not_found": "Diamine 404, o qualcosa si è rotto o hai scritto male qualcosa :-/"
+  },
+  "password": "Password",
+  "pipeline_feed": "Dettagli pipeline",
+  "repo": {
+    "activity": "Attività",
+    "add": "Aggiungi repositorio",
+    "deploy_pipeline": {
+      "title": "Avvia evento di 'distribuzione' per la pipeline corrente #{pipelineId}",
+      "trigger": "Distribuzione",
+      "variables": {
+        "desc": "Specifica variabili addizionali da usare nella pipeline. Le variabili con lo stesso nome saranno sovrascritte.",
+        "name": "Nome variabile",
+        "title": "Variabili addizionali della pipeline",
+        "value": "Valore variabile",
+        "delete": "Elimina variabile"
+      }
+    },
+    "enable": {
+      "enable": "Abilita",
+      "enabled": "Già abilitato"
+    },
+    "manual_pipeline": {
+      "select_branch": "Seleziona ramo",
+      "title": "Avvia un'esecuzione manuale della pipeline",
+      "trigger": "Esegui pipeline",
+      "variables": {
+        "desc": "Specifica variabili addizionali da usare nella pipeline. Le variabili con lo stesso nome saranno sovrascritte.",
+        "name": "Nome variabile",
+        "title": "Variabili aggiuntive per la pipeline",
+        "value": "Valore variabile",
+        "delete": "Elimina variabile"
+      }
+    },
+    "open_in_forge": "Apri repositorio sul forge",
+    "pipeline": {
+      "actions": {
+        "cancel": "Annulla",
+        "log_delete": "Elimina",
+        "log_auto_scroll": "Scorrimento automatico",
+        "log_auto_scroll_off": "Disattiva scorrimento automatico",
+        "restart": "Riavvia",
+        "canceled": "Questo step è stato annullato.",
+        "log_download": "Scarica",
+        "deploy": "Distribuzione"
+      },
+      "no_pipelines": "Non è ancora stata attivata alcuna pipeline.",
+      "files": "File modificati",
+      "no_pipeline_steps": "Nessuno step disponibile nella pipeline!",
+      "step_not_started": "Questo step non è ancora iniziato.",
+      "config": "Configurazione",
+      "tasks": "Attività",
+      "log_delete_confirm": "Vuoi davvero eliminare i registri attività di questo step?",
+      "errors": "Errori",
+      "protected": {
+        "awaits": "Questa pipeline è in attesa di approvazione da parte di un manutentore!",
+        "decline": "Rifiuta",
+        "declined": "Questa pipeline è stata rifiutata!"
+      },
+      "log_delete_error": "Si è verificato un errore durante l'eliminazione dei registri attività di step",
+      "status": {
+        "failure": "fallita",
+        "killed": "terminata",
+        "status": "Stato: {status}",
+        "pending": "in attesa",
+        "running": "in esecuzione",
+        "started": "avviata",
+        "blocked": "bloccata",
+        "skipped": "saltata",
+        "success": "completata",
+        "declined": "rifiutata",
+        "error": "errore"
+      },
+      "warnings": "Avvertenze",
+      "show_errors": "Mostra errori",
+      "we_got_some_errors": "Oh no, si sono verificati degli errori!",
+      "event": {
+        "tag": "Tag",
+        "cron": "Attività pianificata",
+        "manual": "Manuale",
+        "release": "Rilascio",
+        "push": "Invia",
+        "pr": "Richiesta di Modifica",
+        "deploy": "Distribuzione",
+        "pr_closed": "Richiesta di Modifica unita / chiusa"
+      },
+      "exit_code": "Codice di Uscita {exitCode}",
+      "loading": "Caricamento…",
+      "pipeline": "Pipeline #{pipelineId}",
+      "log_download_error": "Si è verificato un errore durante il download del registro attività",
+      "duration": "Durata pipeline",
+      "created": "Creata: {created}",
+      "no_logs": "Nessun registro"
+    },
+    "settings": {
+      "actions": {
+        "actions": "Azioni",
+        "repair": {
+          "repair": "Ripara repositorio"
+        },
+        "delete": {
+          "delete": "Elimina repositorio"
+        },
+        "disable": {
+          "disable": "Disabilita repositorio"
+        },
+        "enable": {
+          "enable": "Abilita repositorio"
+        }
+      },
+      "crons": {
+        "name": {
+          "name": "Nome",
+          "placeholder": "Nome attività pianificata"
+        },
+        "next_exec": "Prossima esecuzione",
+        "not_executed_yet": "Non ancora eseguita",
+        "none": "Ancora nessuna attività pianificata.",
+        "branch": {
+          "placeholder": "Ramo (utilizza ramo predefinito se vuoto)",
+          "title": "Ramo"
+        },
+        "add": "Aggiungi attività pianificata",
+        "save": "Salva attività pianificata",
+        "run": "Esegui ora",
+        "schedule": {
+          "title": "Programma (basato su UTC)",
+          "placeholder": "Programma"
+        },
+        "edit": "Modifica attività pianificata",
+        "delete": "Elimina attività pianificata",
+        "desc": "Le attività pianificate possono attivare pipeline a intervalli regolari.",
+        "show": "Mostra attività pianificate",
+        "crons": "Attività pianificate"
+      },
+      "general": {
+        "general": "Generale",
+        "pipeline_path": {
+          "default": "Predefinito: .crow/*.{'{yaml,yml}'} -> .woodpecker.yaml -> .woodpecker.yml",
+          "path": "Percorso della pipeline",
+          "desc": "Percorso per la configurazione della pipeline (ad esempio {0}). Le cartelle devono terminare con {1}.",
+          "desc_path_example": "mio/percorso/"
+        },
+        "project": "Impostazioni progetto",
+        "save": "Salva impostazioni",
+        "timeout": {
+          "minutes": "minuti",
+          "timeout": "Scadenza"
+        },
+        "cancel_prev": {
+          "desc": "I trigger di evento selezionati annulleranno le pipeline in sospeso e in esecuzione dello stesso evento prima di avviare quello più recente.",
+          "cancel": "Annulla pipeline precedenti"
+        },
+        "trusted": {
+          "trusted": "Attendibile",
+          "network": {
+            "network": "Rete",
+            "desc": "I container di pipeline ottengono l'accesso ai privilegi di rete, come la modifica del DNS."
+          },
+          "volumes": {
+            "volumes": "Volumi",
+            "desc": "I container di pipeline possono montare volumi."
+          },
+          "security": {
+            "security": "Sicurezza",
+            "desc": "I container di pipeline ottengono l'accesso ai privilegi di sicurezza."
+          }
+        },
+        "allow_pr": {
+          "allow": "Consenti Richieste di Modifica",
+          "desc": "Consenti l'esecuzione di pipeline sulle richieste di modifica."
+        },
+        "allow_deploy": {
+          "allow": "Consenti eventi di 'distribuzione'.",
+          "desc": "Consenti 'distribuzione' per le pipeline riuscite. Tutti gli utenti con autorizzazioni push possono attivarli, da usare con cautela."
+        },
+        "netrc_only_trusted": {
+          "netrc_only_trusted": "Estensioni personalizzate affidabili per clone",
+          "desc": "Le estensioni elencate qui avranno accesso alle credenziali netrc che possono essere utilizzate per clonare i repositori dal forge o inviarvi il push."
+        }
+      },
+      "settings": "Impostazioni",
+      "badge": {
+        "type": "Sintassi",
+        "type_url": "URL",
+        "type_markdown": "Markdown",
+        "type_html": "HTML",
+        "badge": "Badge",
+        "branch": "Ramo"
+      }
+    },
+    "user_none": "L'organizzazione / utente non ha ancora alcun progetto.",
+    "visibility": {
+      "visibility": "Visibilità progetto",
+      "public": {
+        "public": "Pubblico",
+        "desc": "Ogni utente può vedere il tuo progetto senza aver effettuato l'accesso."
+      },
+      "private": {
+        "private": "Privato",
+        "desc": "Solo tu e gli altri proprietari del repositorio possono visualizzare questo progetto."
+      },
+      "internal": {
+        "internal": "Interno",
+        "desc": "Solo gli utenti autenticati dell'istanza di Crow possono visualizzare questo progetto."
+      }
+    }
+  },
+  "search": "Cerca…",
+  "time": {
+    "not_started": "non ancora iniziato",
+    "just_now": "poco fa"
+  },
+  "unknown_error": "Si è verificato un errore sconosciuto",
+  "user": {
+    "settings": {
+      "cli_and_api": {
+        "desc": "Utilizzo del Token di Accesso Personale, CLI e API",
+        "token": "Token di Accesso Personale",
+        "api_usage": "Esempio di utilizzo dell'API",
+        "cli_usage": "Esempio di utilizzo della CLI",
+        "download_cli": "Scarica CLI",
+        "reset_token": "Ripristina token",
+        "swagger_ui": "Interfaccia Swagger",
+        "cli_and_api": "CLI & API"
+      },
+      "settings": "Impostazioni Utente",
+      "general": {
+        "general": "Generale",
+        "language": "Lingua",
+        "theme": {
+          "light": "Chiaro",
+          "dark": "Scuro",
+          "auto": "Auto"
+        }
+      },
+      "agents": {
+        "desc": "Agenti registrati nei repositori dell'account."
+      }
+    }
+  },
+  "username": "Nome utente",
+  "welcome_to_crow": "Benvenuti in Crow CI",
+  "login_oauth_message": "Accedi in modo sicuro con il tuo provider OAuth.",
+  "secrets": {
+    "events": {
+      "events": "Disponibile ai seguenti eventi"
+    },
+    "value": "Valore",
+    "delete_confirm": "Vuoi davvero eliminare questo segreto?",
+    "none": "Ancora nessun segreto.",
+    "add": "Aggiungi segreto",
+    "save": "Salva segreto",
+    "show": "Mostra segreti",
+    "name": "Nome",
+    "delete": "Elimina segreto",
+    "edit": "Modifica segreto",
+    "secrets": "Segreti",
+    "desc": "I segreti possono essere passati ad ogni step della pipeline, come variabili d'ambiente.",
+    "plugins": {
+      "images": "Disponibile solo per le seguenti estensioni",
+      "desc": "Elenco delle estensioni in cui questo segreto è disponibile. Vuoto, per consentire a ogni estensione e step normale."
+    }
+  },
+  "info": "Dettagli",
+  "update_crow": "Aggiorna la tua istanza Crow a {0}",
+  "global_level_secret": "segreto globale",
+  "org_level_secret": "segreto organizzazione",
+  "oauth_error": "Errore durante l'autenticazione con il provider OAuth",
+  "internal_error": "Si è verificato un errore interno",
+  "registration_closed": "La registrazione è chiusa",
+  "api": "API",
+  "settings": "Impostazioni",
+  "access_denied": "Non ti è consentito accedere a questa istanza",
+  "invalid_state": "Lo stato OAuth non è valido",
+  "org": {
+    "settings": {
+      "secrets": {
+        "desc": "I segreti dell'organizzazione possono essere passati ad ogni step della pipeline del repositorio dell'organizzazione, come variabili d'ambiente."
+      },
+      "registries": {
+        "desc": "È possibile aggiungere le credenziali di registro dell'organizzazione per utilizzare immagini private per tutte le pipeline di un'organizzazione."
+      },
+      "agents": {
+        "desc": "Agenti registrati per questa organizzazione."
+      }
+    }
+  },
+  "running_version": "Stai eseguendo Crow {0}",
+  "registries": {
+    "delete_confirm": "Vuoi davvero eliminare questo registro?",
+    "registries": "Registri",
+    "credentials": "Credenziali di registro",
+    "desc": "È possibile aggiungere le credenziali di registro per utilizzare immagini private nelle pipeline.",
+    "none": "Ancora nessune credenziali di registro.",
+    "address": {
+      "address": "Indirizzo",
+      "desc": "Indirizzo di Registro (es. docker.io)"
+    },
+    "show": "Mostra registri",
+    "save": "Salva registro",
+    "add": "Aggiungi registro",
+    "view": "Mostra registro",
+    "edit": "Modifica registro",
+    "delete": "Elimina registro"
+  },
+  "no_search_results": "Nessun risultato trovato",
+  "require_approval": {
+    "forks": "Richieste di modifica dal fork",
+    "desc": "Impedisci alle pipeline dannose di esporre segreti o eseguire attività dannose approvandole prima dell'esecuzione.",
+    "require_approval_for": "Requisiti di approvazione",
+    "none": "Nessuno",
+    "pull_requests": "Tutte le richieste di modifica",
+    "all_events": "Tutti gli eventi del forge",
+    "none_desc": "Ogni evento attiva le pipeline, incluse le richieste di modifica. Questa impostazione può essere pericolosa ed è consigliata solo per le istanze private."
+  }
+}

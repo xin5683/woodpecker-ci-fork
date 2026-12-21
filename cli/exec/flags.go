@@ -1,0 +1,428 @@
+// Copyright 2021 Woodpecker Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package exec
+
+import (
+	"time"
+
+	"github.com/urfave/cli/v3"
+)
+
+var flags = []cli.Flag{
+	&cli.BoolFlag{
+		Sources: cli.EnvVars("WOODPECKER_LOCAL", "CROW_LOCAL"),
+		Name:    "local",
+		Usage:   "run from local directory",
+		Value:   true,
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("WOODPECKER_REPO_PATH", "CROW_REPO_PATH"),
+		Name:    "repo-path",
+		Usage:   "path to local repository",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("WOODPECKER_METADATA_FILE", "CROW_METADATA_FILE"),
+		Name:    "metadata-file",
+		Usage:   "path to pipeline metadata file (normally downloaded from UI). Parameters can be adjusted by applying additional cli flags",
+	},
+	&cli.DurationFlag{
+		Sources: cli.EnvVars("WOODPECKER_TIMEOUT", "CROW_TIMEOUT"),
+		Name:    "timeout",
+		Usage:   "pipeline timeout",
+		Value:   time.Hour,
+	},
+	&cli.StringSliceFlag{
+		Sources: cli.EnvVars("WOODPECKER_VOLUMES", "CROW_VOLUMES"),
+		Name:    "volumes",
+		Usage:   "pipeline volumes",
+	},
+	&cli.StringSliceFlag{
+		Sources: cli.EnvVars("WOODPECKER_NETWORKS", "CROW_NETWORKS"),
+		Name:    "network",
+		Usage:   "external networks",
+	},
+	&cli.StringSliceFlag{
+		Sources: cli.EnvVars("WOODPECKER_PLUGINS_PRIVILEGED", "CROW_PLUGINS_PRIVILEGED"),
+		Name:    "plugins-privileged",
+		Usage:   "Allow plugins to run in privileged mode. Matching type is controlled by --plugins-privileged-match-type (default: semver). If environment variable is defined but empty there will be none.",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("WOODPECKER_PLUGINS_PRIVILEGED_MATCH_TYPE", "CROW_PLUGINS_PRIVILEGED_MATCH_TYPE"),
+		Name:    "plugins-privileged-match-type",
+		Usage:   "Type of match for privileged plugins: semver, regex, or exact (default: semver)",
+		Value:   "semver",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("WOODPECKER_BACKEND", "CROW_BACKEND"),
+		Name:    "backend-engine",
+		Usage:   "backend engine to run pipelines on",
+		Value:   "auto-detect",
+	},
+	&cli.StringMapFlag{
+		Sources: cli.EnvVars("WOODPECKER_SECRETS", "CROW_SECRETS"),
+		Name:    "secrets",
+		Usage:   "map of secrets, ex. 'secret=\"val\",secret2=\"value2\"'",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("WOODPECKER_SECRETS_FILE", "CROW_SECRETS_FILE"),
+		Name:    "secrets-file",
+		Usage:   "path to yaml file with secrets map",
+	},
+
+	//
+	// backend options for pipeline compiler
+	//
+	&cli.StringFlag{
+		Sources: cli.EnvVars("WOODPECKER_BACKEND_NO_PROXY", "NO_PROXY", "no_proxy", "CROW_BACKEND_NO_PROXY"),
+		Usage:   "if set, pass the environment variable down as \"NO_PROXY\" to steps",
+		Name:    "backend-no-proxy",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("WOODPECKER_BACKEND_HTTP_PROXY", "HTTP_PROXY", "http_proxy", "CROW_BACKEND_HTTP_PROXY"),
+		Usage:   "if set, pass the environment variable down as \"HTTP_PROXY\" to steps",
+		Name:    "backend-http-proxy",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("WOODPECKER_BACKEND_HTTPS_PROXY", "HTTPS_PROXY", "https_proxy", "CROW_BACKEND_HTTPS_PROXY"),
+		Usage:   "if set, pass the environment variable down as \"HTTPS_PROXY\" to steps",
+		Name:    "backend-https-proxy",
+	},
+
+	//
+	// Please note the below flags should match the flags from
+	// pipeline/frontend/metadata.go and should be kept synchronized.
+	//
+
+	//
+	// workspace default
+	//
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_WORKSPACE_BASE", "CROW_WORKSPACE_BASE"),
+		Name:    "workspace-base",
+		Value:   "/woodpecker",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_WORKSPACE_PATH", "CROW_WORKSPACE_PATH"),
+		Name:    "workspace-path",
+		Value:   "src",
+	},
+	//
+	// netrc parameters
+	//
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_NETRC_USERNAME", "CROW_NETRC_USERNAME"),
+		Name:    "netrc-username",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_NETRC_PASSWORD", "CROW_NETRC_PASSWORD"),
+		Name:    "netrc-password",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_NETRC_MACHINE", "CROW_NETRC_MACHINE"),
+		Name:    "netrc-machine",
+	},
+	//
+	// metadata parameters
+	//
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_SYSTEM_PLATFORM", "CROW_SYSTEM_PLATFORM"),
+		Name:    "system-platform",
+		Usage:   "Set the metadata environment variable \"CI_SYSTEM_PLATFORM\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_SYSTEM_HOST", "CROW_SYSTEM_HOST"),
+		Name:    "system-host",
+		Usage:   "Set the metadata environment variable \"CI_SYSTEM_HOST\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_SYSTEM_NAME", "CROW_SYSTEM_NAME"),
+		Name:    "system-name",
+		Usage:   "Set the metadata environment variable \"CI_SYSTEM_NAME\".",
+		Value:   "woodpecker",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_SYSTEM_URL", "CROW_SYSTEM_URL"),
+		Name:    "system-url",
+		Usage:   "Set the metadata environment variable \"CI_SYSTEM_URL\".",
+		Value:   "https://codefloe.com/crowci/crow",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_REPO", "CROW_REPO"),
+		Name:    "repo",
+		Usage:   "Set the full name to derive metadata environment variables \"CI_REPO\", \"CI_REPO_NAME\" and \"CI_REPO_OWNER\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_REPO_REMOTE_ID", "CROW_REPO_REMOTE_ID"),
+		Name:    "repo-remote-id",
+		Usage:   "Set the metadata environment variable \"CI_REPO_REMOTE_ID\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_REPO_URL", "CROW_REPO_URL"),
+		Name:    "repo-url",
+		Usage:   "Set the metadata environment variable \"CI_REPO_URL\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_REPO_DEFAULT_BRANCH", "CROW_REPO_DEFAULT_BRANCH"),
+		Name:    "repo-default-branch",
+		Usage:   "Set the metadata environment variable \"CI_REPO_DEFAULT_BRANCH\".",
+		Value:   "main",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_REPO_CLONE_URL", "CROW_REPO_CLONE_URL"),
+		Name:    "repo-clone-url",
+		Usage:   "Set the metadata environment variable \"CI_REPO_CLONE_URL\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_REPO_CLONE_SSH_URL", "CROW_REPO_CLONE_SSH_URL"),
+		Name:    "repo-clone-ssh-url",
+		Usage:   "Set the metadata environment variable \"CI_REPO_CLONE_SSH_URL\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_REPO_PRIVATE", "CROW_REPO_PRIVATE"),
+		Name:    "repo-private",
+		Usage:   "Set the metadata environment variable \"CI_REPO_PRIVATE\".",
+	},
+	&cli.BoolFlag{
+		Sources: cli.EnvVars("CI_REPO_TRUSTED_NETWORK", "CROW_REPO_TRUSTED_NETWORK"),
+		Name:    "repo-trusted-network",
+		Usage:   "Set the metadata environment variable \"CI_REPO_TRUSTED_NETWORK\".",
+	},
+	&cli.BoolFlag{
+		Sources: cli.EnvVars("CI_REPO_TRUSTED_VOLUMES", "CROW_REPO_TRUSTED_VOLUMES"),
+		Name:    "repo-trusted-volumes",
+		Usage:   "Set the metadata environment variable \"CI_REPO_TRUSTED_VOLUMES\".",
+	},
+	&cli.BoolFlag{
+		Sources: cli.EnvVars("CI_REPO_TRUSTED_SECURITY", "CROW_REPO_TRUSTED_SECURITY"),
+		Name:    "repo-trusted-security",
+		Usage:   "Set the metadata environment variable \"CI_REPO_TRUSTED_SECURITY\".",
+	},
+	&cli.Int64Flag{
+		Sources: cli.EnvVars("CI_PIPELINE_NUMBER", "CROW_PIPELINE_NUMBER"),
+		Name:    "pipeline-number",
+		Usage:   "Set the metadata environment variable \"CI_PIPELINE_NUMBER\".",
+	},
+	&cli.Int64Flag{
+		Sources: cli.EnvVars("CI_PIPELINE_PARENT", "CROW_PIPELINE_PARENT"),
+		Name:    "pipeline-parent",
+		Usage:   "Set the metadata environment variable \"CI_PIPELINE_PARENT\".",
+	},
+	&cli.Int64Flag{
+		Sources: cli.EnvVars("CI_PIPELINE_CREATED", "CROW_PIPELINE_CREATED"),
+		Name:    "pipeline-created",
+		Usage:   "Set the metadata environment variable \"CI_PIPELINE_CREATED\".",
+	},
+	&cli.Int64Flag{
+		Sources: cli.EnvVars("CI_PIPELINE_STARTED", "CROW_PIPELINE_STARTED"),
+		Name:    "pipeline-started",
+		Usage:   "Set the metadata environment variable \"CI_PIPELINE_STARTED\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PIPELINE_EVENT", "CROW_PIPELINE_EVENT"),
+		Name:    "pipeline-event",
+		Usage:   "Set the metadata environment variable \"CI_PIPELINE_EVENT\".",
+		Value:   "manual",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PIPELINE_FORGE_URL", "CROW_PIPELINE_FORGE_URL"),
+		Name:    "pipeline-url",
+		Usage:   "Set the metadata environment variable \"CI_PIPELINE_FORGE_URL\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PIPELINE_DEPLOY_TARGET", "CROW_PIPELINE_DEPLOY_TARGET"),
+		Name:    "pipeline-deploy-to",
+		Usage:   "Set the metadata environment variable \"CI_PIPELINE_DEPLOY_TARGET\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PIPELINE_DEPLOY_TASK", "CROW_PIPELINE_DEPLOY_TASK"),
+		Name:    "pipeline-deploy-task",
+		Usage:   "Set the metadata environment variable \"CI_PIPELINE_DEPLOY_TASK\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PIPELINE_FILES", "CROW_PIPELINE_FILES"),
+		Usage:   "Set the metadata environment variable \"CI_PIPELINE_FILES\", either json formatted list of strings, or comma separated string list.",
+		Name:    "pipeline-changed-files",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_COMMIT_SHA", "CROW_COMMIT_SHA"),
+		Name:    "commit-sha",
+		Usage:   "Set the metadata environment variable \"CI_COMMIT_SHA\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_COMMIT_REF", "CROW_COMMIT_REF"),
+		Name:    "commit-ref",
+		Usage:   "Set the metadata environment variable \"CI_COMMIT_REF\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_COMMIT_REFSPEC", "CROW_COMMIT_REFSPEC"),
+		Name:    "commit-refspec",
+		Usage:   "Set the metadata environment variable \"CI_COMMIT_REFSPEC\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_COMMIT_BRANCH", "CROW_COMMIT_BRANCH"),
+		Name:    "commit-branch",
+		Usage:   "Set the metadata environment variable \"CI_COMMIT_BRANCH\".",
+		Value:   "main",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_COMMIT_MESSAGE", "CROW_COMMIT_MESSAGE"),
+		Name:    "commit-message",
+		Usage:   "Set the metadata environment variable \"CI_COMMIT_MESSAGE\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_COMMIT_AUTHOR", "CROW_COMMIT_AUTHOR"),
+		Name:    "commit-author-name",
+		Usage:   "Set the metadata environment variable \"CI_COMMIT_AUTHOR\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_COMMIT_AUTHOR_AVATAR", "CROW_COMMIT_AUTHOR_AVATAR"),
+		Name:    "commit-author-avatar",
+		Usage:   "Set the metadata environment variable \"CI_COMMIT_AUTHOR_AVATAR\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_COMMIT_AUTHOR_EMAIL", "CROW_COMMIT_AUTHOR_EMAIL"),
+		Name:    "commit-author-email",
+		Usage:   "Set the metadata environment variable \"CI_COMMIT_AUTHOR_EMAIL\".",
+	},
+	&cli.StringSliceFlag{
+		Sources: cli.EnvVars("CI_COMMIT_PULL_REQUEST_LABELS", "CROW_COMMIT_PULL_REQUEST_LABELS"),
+		Name:    "commit-pull-labels",
+		Usage:   "Set the metadata environment variable \"CI_COMMIT_PULL_REQUEST_LABELS\".",
+	},
+	&cli.StringSliceFlag{
+		Sources: cli.EnvVars("CI_COMMIT_PULL_REQUEST_TITLE"),
+		Name:    "commit-pull-title",
+		Usage:   "Set the metadata environment variable \"CI_COMMIT_PULL_REQUEST_TITLE\".",
+	},
+	&cli.BoolFlag{
+		Sources: cli.EnvVars("CI_COMMIT_PRERELEASE", "CROW_COMMIT_PRERELEASE"),
+		Name:    "commit-release-is-pre",
+		Usage:   "Set the metadata environment variable \"CI_COMMIT_PRERELEASE\".",
+	},
+	&cli.Int64Flag{
+		Sources: cli.EnvVars("CI_PREV_PIPELINE_NUMBER", "CROW_PREV_PIPELINE_NUMBER"),
+		Name:    "prev-pipeline-number",
+		Usage:   "Set the metadata environment variable \"CI_PREV_PIPELINE_NUMBER\".",
+	},
+	&cli.Int64Flag{
+		Sources: cli.EnvVars("CI_PREV_PIPELINE_CREATED", "CROW_PREV_PIPELINE_CREATED"),
+		Name:    "prev-pipeline-created",
+		Usage:   "Set the metadata environment variable \"CI_PREV_PIPELINE_CREATED\".",
+	},
+	&cli.Int64Flag{
+		Sources: cli.EnvVars("CI_PREV_PIPELINE_STARTED", "CROW_PREV_PIPELINE_STARTED"),
+		Name:    "prev-pipeline-started",
+		Usage:   "Set the metadata environment variable \"CI_PREV_PIPELINE_STARTED\".",
+	},
+	&cli.Int64Flag{
+		Sources: cli.EnvVars("CI_PREV_PIPELINE_FINISHED"),
+		Name:    "prev-pipeline-finished",
+		Usage:   "Set the metadata environment variable \"CI_PREV_PIPELINE_FINISHED\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PREV_PIPELINE_STATUS"),
+		Name:    "prev-pipeline-status",
+		Usage:   "Set the metadata environment variable \"CI_PREV_PIPELINE_STATUS\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PREV_PIPELINE_EVENT"),
+		Name:    "prev-pipeline-event",
+		Usage:   "Set the metadata environment variable \"CI_PREV_PIPELINE_EVENT\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PREV_PIPELINE_FORGE_URL"),
+		Name:    "prev-pipeline-url",
+		Usage:   "Set the metadata environment variable \"CI_PREV_PIPELINE_FORGE_URL\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PREV_PIPELINE_DEPLOY_TARGET"),
+		Name:    "prev-pipeline-deploy-to",
+		Usage:   "Set the metadata environment variable \"CI_PREV_PIPELINE_DEPLOY_TARGET\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PREV_PIPELINE_DEPLOY_TASK"),
+		Name:    "prev-pipeline-deploy-task",
+		Usage:   "Set the metadata environment variable \"CI_PREV_PIPELINE_DEPLOY_TASK\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PREV_COMMIT_SHA"),
+		Name:    "prev-commit-sha",
+		Usage:   "Set the metadata environment variable \"CI_PREV_COMMIT_SHA\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PREV_COMMIT_REF"),
+		Name:    "prev-commit-ref",
+		Usage:   "Set the metadata environment variable \"CI_PREV_COMMIT_REF\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PREV_COMMIT_REFSPEC"),
+		Name:    "prev-commit-refspec",
+		Usage:   "Set the metadata environment variable \"CI_PREV_COMMIT_REFSPEC\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PREV_COMMIT_BRANCH"),
+		Name:    "prev-commit-branch",
+		Usage:   "Set the metadata environment variable \"CI_PREV_COMMIT_BRANCH\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PREV_COMMIT_MESSAGE"),
+		Name:    "prev-commit-message",
+		Usage:   "Set the metadata environment variable \"CI_PREV_COMMIT_MESSAGE\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PREV_COMMIT_AUTHOR"),
+		Name:    "prev-commit-author-name",
+		Usage:   "Set the metadata environment variable \"CI_PREV_COMMIT_AUTHOR\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PREV_COMMIT_AUTHOR_AVATAR"),
+		Name:    "prev-commit-author-avatar",
+		Usage:   "Set the metadata environment variable \"CI_PREV_COMMIT_AUTHOR_AVATAR\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_PREV_COMMIT_AUTHOR_EMAIL"),
+		Name:    "prev-commit-author-email",
+		Usage:   "Set the metadata environment variable \"CI_PREV_COMMIT_AUTHOR_EMAIL\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_WORKFLOW_NAME", "CROW_WORKFLOW_NAME"),
+		Name:    "workflow-name",
+		Usage:   "Set the metadata environment variable \"CI_WORKFLOW_NAME\".",
+	},
+	&cli.Int64Flag{
+		Sources: cli.EnvVars("CI_WORKFLOW_NUMBER", "CROW_WORKFLOW_NUMBER"),
+		Name:    "workflow-number",
+		Usage:   "Set the metadata environment variable \"CI_WORKFLOW_NUMBER\".",
+	},
+	&cli.StringSliceFlag{
+		Sources: cli.EnvVars("CI_ENV", "CROW_ENV"),
+		Name:    "env",
+		Usage:   "Set the metadata environment variable \"CI_ENV\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_FORGE_TYPE", "CROW_FORGE_TYPE"),
+		Name:    "forge-type",
+		Usage:   "Set the metadata environment variable \"CI_FORGE_TYPE\".",
+	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CI_FORGE_URL", "CROW_FORGE_URL"),
+		Name:    "forge-url",
+		Usage:   "Set the metadata environment variable \"CI_FORGE_URL\".",
+	},
+	&cli.StringMapFlag{
+		Name:  "jsonnet-ext-var",
+		Usage: "set Jsonnet external variables for use with std.extVar() (e.g. --jsonnet-ext-var CI_PIPELINE_EVENT=push)",
+	},
+}

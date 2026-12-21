@@ -1,0 +1,68 @@
+{
+  "api": "API",
+  "back": "Terug",
+  "cancel": "Annuleren",
+  "docs": "Documentatie",
+  "documentation_for": "Documentatie voor \"{topic}\"",
+  "errors": {
+    "not_found": "Object kon niet op de server gevonden worden"
+  },
+  "login": "Inloggen",
+  "logout": "Uitloggen",
+  "not_found": {
+    "back_home": "Terug naar startpagina",
+    "not_found": "Whoa 404, of wij hebben iets gesloopt of je hebt een typfoutje gemaakt :-/"
+  },
+  "password": "Wachtwoord",
+  "pipeline_feed": "Pipeline feed",
+  "repo": {
+    "activity": "Activiteit",
+    "add": "Repository toevoegen",
+    "deploy_pipeline": {
+      "title": "Voer deployment event uit voor de huidige pipeline #{pipelineId}",
+      "trigger": "Rol uit",
+      "variables": {
+        "desc": "Specificeer additionele variabelen voor gebruik in je pipeline. Variabelen met een bestaande naam worden overschreven.",
+        "name": "Variabele naam",
+        "title": "Additionele pipeline variabelen",
+        "value": "Variabele waarde"
+      }
+    },
+    "enable": {
+      "enable": "Activeer",
+      "enabled": "Al ingeschakeld"
+    },
+    "manual_pipeline": {
+      "select_branch": "Selecteer branch",
+      "title": "Activeer een handmatige pipeline run",
+      "trigger": "Pipeline uitvoeren",
+      "variables": {
+        "desc": "Specificeer aanvullende variabelen om in je pipeline te gebruiken. Variabelen met dezelfde naam worden overschreven.",
+        "name": "Variabele naam",
+        "title": "Aanvullende variabelen",
+        "value": "Variabele waarde"
+      }
+    },
+    "settings": {
+      "general": {
+        "general": "Algemeen",
+        "project": "Project instellingen",
+        "save": "Instellingen opslaan",
+        "timeout": {
+          "minutes": "minuten"
+        },
+        "trusted": {
+          "trusted": "Vertrouwd"
+        }
+      },
+      "settings": "Instellingen"
+    },
+    "user_none": "Deze organisatie / gebruiker heeft nog geen projecten."
+  },
+  "search": "Zoeken…",
+  "time": {
+    "not_started": "nog niet gestart"
+  },
+  "unknown_error": "Er is een onbekende fout opgetreden",
+  "username": "Gebruikersnaam"
+}

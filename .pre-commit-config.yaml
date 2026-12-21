@@ -1,0 +1,65 @@
+# cSpell:ignore checkmake hadolint autofix autoupdate
+default_install_hook_types: [pre-commit, pre-push]
+repos:
+  - repo: meta
+    hooks:
+      - id: check-hooks-apply
+      - id: check-useless-excludes
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args:
+          - --markdown-linebreak-ext=md
+  - repo: https://github.com/golangci/golangci-lint
+    rev: v2.15.0
+    hooks:
+      - id: golangci-lint
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.50.0
+    hooks:
+      - id: markdownlint
+  - repo: https://github.com/hadolint/hadolint
+    rev: v2.15.1
+    hooks:
+      - id: hadolint
+  - repo: https://github.com/rbubley/mirrors-prettier
+    rev: v3.10.1
+    hooks:
+      - id: prettier
+  - repo: https://github.com/adrienverge/yamllint.git
+    rev: v1.38.0
+    hooks:
+      - id: yamllint
+        args: [--strict, -c=.yamllint.yaml]
+  - repo: local
+    hooks:
+      - id: yaml-file-extension
+        name: Check if YAML files has *.yaml extension.
+        entry: YAML filenames must have .yaml extension.
+        language: fail
+        files: .yml$
+        # Vale only loads rules named *.yml
+        exclude: ^\.vale/
+  - repo: https://github.com/editorconfig-checker/editorconfig-checker
+    rev: v4.0.2
+    hooks:
+      - id: editorconfig-checker
+  - repo: local
+    hooks:
+      # Writing style for the current docs, as the vale step in .crow/static.yaml checks it.
+      # The Microsoft package is git-ignored, so fetch it on first use.
+      - id: vale
+        name: vale
+        entry: sh -c '[ -d .vale/Microsoft ] || vale sync >/dev/null && vale "$@"' --
+        language: system
+        files: ^docs/src/content/docs/dev/.*\.mdx?$
+      - id: go-build-linux
+        name: go build (GOOS=linux)
+        description: Cross-compile to linux to catch OS-gated build errors before push.
+        entry: env GOOS=linux go build -tags 'containers_image_openpgp exclude_graphdriver_btrfs exclude_graphdriver_devicemapper' ./...
+        language: system
+        pass_filenames: false
+        files: \.(go|mod|sum)$
+        stages: [pre-push]

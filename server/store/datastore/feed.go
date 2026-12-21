@@ -1,0 +1,93 @@
+// Copyright 2021 Woodpecker Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package datastore
+
+import (
+	"context"
+	"fmt"
+
+	"codefloe.com/crowci/crow/v7/server/model"
+)
+
+func (s storage) getFeedSelect() string {
+	const feedTemplate = `repos.id as repo_id,
+pipelines.id as pipeline_id,
+pipelines.number as pipeline_number,
+pipelines.event as pipeline_event,
+pipelines.status as pipeline_status,
+pipelines.created as pipeline_created,
+pipelines.started as pipeline_started,
+pipelines.finished as pipeline_finished,
+pipelines.%s as pipeline_commit,
+pipelines.branch as pipeline_branch,
+pipelines.ref as pipeline_ref,
+pipelines.refspec as pipeline_refspec,
+pipelines.title as pipeline_title,
+pipelines.message as pipeline_message,
+pipelines.author as pipeline_author,
+pipelines.email as pipeline_email,
+pipelines.avatar as pipeline_avatar`
+
+	return fmt.Sprintf(feedTemplate, s.quoteIdent("commit"))
+}
+
+func (s storage) GetPipelineQueue() ([]*model.Feed, error) {
+	feed := make([]*model.Feed, 0, perPage)
+	err := s.db.NewSelect().
+		TableExpr("pipelines").
+		ColumnExpr(s.getFeedSelect()).
+		Join("INNER JOIN repos ON pipelines.repo_id = repos.id").
+		Where("pipelines.status IN (?, ?)", model.StatusPending, model.StatusRunning).
+		Scan(context.Background(), &feed)
+	return feed, err
+}
+
+func (s storage) UserFeed(user *model.User) ([]*model.Feed, error) {
+	feed := make([]*model.Feed, 0, perPage)
+	err := s.db.NewSelect().
+		TableExpr("repos").
+		ColumnExpr(s.getFeedSelect()).
+		Join("INNER JOIN perms ON repos.id = perms.repo_id").
+		Join("INNER JOIN pipelines ON repos.id = pipelines.repo_id").
+		Where("perms.user_id = ?", user.ID).
+		Where("(perms.push = ? OR perms.admin = ?)", true, true).
+		OrderExpr("pipelines.id DESC").
+		Limit(perPage).
+		Scan(context.Background(), &feed)
+
+	return feed, err
+}
+
+func (s storage) RepoListLatest(user *model.User) ([]*model.Feed, error) {
+	feed := make([]*model.Feed, 0, perPage)
+
+	err := s.db.NewSelect().
+		TableExpr("repos").
+		ColumnExpr(s.getFeedSelect()).
+		Join("INNER JOIN perms ON repos.id = perms.repo_id").
+		Join(`LEFT JOIN pipelines ON pipelines.id = (
+			SELECT pipelines.id FROM pipelines
+			WHERE pipelines.repo_id = repos.id
+			ORDER BY pipelines.id DESC
+			LIMIT 1
+			)`).
+		Where("perms.user_id = ?", user.ID).
+		Where("(perms.push = ? OR perms.admin = ?)", true, true).
+		Where("repos.active = ?", true).
+		OrderExpr("repos.full_name ASC").
+		Scan(context.Background(), &feed)
+
+	return feed, err
+}

@@ -1,0 +1,597 @@
+<template>
+  <Container v-if="stepsPending" full-width class="flex min-h-0 flex-1 flex-col overflow-hidden md:px-4">
+    <PageState
+      class="flex min-h-0 flex-1 flex-col"
+      empty
+      :loading="load.loading.value"
+      :error="load.error.value"
+      @retry="load.reload"
+    >
+      <template #skeleton><PipelineBodySkeleton /></template>
+    </PageState>
+  </Container>
+  <Container
+    v-else
+    ref="content"
+    full-width
+    class="relative flex flex-1 min-h-0 flex-col max-md:py-0 md:px-4 overflow-hidden"
+  >
+    <a
+      v-if="showsLog"
+      :href="`#${SKIP_TARGET}`"
+      class="sr-only z-30 rounded-md bg-background text-sm font-medium text-foreground shadow-md focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:px-3 focus:py-2"
+      data-testid="skip-to-log"
+      @click.prevent="focusLog"
+    >
+      {{ $t('repo.pipeline.skip_to_log') }}
+    </a>
+    <!-- Desktop Layout (hidden on mobile, ResizablePanelGroup has hardcoded flex that conflicts with hidden) -->
+    <div class="hidden md:contents">
+      <ResizablePanelGroup
+        :key="panelGroupKey"
+        direction="horizontal"
+        class="min-h-0 w-full grow"
+        @layout="handleLayoutChange"
+      >
+        <!-- Sidebar Panel -->
+        <ResizablePanel
+          v-if="showsStepPane"
+          id="sidebar-panel"
+          :order="1"
+          :default-size="sidebarPanelSize"
+          :min-size="sidebarMinSize"
+          :max-size="50"
+          :collapsible="false"
+        >
+          <div class="h-full w-full flex flex-col pr-2">
+            <h2 class="sr-only">{{ $t('repo.pipeline.steps_sheet_title') }}</h2>
+            <PipelineStepList v-model:selected-step-id="selectedStepId" :pipeline="pipeline!">
+              <template #panel-chevron>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger as-child>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        class="h-6 w-6 p-0"
+                        :aria-label="$t('repo.pipeline.hide_steps')"
+                        @click="toggleSidebar"
+                      >
+                        <PhSidebarSimple class="h-4 w-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="right">
+                      {{ $t('repo.pipeline.hide_steps') }}
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </template>
+            </PipelineStepList>
+          </div>
+        </ResizablePanel>
+
+        <!-- Resizable Handle -->
+        <ResizableHandle v-if="showsStepPane" with-handle class="mx-2" />
+
+        <!-- Main Content Panel -->
+        <ResizablePanel id="main-panel" :order="2" :default-size="100 - sidebarPanelSize">
+          <div class="h-full flex flex-col" :class="{ 'pl-2': showsStepPane }">
+            <h2 class="sr-only">{{ $t('repo.pipeline.log_title') }}</h2>
+            <div v-if="isCompactStepPane && !showsLogPane" class="mb-2 flex min-w-0 shrink-0 items-center">
+              <PipelineStepSelector v-model:selected-step-id="selectedStepId" :pipeline="pipeline!" />
+            </div>
+            <!-- Expand button when sidebar is collapsed -->
+            <div v-else-if="sidebarCollapsed && !isCompactStepPane" class="flex items-center mb-2">
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger as-child>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      class="h-6 w-6 p-0 rounded-md shadow-sm"
+                      :aria-label="$t('repo.pipeline.show_steps')"
+                      @click="toggleSidebar"
+                    >
+                      <PhSidebarSimple class="h-4 w-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="right">
+                    {{ $t('repo.pipeline.show_steps') }}
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            </div>
+
+            <div v-if="pipeline!.errors?.some((e) => !e.is_warning)" class="w-full mb-auto p-4">
+              <Panel>
+                <div class="flex flex-col items-center gap-4 text-center">
+                  <Icon name="status-error" class="h-16 w-16 text-destructive" size="1.5rem" />
+                  <span class="text-xl">{{ $t('repo.pipeline.we_got_some_errors') }}</span>
+                  <Button variant="destructive" as-child>
+                    <router-link :to="{ name: 'repo-pipeline-errors' }">{{
+                      $t('repo.pipeline.show_errors')
+                    }}</router-link>
+                  </Button>
+                </div>
+              </Panel>
+            </div>
+            <div v-else-if="showPipelineApprovalPanel" class="w-full mb-auto p-4">
+              <PipelineApprovalPanel />
+            </div>
+            <div v-else-if="pipeline!.status === 'declined' && !pipeline!.workflows?.length" class="w-full mb-auto p-4">
+              <Panel>
+                <div class="flex flex-col items-center gap-4">
+                  <Icon name="status-declined" size="1.5rem" class="h-16 w-16 text-destructive" />
+                  <p class="text-xl">{{ $t('repo.pipeline.protected.declined') }}</p>
+                </div>
+              </Panel>
+            </div>
+            <template v-else>
+              <div
+                v-if="
+                  pipeline!.is_always_approved && repoPermissions!.push && pipeline!.event?.startsWith('pull_request')
+                "
+                class="flex items-center justify-between bg-muted/50 px-4 py-1.5 text-xs text-muted-foreground"
+              >
+                <span>{{ $t('repo.pipeline.protected.always_approved') }}</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  class="h-6 text-xs text-muted-foreground hover:text-destructive"
+                  :disabled="isRevokingAlways"
+                  @click="revokeAlwaysApproval"
+                >
+                  <Icon v-if="isRevokingAlways" name="spinner" class="size-3 animate-spin" />
+                  <template v-else>{{ $t('repo.pipeline.protected.revoke_always') }}</template>
+                </Button>
+              </div>
+              <div v-if="selectedWorkflowApproval" class="w-full pb-4 shrink-0">
+                <WorkflowApprovalPanel
+                  :key="selectedWorkflowApproval.id"
+                  :repo-id="repo.id"
+                  :pipeline-number="pipeline!.number"
+                  :workflow="selectedWorkflowApproval"
+                  @updated="onWorkflowApprovalUpdated"
+                />
+              </div>
+              <PipelineLog
+                v-if="selectedStepId !== null && !isLandingOnStep"
+                v-model:step-id="selectedStepId"
+                :pipeline="pipeline!"
+                :previous-step-id="previousStepId"
+                :next-step-id="nextStepId"
+                :auto-follow-enabled="autoFollowEnabled"
+                :hide-step-navigation="showsStepPane"
+                class="w-full"
+                @update:auto-follow-enabled="handleAutoFollowUpdate"
+              >
+                <template v-if="isCompactStepPane" #step-identity>
+                  <PipelineStepSelector v-model:selected-step-id="selectedStepId" :pipeline="pipeline!" />
+                </template>
+              </PipelineLog>
+            </template>
+          </div>
+        </ResizablePanel>
+      </ResizablePanelGroup>
+    </div>
+
+    <!-- Mobile Layout -->
+    <div class="flex md:hidden flex-col flex-1 min-h-0 overflow-hidden">
+      <!-- Error/Blocked/Declined states -->
+      <div v-if="pipeline!.errors?.some((e) => !e.is_warning)" class="p-4 flex-1">
+        <Panel>
+          <div class="flex flex-col items-center gap-4 text-center">
+            <Icon name="status-error" class="h-16 w-16 text-destructive" size="1.5rem" />
+            <span class="text-xl">{{ $t('repo.pipeline.we_got_some_errors') }}</span>
+            <Button variant="destructive" as-child>
+              <router-link :to="{ name: 'repo-pipeline-errors' }">{{ $t('repo.pipeline.show_errors') }}</router-link>
+            </Button>
+          </div>
+        </Panel>
+      </div>
+      <div v-else-if="showPipelineApprovalPanel" class="p-4 flex-1">
+        <PipelineApprovalPanel />
+      </div>
+      <div v-else-if="pipeline!.status === 'declined' && !pipeline!.workflows?.length" class="p-4 flex-1">
+        <Panel>
+          <div class="flex flex-col items-center gap-4">
+            <Icon name="status-declined" size="1.5rem" class="h-16 w-16 text-destructive" />
+            <p class="text-xl">{{ $t('repo.pipeline.protected.declined') }}</p>
+          </div>
+        </Panel>
+      </div>
+      <template v-else>
+        <div
+          v-if="pipeline!.is_always_approved && repoPermissions!.push && pipeline!.event?.startsWith('pull_request')"
+          class="flex items-center justify-between bg-muted/50 px-4 py-1.5 text-xs text-muted-foreground"
+        >
+          <span>{{ $t('repo.pipeline.protected.always_approved') }}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            class="h-6 text-xs text-muted-foreground hover:text-destructive"
+            :disabled="isRevokingAlways"
+            @click="revokeAlwaysApproval"
+          >
+            <Icon v-if="isRevokingAlways" name="spinner" class="size-3 animate-spin" />
+            <template v-else>{{ $t('repo.pipeline.protected.revoke_always') }}</template>
+          </Button>
+        </div>
+        <div v-if="selectedWorkflowApproval" class="w-full pb-4 shrink-0">
+          <WorkflowApprovalPanel
+            :key="selectedWorkflowApproval.id"
+            :repo-id="repo.id"
+            :pipeline-number="pipeline!.number"
+            :workflow="selectedWorkflowApproval"
+            @updated="onWorkflowApprovalUpdated"
+          />
+        </div>
+        <h2 class="sr-only">{{ $t('repo.pipeline.log_title') }}</h2>
+        <!-- Mobile Log Viewer with step info panel and bottom sheet navigation -->
+        <PipelineLogMobile
+          v-if="selectedStepId !== null && !isLandingOnStep"
+          :pipeline="pipeline!"
+          :step-id="selectedStepId"
+          :previous-step-id="previousStepId"
+          :next-step-id="nextStepId"
+          :auto-follow-enabled="autoFollowEnabled"
+          class="flex-1"
+          @update:step-id="selectedStepId = $event"
+          @update:auto-follow-enabled="handleAutoFollowUpdate"
+        />
+        <!-- Step Selection (when no step is selected) -->
+        <div v-else-if="!isLandingOnStep" class="h-full overflow-y-auto">
+          <Panel v-if="pipeline!.status === 'declined'" class="mb-4">
+            <p class="text-xl">{{ $t('repo.pipeline.protected.declined') }}</p>
+          </Panel>
+          <div class="px-1 pb-20 pt-1">
+            <div class="flex flex-col gap-y-2">
+              <template v-for="group in mobileWorkflowGroups" :key="group.key">
+                <!-- Matrix group on mobile -->
+                <PipelineMatrixGroupMobile
+                  v-if="group.workflows.length > 1"
+                  :workflows="group.workflows"
+                  :all-workflows="allWorkflows"
+                  :group-name="group.key"
+                  :has-push-permission="repoPermissions!.push"
+                  :rerunning-workflows="rerunningWorkflows"
+                  @select-step="(pid: number) => (selectedStepId = pid)"
+                  @rerun-workflow="rerunWorkflow"
+                />
+                <!-- Single workflow -->
+                <div v-else class="rounded-md border border-border bg-card p-2">
+                  <!-- Workflow Header with Chevron -->
+                  <div class="flex items-center gap-2 mb-2 w-full">
+                    <button
+                      class="flex items-center gap-2 flex-1 min-w-0 min-h-8 text-left hover:opacity-80 transition-opacity"
+                      :aria-expanded="!mobileWorkflowsCollapsed[group.workflows[0].id]"
+                      @click="toggleMobileWorkflow(group.workflows[0].id)"
+                    >
+                      <Icon
+                        name="chevron-right"
+                        class="size-4 transition-transform duration-200 text-muted-foreground shrink-0"
+                        :class="{ 'rotate-90': !mobileWorkflowsCollapsed[group.workflows[0].id] }"
+                      />
+                      <PipelineStatusIcon :status="group.workflows[0].state" class="h-4 w-4 shrink-0" />
+                      <span class="font-medium text-foreground truncate">{{ group.workflows[0].name }}</span>
+                    </button>
+                    <AttemptSwitcher
+                      v-if="mobileWorkflowHasReruns(group.workflows[0])"
+                      :current="group.workflows[0].attempt"
+                      :attempts="mobileWorkflowAttempts(group.workflows[0])"
+                      @select="mobileSwitchAttempt($event)"
+                    />
+                    <IconButton
+                      v-if="repoPermissions!.push && isMobileWorkflowCompleted(group.workflows[0])"
+                      icon="solar:restart-bold"
+                      class="shrink-0 text-primary hover:text-primary/80 hover:bg-accent"
+                      :is-loading="rerunningWorkflows[group.workflows[0].id]"
+                      :title="$t('repo.pipeline.actions.rerun_workflow')"
+                      @click="rerunWorkflow(group.workflows[0].id)"
+                    />
+                  </div>
+                  <!-- Steps -->
+                  <div v-show="!mobileWorkflowsCollapsed[group.workflows[0].id]" class="space-y-1">
+                    <div
+                      v-for="step in group.workflows[0].children"
+                      :key="step.pid"
+                      role="button"
+                      tabindex="0"
+                      class="flex items-center gap-3 p-2 rounded transition-colors hover:bg-accent cursor-pointer ml-4"
+                      @click="selectedStepId = step.pid"
+                      @keydown.enter.self="selectedStepId = step.pid"
+                      @keydown.space.self.prevent="selectedStepId = step.pid"
+                    >
+                      <PipelineStatusIcon :service="step.type === 'service'" :status="step.state" class="h-4 w-4" />
+                      <span class="flex-1 inline-flex items-center gap-1 min-w-0 text-sm text-foreground">
+                        <span class="truncate">{{ step.name }}</span>
+                        <PipelineCacheStepMarker v-if="step.type === 'cache'" />
+                      </span>
+                      <span v-if="step.state === 'preparing'" class="text-xs text-info">
+                        {{ $t('repo.pipeline.status.preparing') }}
+                      </span>
+                      <PipelineStepDuration :step="step" class="text-xs text-muted-foreground" />
+                    </div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+  </Container>
+</template>
+
+<script lang="ts" setup>
+import AttemptSwitcher from '~/components/repo/pipeline/AttemptSwitcher.vue';
+import { PhSidebarSimple } from '@phosphor-icons/vue';
+import { useDebounceFn, useElementSize, useStorage, useWindowSize } from '@vueuse/core';
+import Icon from '~/components/atomic/Icon.vue';
+import IconButton from '~/components/atomic/IconButton.vue';
+import Container from '~/components/layout/Container.vue';
+import PageState from '~/components/layout/PageState.vue';
+import Panel from '~/components/layout/Panel.vue';
+import PipelineBodySkeleton from '~/components/repo/pipeline/PipelineBodySkeleton.vue';
+import { findFirstFailedStep, findFirstRunningStep } from '~/components/repo/pipeline/failed-step';
+import PipelineApprovalPanel from '~/components/repo/pipeline/PipelineApprovalPanel.vue';
+import PipelineCacheStepMarker from '~/components/repo/pipeline/PipelineCacheStepMarker.vue';
+import PipelineLog from '~/components/repo/pipeline/PipelineLog.vue';
+import PipelineLogMobile from '~/components/repo/pipeline/PipelineLogMobile.vue';
+import PipelineMatrixGroupMobile from '~/components/repo/pipeline/PipelineMatrixGroupMobile.vue';
+import PipelineStatusIcon from '~/components/repo/pipeline/PipelineStatusIcon.vue';
+import PipelineStepDuration from '~/components/repo/pipeline/PipelineStepDuration.vue';
+import PipelineStepList from '~/components/repo/pipeline/PipelineStepList.vue';
+import PipelineStepSelector from '~/components/repo/pipeline/PipelineStepSelector.vue';
+import { usePipelineReruns } from '~/components/repo/pipeline/usePipelineReruns';
+import { Button } from '~/components/ui/button';
+
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '~/components/ui/resizable';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/components/ui/tooltip';
+import WorkflowApprovalPanel from '~/components/workflow/WorkflowApprovalPanel.vue';
+import useApiClient from '~/compositions/useApiClient';
+import { useAsyncAction } from '~/compositions/useAsyncAction';
+import { useCrowTitle } from '~/compositions/useCrowTitle';
+import { requiredInject } from '~/compositions/useInjectProvide';
+import { usePipelineNavigation } from '~/compositions/usePipelineNavigation';
+import { announce } from '~/lib/announce';
+import type { PipelineWorkflow } from '~/lib/api/types';
+import { getLatestAttempts, getWorkflowAttempts, hasReruns, identifyMatrixGroups } from '~/lib/pipeline-utils';
+import { usePipelineStore } from '~/store/pipelines';
+import { computed, ref, toRef, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+
+const props = defineProps<{
+  stepId?: string | null;
+}>();
+
+const apiClient = useApiClient();
+const i18n = useI18n();
+const pipelineStore = usePipelineStore();
+
+const pipeline = requiredInject('pipeline');
+const repo = requiredInject('repo');
+const repoPermissions = requiredInject('repo-permissions');
+const load = requiredInject('pipeline-load');
+const { rerunningWorkflows, rerunWorkflow } = usePipelineReruns(pipeline);
+
+// A pipeline opened from the list has no `workflows` until its full record arrives,
+// and that absence says nothing about whether it has steps.
+const stepsPending = computed(() => !load.loaded.value && !pipeline.value.workflows?.length);
+
+const SKIP_TARGET = 'pipeline-log';
+
+function focusLog() {
+  // The desktop and mobile layouts each mount a log; only one of them has a box.
+  const panes = document.querySelectorAll<HTMLElement>('[data-log-pane]');
+  [...panes].find((pane) => pane.getClientRects().length > 0)?.focus();
+}
+
+const stepId = toRef(props, 'stepId');
+
+const { selectedStepId, previousStepId, nextStepId, autoFollowEnabled, handleAutoFollowUpdate } = usePipelineNavigation(
+  { pipeline, stepIdProp: stepId },
+);
+
+const showsLog = computed(() => selectedStepId.value !== null && (pipeline.value.workflows?.length ?? 0) > 0);
+
+const hasGate = (w: PipelineWorkflow) => !!w.approval_state;
+
+// Resolve the workflow that owns the currently-selected step.
+const selectedWorkflow = computed<PipelineWorkflow | null>(() => {
+  const workflows = pipeline.value?.workflows;
+  if (!workflows || workflows.length === 0) {
+    return null;
+  }
+  const sId = selectedStepId.value;
+  if (sId === null || sId === undefined) {
+    return null;
+  }
+  return workflows.find((w) => w.children?.some((s) => s.pid === sId)) ?? null;
+});
+
+// Approval gate for the workflow whose logs are currently displayed. The panel
+// must always correspond to the selected workflow — never float above an
+// unrelated workflow's logs. 'pending' renders the interactive gate;
+// 'approved' / 'declined' / 'expired' render a read-only summary so the user
+// can still see what happened after the gate resolved. Returns null when no
+// step is selected or the selected step's workflow has no gate.
+const selectedWorkflowApproval = computed<PipelineWorkflow | null>(() => {
+  const wf = selectedWorkflow.value;
+  return wf && hasGate(wf) ? wf : null;
+});
+
+// First-load default selection, for when the user has not navigated to a specific
+// step yet (no stepId in the route). A failed pipeline opens on the step that failed
+// and a running one on the step at work, because that is what the page is opened for;
+// otherwise a gated workflow gets its first step selected so its steps + the approval
+// panel show together. On desktop
+// `selectedStepId` synthesises the FIRST workflow's step as a default, which may be
+// neither of those — so we key off the raw route param (`stepId`) to detect "not
+// navigated yet" rather than `selectedStepId`. Runs once to avoid fighting subsequent
+// manual selections.
+let didPickDefaultStep = false;
+let didCheckForLandingStep = false;
+// Holds back the log while the route moves to the landing step, so the step that
+// `selectedStepId` synthesises is not fetched and flashed on the way there.
+const isLandingOnStep = ref(false);
+watch(
+  [() => pipeline.value?.workflows, stepId],
+  ([workflows, rawStepId]) => {
+    isLandingOnStep.value = false;
+    if (didPickDefaultStep) {
+      return;
+    }
+    // User has explicitly navigated to a step — respect their selection.
+    if (rawStepId !== '' && rawStepId !== null && rawStepId !== undefined) {
+      didPickDefaultStep = true;
+      return;
+    }
+    if (!didCheckForLandingStep && workflows && workflows.length > 0) {
+      didCheckForLandingStep = true;
+      const landing = findFirstFailedStep(pipeline.value) ?? findFirstRunningStep(pipeline.value);
+      if (landing) {
+        didPickDefaultStep = true;
+        isLandingOnStep.value = true;
+        selectedStepId.value = landing.pid;
+        return;
+      }
+    }
+    const gated = workflows?.find(hasGate);
+    if (gated && gated.children.length > 0) {
+      didPickDefaultStep = true;
+      selectedStepId.value = gated.children[0].pid;
+    }
+  },
+  { immediate: true },
+);
+
+// Show whole-pipeline approval controls only when the selected workflow
+// is blocked without its own approval gate.
+const showPipelineApprovalPanel = computed(() => {
+  if (pipeline.value?.status !== 'blocked') return false;
+  const workflow = selectedWorkflow.value;
+  if (workflow) return workflow.state === 'blocked' && !hasGate(workflow);
+  return !pipeline.value.workflows?.some((w) => w.state === 'blocked' && hasGate(w));
+});
+
+// The log pane has the selector in its header, and anything taking its place needs one above.
+const showsLogPane = computed(
+  () =>
+    selectedStepId.value !== null &&
+    !isLandingOnStep.value &&
+    !pipeline.value.errors?.some((error) => !error.is_warning) &&
+    !showPipelineApprovalPanel.value &&
+    !(pipeline.value.status === 'declined' && !pipeline.value.workflows?.length),
+);
+
+async function onWorkflowApprovalUpdated(_updated: PipelineWorkflow) {
+  if (!repo.value || !pipeline.value?.number) return;
+  // Reload the pipeline so the store has fresh workflow + status data; the
+  // panel will show the resolved approval state and its audit history.
+  await pipelineStore.loadPipeline(repo.value.id, pipeline.value.number);
+}
+
+const { doSubmit: revokeAlwaysApproval, isLoading: isRevokingAlways } = useAsyncAction(async () => {
+  await apiClient.revokeAlwaysApproval(repo.value.id, `${pipeline.value.number}`);
+  pipeline.value.is_always_approved = false;
+  announce(i18n.t('repo.pipeline.protected.notify_text_revoke_always_success'));
+});
+
+useCrowTitle(
+  computed(() => [
+    i18n.t('repo.pipeline.tasks'),
+    i18n.t('repo.pipeline.pipeline', { pipelineId: pipeline.value.number }),
+    repo.value.full_name,
+  ]),
+);
+
+// Sidebar state with localStorage persistence
+const sidebarCollapsed = useStorage('crow:pipeline-sidebar-collapsed', false);
+const sidebarSize = useStorage('crow:pipeline-sidebar-size', 30);
+const panelGroupKey = ref(0);
+
+// On a small screen a percentage of what is left beside the app sidebar is too
+// little for a step name, so the panel holds a larger share there. The stored size
+// stays as chosen and applies again on a wider screen.
+const STEP_PANEL_NARROW_WIDTH = 1200;
+const STEP_PANEL_NARROW_MIN_SIZE = 36;
+const { width: windowWidth } = useWindowSize();
+const isNarrowLayout = computed(() => windowWidth.value < STEP_PANEL_NARROW_WIDTH);
+const sidebarMinSize = computed(() => (isNarrowLayout.value ? STEP_PANEL_NARROW_MIN_SIZE : 20));
+const sidebarPanelSize = computed(() => Math.max(sidebarSize.value, sidebarMinSize.value));
+watch(isNarrowLayout, () => {
+  panelGroupKey.value++;
+});
+
+// Below this the log needs the width more than a permanent step list does, so the
+// list moves behind a compact selector. Measured on the content, since the app
+// sidebar decides how much of the window that is.
+const COMPACT_STEP_PANE_WIDTH = 720;
+const content = ref<InstanceType<typeof Container>>();
+const { width: contentWidth } = useElementSize(content);
+const isCompactStepPane = computed(() => contentWidth.value > 0 && contentWidth.value < COMPACT_STEP_PANE_WIDTH);
+const showsStepPane = computed(() => !sidebarCollapsed.value && !isCompactStepPane.value);
+
+function toggleSidebar() {
+  sidebarCollapsed.value = !sidebarCollapsed.value;
+}
+
+// Debounced function to update storage - only saves after user stops dragging
+const debouncedSizeUpdate = useDebounceFn((newSize: number) => {
+  sidebarSize.value = newSize;
+}, 500);
+
+let lastManualSize = sidebarSize.value;
+
+function handleLayoutChange(layout: number[]) {
+  // layout[0] is the sidebar panel size
+  if (layout && layout.length > 0 && !isNarrowLayout.value && showsStepPane.value) {
+    const newSize = layout[0];
+    // Only update if there's a meaningful difference (more than 2%)
+    // This ignores scrollbar appearance which typically causes ~15px change
+    if (Math.abs(sidebarSize.value - newSize) > 2) {
+      lastManualSize = newSize;
+      debouncedSizeUpdate(newSize);
+    }
+  }
+}
+
+// Watch for external changes to sidebarSize (from popover)
+watch(sidebarSize, (newSize) => {
+  // Only force re-render if the change didn't come from dragging
+  if (Math.abs(lastManualSize - newSize) > 2) {
+    panelGroupKey.value++;
+    lastManualSize = newSize;
+  }
+});
+
+const mobileWorkflowGroups = computed(() => identifyMatrixGroups(getLatestAttempts(pipeline.value.workflows || [])));
+
+const mobileWorkflowsCollapsed = ref<Record<number, boolean>>({});
+
+function toggleMobileWorkflow(workflowId: number) {
+  mobileWorkflowsCollapsed.value[workflowId] = !mobileWorkflowsCollapsed.value[workflowId];
+}
+
+const allWorkflows = computed(() => pipeline.value.workflows || []);
+
+function mobileWorkflowHasReruns(workflow: PipelineWorkflow) {
+  return hasReruns(allWorkflows.value, workflow);
+}
+
+function mobileWorkflowAttempts(workflow: PipelineWorkflow) {
+  return getWorkflowAttempts(allWorkflows.value, workflow);
+}
+
+function isMobileWorkflowCompleted(workflow: PipelineWorkflow) {
+  return workflow.state !== 'pending' && workflow.state !== 'running';
+}
+
+function mobileSwitchAttempt(targetAttempt: PipelineWorkflow) {
+  mobileWorkflowsCollapsed.value[targetAttempt.id] = false;
+  if (targetAttempt.children.length > 0) {
+    selectedStepId.value = targetAttempt.children[0].pid;
+  }
+}
+</script>

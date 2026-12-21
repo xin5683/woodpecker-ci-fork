@@ -1,0 +1,298 @@
+{
+  "admin": {
+    "settings": {
+      "agents": {
+        "add": "Añadir agente",
+        "agents": "Agentes",
+        "backend": {
+          "backend": "Backend",
+          "badge": "backend"
+        },
+        "capacity": {
+          "capacity": "Capacidad",
+          "desc": "La cantidad máxima de pipelines paralelos ejecutados por este agente."
+        },
+        "delete_agent": "Eliminar agente",
+        "delete_confirm": "¿Realmente quieres borrar este agente? Ya no podrá conectarse al servidor.",
+        "desc": "Agentes registrados en este servidor",
+        "edit_agent": "Editar agente",
+        "id": "ID",
+        "name": {
+          "name": "Nombre",
+          "placeholder": "Nombre del agente"
+        },
+        "never": "Nunca",
+        "no_schedule": {
+          "name": "Desactivar agente",
+          "placeholder": "Impedir que el agente acepte nuevas tareas"
+        },
+        "none": "Aún no hay agentes.",
+        "platform": {
+          "badge": "plataforma",
+          "platform": "Plataforma"
+        },
+        "save": "Guardar agente",
+        "show": "Mostrar agentes",
+        "token": "Token"
+      },
+      "queue": {
+        "desc": "Tareas en espera de ejecución por los agentes",
+        "pause": "Pausa",
+        "paused": "La cola está en pausa",
+        "queue": "Cola",
+        "resume": "Continuar",
+        "stats": {
+          "pending_count": "Pendiente",
+          "running_count": "Ejecutando",
+          "waiting_on_deps_count": "A la espera de dependencias",
+          "worker_count": "Libre"
+        },
+        "tasks": "Tareas",
+        "waiting_for": "a la espera de"
+      },
+      "repos": {
+        "desc": "Repositorios que están o estaban activados en este servidor",
+        "none": "Aún no hay repositorios.",
+        "repair": {
+          "repair": "Reparar todos"
+        },
+        "repos": "Repositorios",
+        "settings": "Configuración del repositorio",
+        "view": "Ver repositorio"
+      },
+      "secrets": {
+        "desc": "Los secretos globales pueden pasarse en tiempo de ejecución como variables de entorno a pasos individuales del pipeline de cualquier repositorio.",
+        "warning": "Estos secretos estarán disponibles para todos los usuarios del servidor."
+      },
+      "settings": "Configuración",
+      "users": {
+        "add": "Añadir usuario",
+        "admin": {
+          "admin": "Admin",
+          "placeholder": "El usuario es un administrador"
+        },
+        "avatar_url": "URL avatar",
+        "edit_user": "Editar usuario",
+        "email": "Email",
+        "login": "Iniciar sesión",
+        "save": "Guardar usuario"
+      }
+    }
+  },
+  "api": "API",
+  "back": "Atrás",
+  "cancel": "Cancelar",
+  "docs": "Documentación",
+  "documentation_for": "Documentación de \"{topic}\"",
+  "errors": {
+    "not_found": "El servidor no ha podido encontrar el objeto solicitado"
+  },
+  "info": "Info",
+  "login": "Iniciar sesión",
+  "logout": "Cerrar sesión",
+  "not_found": {
+    "back_home": "Volver a la página principal",
+    "not_found": "404, ya sea rompimos algo o la dirección es incorrecta :-/"
+  },
+  "org": {
+    "settings": {
+      "secrets": {
+        "desc": "Los secretos de la organización pueden pasarse en tiempo de ejecución como variables de entorno a pasos individuales de cualquier pipeline de la organización."
+      }
+    }
+  },
+  "password": "Contraseña",
+  "pipeline_feed": "Reporte de actividad de Pipeline",
+  "repo": {
+    "activity": "Actividad",
+    "add": "Añadir repositorio",
+    "deploy_pipeline": {
+      "title": "Iniciar despliegue para el pipeline actual #{pipelineId}",
+      "trigger": "Despliegue",
+      "variables": {
+        "desc": "Especifique variables adicionales para utilizar en su pipeline. Las variables con el mismo nombre se sobrescribirán.",
+        "name": "Nombre de la variable",
+        "title": "Variables adicionales del pipeline",
+        "value": "Valor de la variable",
+        "delete": "Eliminar variable"
+      }
+    },
+    "enable": {
+      "enable": "Activar",
+      "enabled": "Ya está activado"
+    },
+    "manual_pipeline": {
+      "select_branch": "Escoger rama",
+      "title": "Iniciar un pipeline manual",
+      "trigger": "Corre el pipeline",
+      "variables": {
+        "desc": "Especifique variables adiciónalas para usar en su pipeline. Las variables con el mismo nombre se sobrescribirán.",
+        "name": "Nombre de la variable",
+        "title": "Variables adicionales del pipeline",
+        "value": "Valor de la variable",
+        "delete": "Eliminar variable"
+      }
+    },
+    "open_in_forge": "Abrir Repositorio en el Sistema de Control de Versiones",
+    "pipeline": {
+      "actions": {
+        "cancel": "Cancelar",
+        "canceled": "Este paso ha sido cancelado.",
+        "deploy": "Despliegue",
+        "log_auto_scroll": "Desplazarse automáticamente hacia abajo",
+        "log_auto_scroll_off": "Desactivar el desplazamiento automático",
+        "log_download": "Descargar",
+        "restart": "Reiniciar"
+      },
+      "config": "Config",
+      "errors": "Errores ({count})",
+      "event": {
+        "cron": "Cron",
+        "deploy": "Despliegue",
+        "manual": "Manual",
+        "pr": "Pull Request",
+        "push": "Push",
+        "tag": "Tag",
+        "release": "Release"
+      },
+      "exit_code": "Código de salida {exitCode}",
+      "files": "Archivos modificados ({files})",
+      "loading": "Cargando…",
+      "log_download_error": "Se ha producido un error al descargar el archivo de registro",
+      "no_pipeline_steps": "¡No hay pasos de pipeline disponibles!",
+      "no_pipelines": "Aún no se ha lanzado ningún pipeline.",
+      "pipeline": "Pipeline #{pipelineId}",
+      "protected": {
+        "awaits": "¡Este pipeline está a la espera de la aprobación de un mantenedor!",
+        "decline": "Rechazar",
+        "declined": "¡Este pipeline ha sido rechazado!"
+      },
+      "show_errors": "Mostrar errores",
+      "status": {
+        "blocked": "bloqueado",
+        "declined": "rechazado",
+        "error": "error",
+        "failure": "fallo",
+        "killed": "terminado",
+        "pending": "pendiente",
+        "running": "ejecutando",
+        "skipped": "omitido",
+        "started": "iniciado",
+        "status": "Estado: {status}",
+        "success": "éxito"
+      },
+      "step_not_started": "Este paso aún no se ha iniciado.",
+      "tasks": "Tareas",
+      "warnings": "Avisos ({count})",
+      "we_got_some_errors": "¡Oh no, tenemos algunos errores!"
+    },
+    "settings": {
+      "actions": {
+        "actions": "Acciones",
+        "delete": {
+          "delete": "Eliminar repositorio"
+        },
+        "disable": {
+          "disable": "Desactivar repositorio"
+        },
+        "enable": {
+          "enable": "Activar repositorio"
+        },
+        "repair": {
+          "repair": "Reparar repositorio"
+        }
+      },
+      "badge": {
+        "badge": "Placa",
+        "branch": "Rama",
+        "type": "Sintaxis",
+        "type_html": "HTML",
+        "type_markdown": "Markdown",
+        "type_url": "URL"
+      },
+      "crons": {
+        "add": "Añadir cron",
+        "branch": {
+          "placeholder": "Rama (utiliza la rama por defecto si está vacía)",
+          "title": "Rama"
+        },
+        "crons": "Crons",
+        "delete": "Borrar cron",
+        "desc": "Las tareas Cron pueden utilizarse para activar pipelines de forma regular.",
+        "edit": "Editar cron",
+        "name": {
+          "name": "Nombre",
+          "placeholder": "Nombre de la tarea cron"
+        },
+        "next_exec": "Siguiente ejecución",
+        "none": "Aún no hay crons.",
+        "not_executed_yet": "No se ha ejecutado todavía",
+        "run": "Ejecutar ahora",
+        "save": "Guardar cron",
+        "schedule": {
+          "placeholder": "Programación",
+          "title": "Programación (basado en UTC)"
+        },
+        "show": "Mostrar crons"
+      },
+      "general": {
+        "allow_pr": {
+          "allow": "Permitir solicitudes de cambios",
+          "desc": "Pipelines pueden correr en solicitudes de cambios."
+        },
+        "cancel_prev": {
+          "cancel": "Anular pipelines anteriores",
+          "desc": "Permite cancelar los pipelines pendientes y en ejecución del mismo evento y contexto antes de iniciar el recién lanzado."
+        },
+        "general": "General",
+        "netrc_only_trusted": {
+          "desc": "Sólo inyectar credenciales netrc en contenedores de confianza (recomendado).",
+          "netrc_only_trusted": "Sólo inyectar credenciales netrc en contenedores de confianza"
+        },
+        "pipeline_path": {
+          "default": "Por defecto: .crow/*.yml -> .woodpecker.yml",
+          "desc": "Ruta a la configuración de su pipeline (por ejemplo {0}). Las carpetas deben terminar en {1}.",
+          "desc_path_example": "my/path/",
+          "path": "Pasos del pipeline"
+        },
+        "project": "Configuración del proyecto",
+        "save": "Guardar configuración",
+        "timeout": {
+          "minutes": "minutos",
+          "timeout": "Tiempo de espera"
+        },
+        "trusted": {
+          "trusted": "Confiado"
+        }
+      },
+      "settings": "Configuración"
+    },
+    "user_none": "Esta organización / usuario no tiene proyectos aún."
+  },
+  "running_version": "Está ejecutando Crow {0}",
+  "search": "Buscar…",
+  "time": {
+    "not_started": "no iniciado aún"
+  },
+  "unknown_error": "Se ha producido un error desconocido",
+  "update_crow": "Por favor, actualice su instancia de Crow a {0}",
+  "user": {
+    "settings": {
+      "general": {
+        "general": "General",
+        "language": "Idioma",
+        "theme": {
+          "auto": "Auto",
+          "dark": "Oscuro",
+          "light": "Claro"
+        }
+      },
+      "settings": "Configuración de usuario"
+    }
+  },
+  "username": "Nombre de usuario",
+  "welcome_to_crow": "Bienvenido a Crow CI",
+  "login_oauth_message": "Inicie sesión de forma segura con su proveedor OAuth.",
+  "org_level_secret": "secreto de organización",
+  "global_level_secret": "secreto global"
+}

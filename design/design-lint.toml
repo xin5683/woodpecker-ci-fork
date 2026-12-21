@@ -1,0 +1,28 @@
+# Rules for the design-mockups skill's design_lint.py, read for every .figcraft file under design/.
+# They mirror the checkable rules in design-system.md.
+fonts = ["Geist", "JetBrains Mono"]
+mono_fonts = ["JetBrains Mono"]
+# "Audit" frames are exploration work, and "." frames hold style sources in the library.
+ignored_frame_prefixes = ["Audit", "."]
+# crow keeps rounded corners (3, 5, 7 and 11 px at the 14px root), so radius is reviewed by eye.
+sharp_corners = false
+
+[[copy]]
+rule = "copy-product-name"
+message = 'write the product as "Crow CI" or "crow"'
+pattern = '\b(CrowCI|Crow ci|crow CI|CROW)\b'
+
+[[copy]]
+severity = "warning"
+rule = "copy-woodpecker"
+message = "Woodpecker in UI copy, check it is a migration note"
+pattern = '\bwoodpecker\b'
+ignore_case = true
+mono = false
+
+[[copy]]
+severity = "warning"
+rule = "copy-click-here"
+message = '"click here", name the action instead'
+pattern = '\bclick here\b'
+ignore_case = true

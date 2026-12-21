@@ -1,0 +1,29 @@
+/*
+ * Crow CI Custom Styles
+ *
+ * Minimal overrides on top of starlight-theme-celestia.
+ */
+
+/* Invert logo for light mode (logo is white/gray for dark backgrounds) */
+:root[data-theme="light"] img[src*="logo"] {
+  filter: invert(1) brightness(0.3);
+}
+
+/* Restore Starlight <Tabs> borders (tailwind preflight resets them) */
+.tab > [role="tab"] {
+  border-bottom: 1px solid var(--sl-color-gray-5) !important;
+}
+
+.tab > [role="tab"][aria-selected="true"] {
+  border-bottom: 2px solid var(--sl-color-text-accent) !important;
+}
+
+/* Hide the default starlight-versions switcher (celestia's SiteTitleVersioned handles it) */
+starlight-version-select {
+  display: none !important;
+}
+
+/* Show version switcher inside the site title wrapper */
+.site-title-wrapper starlight-version-select {
+  display: flex !important;
+}

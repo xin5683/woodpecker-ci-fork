@@ -1,0 +1,363 @@
+{
+  "admin": {
+    "settings": {
+      "agents": {
+        "add": "Pievienot aģentu",
+        "agents": "Aģenti",
+        "backend": {
+          "backend": "Aizmugures sistēma",
+          "badge": "aizmugures sistēma"
+        },
+        "capacity": {
+          "capacity": "Paralēlie darbi",
+          "desc": "Maksimālais aģenta paralēli izpildāmo konvejerdarbu skaits."
+        },
+        "delete_agent": "Dzēst aģentu",
+        "delete_confirm": "Vai tiešām vēlaties dzēst šo aģentu? Tam vairs nebūs iespējas savienoties ar serveri.",
+        "desc": "Šajā serverī reģistrētie aģenti.",
+        "edit_agent": "Labot aģentu",
+        "id": "ID",
+        "name": {
+          "name": "Nosaukums",
+          "placeholder": "Aģenta nosaukums"
+        },
+        "never": "nekad",
+        "no_schedule": {
+          "name": "Atspējot aģentu",
+          "placeholder": "Apturēt aģentu no jaunu darbu pieņemšanas"
+        },
+        "none": "Pagaidām nav neviena aģenta.",
+        "platform": {
+          "badge": "platforma",
+          "platform": "Platforma"
+        },
+        "save": "Saglabāt aģentu",
+        "show": "Parādīt aģentus",
+        "token": "Drošības talons"
+      },
+      "queue": {
+        "desc": "Uzdevumi, kuri gaida izpildi",
+        "pause": "Apturēt",
+        "paused": "Rinda ir apturēta",
+        "queue": "Rinda",
+        "resume": "Atsākt",
+        "stats": {
+          "pending_count": "Gaida",
+          "running_count": "Izpildās",
+          "waiting_on_deps_count": "Gaida uz atkarībām",
+          "worker_count": "Brīvi"
+        },
+        "tasks": "Uzdevumi",
+        "waiting_for": "gaida uz"
+      },
+      "repos": {
+        "desc": "Repozitoriji, kas ir vai ir bijuši iespējoti šajā serverī.",
+        "none": "Pagaidām nav neviena repozitorija.",
+        "repair": {
+          "repair": "Salabot visus"
+        },
+        "repos": "Repozitoriji",
+        "settings": "Repozitorija iestatījumi",
+        "view": "Skatīt repozitoriju"
+      },
+      "secrets": {
+        "desc": "Noslēpumus var padot visu repozitoriju konvejerdarba soļiem izpildes laikā kā vides mainīgos.",
+        "warning": "Šie noslēpumi būs pieejami visiem lietotājiem."
+      },
+      "settings": "Iestatījumi",
+      "users": {
+        "add": "Pievienot lietotāju",
+        "admin": {
+          "admin": "Administrators",
+          "placeholder": "Lietotājs ir administrators"
+        },
+        "avatar_url": "Avatāra URL",
+        "edit_user": "Labot lietotāju",
+        "email": "E-pasta adrese",
+        "login": "Lietotāja vārds",
+        "save": "Saglabāt lietotāju"
+      },
+      "registries": {
+        "warning": "Šie repozitorijas pilnvaras būs pieejamas visiem lietotājiem.",
+        "desc": "Globāli repozitoriju pilnvaras var tikt pievienoti pielietošanai privātos attēlos visiem konvejerdarbiem."
+      }
+    }
+  },
+  "api": "API",
+  "back": "Atpakaļ",
+  "cancel": "Atcelt",
+  "docs": "Dokumentācija",
+  "documentation_for": "Dokumentācija par \"{topic}\"",
+  "errors": {
+    "not_found": "Nevarēja atrast pieprasīto objektu"
+  },
+  "info": "Informācija",
+  "login": "Autorizēties",
+  "logout": "Iziet",
+  "not_found": {
+    "back_home": "Uz sākumu",
+    "not_found": "Ak vai, 404, vai nu mēs salauzām kaut ko, vai arī tika atvērta lapa, kas neeksistē :-/"
+  },
+  "org": {
+    "settings": {
+      "secrets": {
+        "desc": "Noslēpumus var padot visu organizācijas repozitoriju konvejerdarba soļiem kā vides mainīgos."
+      },
+      "registries": {
+        "desc": "Organizācijas reģistrijas pilnvaras var tikt pievienoti, lai izmantotu privātas attēlos priekš visiem konvejerdarbiem organizācijā."
+      }
+    }
+  },
+  "password": "Parole",
+  "pipeline_feed": "Konvejerdarba padeve",
+  "repo": {
+    "activity": "Aktivitāte",
+    "add": "Pievienot repozitoriju",
+    "deploy_pipeline": {
+      "title": "Iniciēt uzstādīšanas notikumu šim konvejerdarbam #{pipelineId}",
+      "trigger": "Uzstādīt",
+      "variables": {
+        "desc": "Norādiet papildus mainīgos, ko izmantot konvejerdarbā. Mainīgie ar šādu pašu nosaukumu tiks pārrakstīti.",
+        "name": "Mainīgā nosaukums",
+        "title": "Papildus konvejerdarba mainīgie",
+        "value": "Mainīgā vērtība",
+        "delete": "Dzēst mainīgo"
+      }
+    },
+    "enable": {
+      "enable": "Iespējot",
+      "enabled": "Jau ir iespējots"
+    },
+    "manual_pipeline": {
+      "select_branch": "Norādiet atzaru",
+      "title": "Iniciēt manuālu konvejerdarba izpildi",
+      "trigger": "Izpildīt konvejerdarbu",
+      "variables": {
+        "desc": "Norādiet papildus mainīgos, ko izmantot konvejerdarbā. Mainīgie ar tādu pašu nosaukumu tiks pārrakstīti.",
+        "name": "Mainīgā nosaukums",
+        "title": "Papildus konvejerdarba mainīgie",
+        "value": "Mainīgā vērtība",
+        "delete": "Dzēst mainīgo"
+      }
+    },
+    "open_in_forge": "Atvērt repozitoriju iekš forge",
+    "pipeline": {
+      "actions": {
+        "cancel": "Atcelt",
+        "canceled": "Šis solis tika atcelts.",
+        "deploy": "Uzstādīt",
+        "log_auto_scroll": "Automātiski ritināt",
+        "log_auto_scroll_off": "Atslēgt automātisko ritināšanu",
+        "log_download": "Lejupielādēt",
+        "restart": "Pārstartēt",
+        "log_delete": "Dzēst"
+      },
+      "config": "Konfigurācija",
+      "errors": "Kļūdas ({count})",
+      "event": {
+        "cron": "Plānotais darbs",
+        "deploy": "Uzstādīšana",
+        "manual": "Manuāls",
+        "pr": "Izmaiņu pieprasījums",
+        "push": "Iesūtīšana",
+        "tag": "Tags",
+        "pr_closed": "Izmaiņu pieprasījums apvienots / aizvērts",
+        "release": "Relīze"
+      },
+      "exit_code": "Iziešanas kods {exitCode}",
+      "files": "Izmainītie faili ({files})",
+      "loading": "Notiek ielāde…",
+      "log_download_error": "Veicot žurnālfaila lejupielādi notika kļūda",
+      "no_pipeline_steps": "Konvejerdarbam nav neviena soļa!",
+      "no_pipelines": "Neviens konvejerdarbs vēl nav uzsākts.",
+      "pipeline": "Konvejerdarbs #{pipelineId}",
+      "protected": {
+        "awaits": "Šim konvejerdarbam ir nepieciešams apstiprinājums no atbildīgajām personām!",
+        "decline": "Noraidīt",
+        "declined": "Šis konvejerdarbs tika noraidīts!"
+      },
+      "show_errors": "Rādīt kļūdas",
+      "status": {
+        "blocked": "bloķēts",
+        "declined": "noraidīts",
+        "error": "kļūda",
+        "failure": "neveiksmīgs",
+        "killed": "apturēts",
+        "pending": "gaida izpildi",
+        "running": "izpildās",
+        "skipped": "izlaists",
+        "started": "uzsākts",
+        "status": "Statuss: {status}",
+        "success": "izpildīts"
+      },
+      "step_not_started": "Šis solis vēl nav uzsākts.",
+      "tasks": "Uzdevumi",
+      "warnings": "Brīdinājumi ({count})",
+      "we_got_some_errors": "Ak nē, notika kļūda!",
+      "no_logs": "Nav darbību žurnālu",
+      "duration": "Konvejerdarba ilgums",
+      "created": "Izveidots: {created}",
+      "log_delete_confirm": "Vai tiešām vēlaties dzēst šī soļa darbību žurnālus?",
+      "log_delete_error": "Notika kļūda dzēšot šī soļa darbību žurnālus"
+    },
+    "settings": {
+      "actions": {
+        "actions": "Darbības",
+        "delete": {
+          "delete": "Dzēst repozitoriju"
+        },
+        "disable": {
+          "disable": "Atspējot repozitoriju"
+        },
+        "enable": {
+          "enable": "Iespējot repozitoriju"
+        },
+        "repair": {
+          "repair": "Salabot repozitoriju"
+        }
+      },
+      "badge": {
+        "badge": "Nozīmīte",
+        "branch": "Atzars",
+        "type": "Pieraksta veids",
+        "type_html": "HTML",
+        "type_markdown": "Markdown",
+        "type_url": "URL"
+      },
+      "crons": {
+        "add": "Pievienot plānoto darbu",
+        "branch": {
+          "placeholder": "Atzars (atstājiet tukšu, lai izmantotu noklusēto atzaru)",
+          "title": "Atzars"
+        },
+        "crons": "Darbu plānotājs",
+        "delete": "Dzēst darbu plānotāju",
+        "desc": "Darbu plānotājs var tikt izmantots, lai izpildītu konvejerdarbus pēc noteikta grafika.",
+        "edit": "Labot darbu plānotāju",
+        "name": {
+          "name": "Nosaukums",
+          "placeholder": "Plānotā darba nosaukums"
+        },
+        "next_exec": "Nākošā izpilde",
+        "none": "Nav pievienots neviens plānotais darbs.",
+        "not_executed_yet": "Vēl ne reizi nav izpildīts",
+        "run": "Izpildīt tagad",
+        "save": "Saglabāt plānoto darbu",
+        "schedule": {
+          "placeholder": "Grafiks",
+          "title": "Grafiks (balstīts uz UTC laika joslu)"
+        },
+        "show": "Parādīt plānotos darbus"
+      },
+      "general": {
+        "allow_pr": {
+          "allow": "Atļaut izmaiņu pieprasījumiem",
+          "desc": "Ļaut izpildīt konvejerdarbus izmaiņu pieprasījumiem."
+        },
+        "cancel_prev": {
+          "cancel": "Atcelt iepriekšējos konvejerdarbus",
+          "desc": "Iespējojot šo pazīmi, tiks atcelti visi iepriekšējie konvejerdarbi, kuriem sakrīt notikums un konteksts."
+        },
+        "general": "Pamata",
+        "netrc_only_trusted": {
+          "desc": "Atļaut izmantot Git autorizāciju tikai uzticamiem konteineriem (ieteicams).",
+          "netrc_only_trusted": "Atļaut izmantot Git autorizāciju tikai uzticamiem konteineriem"
+        },
+        "pipeline_path": {
+          "default": "Pēc noklusējuma: .crow/*.{'{yaml,yml}'} -> .woodpecker.yaml -> .woodpecker.yml",
+          "desc": "Ceļš uz konvejerdarba konfigurāciju, piemēram, {0}. Mapēm jābeidzas ar {0}.",
+          "desc_path_example": "mans/ceļš/",
+          "path": "Konvejerdarba ceļš"
+        },
+        "project": "Projekta iestatījumi",
+        "save": "Saglabāt iestatījumus",
+        "timeout": {
+          "minutes": "minūtes",
+          "timeout": "Noildze"
+        },
+        "trusted": {
+          "trusted": "Uzticams"
+        },
+        "allow_deploy": {
+          "desc": "Atļaut publicēšanu no veiksmīgiem konvejerdarbiem. Lietot tikai ja Jūs uzticaties visiem lietotājiem ar push permisijām.",
+          "allow": "Atļaut publicēšanu"
+        }
+      },
+      "settings": "Iestatījumi"
+    },
+    "user_none": "Šai organizācijai/lietotājam pagaidām nav neviena projekta."
+  },
+  "running_version": "Tiek izmantota Crow {0}",
+  "search": "Meklēt…",
+  "time": {
+    "not_started": "nav uzsākts"
+  },
+  "unknown_error": "Notika neparedzēta kļūda",
+  "update_crow": "Lūdzu atjauniniet Crow instanci uz {0}",
+  "user": {
+    "settings": {
+      "general": {
+        "general": "Vispārīgi",
+        "language": "Valoda",
+        "theme": {
+          "auto": "Noteikt automātiski",
+          "dark": "Tumšā",
+          "light": "Gaišā"
+        }
+      },
+      "settings": "Lietotāja iestatījumi",
+      "cli_and_api": {
+        "token": "Personīgās Piekļuves Žetons",
+        "api_usage": "Piemēra API pielietošana",
+        "cli_usage": "Piemēra CLI lietošana",
+        "download_cli": "Lejupielādēt CLI",
+        "reset_token": "Atiestatīt žetonu",
+        "swagger_ui": "Swagger UI",
+        "cli_and_api": "CLI & API",
+        "desc": "Personīgās Piekļuves Žetons, CLI un API pielietošna"
+      }
+    }
+  },
+  "username": "Lietotājvārds",
+  "secrets": {
+    "secrets": "Noslēpumi",
+    "none": "Pašlaik nav vides noslēpumu.",
+    "add": "Pievienot noslēpumu",
+    "save": "Saglabāt noslēpumu",
+    "show": "Rādīt noslēpumus",
+    "name": "Nosaukums",
+    "value": "Vērtība",
+    "delete_confirm": "Vai tiešām vēlaties dzēst šo noslēpumu?",
+    "events": {
+      "events": "Pieejams sekojošajos notikumos"
+    },
+    "edit": "Rediģēt noslēpumu",
+    "desc": "Noslēpumi var tikt padoti individuāliem konvejerdarbu soļiem kā vides mainīgie.",
+    "delete": "Dzēst noslēpumu"
+  },
+  "registries": {
+    "delete_confirm": "Vai tiešām vēlaties dzēst šo reģistru?",
+    "view": "Skatīt reģistru",
+    "edit": "Rediģēt reģistru",
+    "delete": "Dzēst reģistru",
+    "save": "Saglabāt reģistru",
+    "add": "Pievienot reģistru",
+    "registries": "Reģistrijas",
+    "credentials": "Reģistriju pilnvaras",
+    "desc": "Reģistriju pilnvaras var tikt pievienotas pielietošanai privātos attēlos priekš konvejerdarbiem.",
+    "none": "Pašlaik nav rēģistrijas pilnvaru.",
+    "address": {
+      "address": "Adreses",
+      "desc": "Reģistrijas adreses (piem. docker.io)"
+    },
+    "show": "Rādīt reģistrijas"
+  },
+  "oauth_error": "Kļūda autentificējoties pret OAuth nodrošinātāju",
+  "internal_error": "Notikušas dažas iekšējās kļūdas",
+  "registration_closed": "Reģistrācijas process ir aizvērts",
+  "access_denied": "Jums nav atļaujas piekļūt šai instancei",
+  "invalid_state": "OAuth stāvoklis nav valīds",
+  "org_level_secret": "organizācijas noslēpums",
+  "settings": "Iestatījumi",
+  "global_level_secret": "globāls noslēpums"
+}

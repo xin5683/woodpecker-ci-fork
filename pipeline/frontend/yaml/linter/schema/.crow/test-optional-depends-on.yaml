@@ -1,0 +1,20 @@
+depends_on:
+  - build
+  - name: checks
+    optional: true
+
+steps:
+  first:
+    image: test
+
+  second:
+    image: test
+    depends_on:
+      - first
+      - name: third
+        optional: true
+      - name: first
+
+  third:
+    image: test
+    depends_on: first

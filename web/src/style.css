@@ -1,0 +1,203 @@
+@reference '~/tailwind.css';
+
+html {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100vh;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+body {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+#app {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+/* Must stay inside `@layer base`. */
+/* Unlayered rules beat every layered rule regardless of specificity, so an */
+/* unlayered `min-width` here silently overrides every `min-w-*` utility. */
+@layer base {
+  * {
+    box-sizing: border-box;
+    min-width: 0;
+  }
+}
+
+.code-box {
+  @apply rounded-md bg-zinc-100 p-4 font-mono text-sm wrap-break-word text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200;
+  white-space: pre-wrap;
+}
+
+.code-box-inline,
+code:not(pre > code) {
+  @apply rounded-md px-1.5 py-0.5 font-mono;
+  background-color: var(--code-inline);
+  color: var(--foreground);
+}
+
+.code-box-log {
+  @apply bg-zinc-950 p-4 font-mono wrap-break-word text-zinc-100 dark:bg-zinc-950;
+  white-space: pre-wrap;
+}
+
+/* Sonner toast customization for custom ToastAlert component */
+[data-sonner-toaster] {
+  margin: 12px !important;
+}
+
+[data-sonner-toast] {
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+[data-slot='toast-alert'] {
+  box-shadow:
+    0 4px 6px -1px rgb(0 0 0 / 0.1),
+    0 2px 4px -2px rgb(0 0 0 / 0.1);
+}
+
+/* Custom toasts shrink to their content, which misaligns the collapsed stack. */
+[data-sonner-toast][data-styled='false'] > [data-slot='toast-alert'] {
+  width: var(--width);
+  max-width: 100%;
+}
+
+/* A one-line toast keeps to its text, against the edge the stack grows from. */
+[data-sonner-toast][data-styled='false'] > [data-slot='toast-alert'][data-compact] {
+  width: fit-content;
+  margin-inline-start: auto;
+}
+
+[data-sonner-toast][data-x-position='center'] > [data-slot='toast-alert'][data-compact] {
+  margin-inline: auto;
+}
+
+[data-sonner-toast] [data-close-button] {
+  @apply border-border! bg-background! hover:bg-accent! top-1/2! right-2! -translate-y-1/2!;
+}
+
+/* Link styling within toast descriptions */
+[data-sonner-toast] a {
+  @apply text-primary hover:text-primary/80 underline underline-offset-2;
+}
+
+@layer components {
+  .entity-link {
+    color: var(--foreground);
+    font-weight: 500;
+    text-decoration-color: var(--primary);
+    text-underline-offset: 2px;
+  }
+
+  .entity-link:hover {
+    text-decoration-line: underline;
+  }
+}
+
+/* Every page's primary action is one size, whichever size its own component asked for. */
+.header-actions [data-slot='button']:not(.size-8, .size-9, .size-10) {
+  height: calc(var(--spacing) * 8);
+  padding-inline: calc(var(--spacing) * 3);
+}
+
+h1[tabindex='-1']:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .animate-spin {
+    animation: reduced-motion-busy 2s ease-in-out infinite !important;
+  }
+}
+
+@keyframes reduced-motion-busy {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* Touch needs bigger targets than a mouse. Keep to this query so desktop layouts do not move. */
+@media (pointer: coarse) {
+  button:not([role='checkbox'], [role='radio'], [role='switch']),
+  [role='button'],
+  [role='tab'],
+  [role='menuitem'],
+  [role='menuitemcheckbox'],
+  [role='menuitemradio'],
+  [role='option'],
+  input:not([type='checkbox'], [type='radio'], [type='hidden']),
+  select,
+  summary,
+  header a,
+  main a:not([data-list-row] a, p a, .sr-only, [class*='bg-']) {
+    min-height: 40px;
+  }
+
+  button:not([role='checkbox'], [role='radio'], [role='switch']),
+  [role='button'],
+  header a,
+  main a:not([data-list-row] a, p a, .sr-only, [class*='bg-']) {
+    min-width: 40px;
+  }
+
+  /* Base layer, so visibility utilities such as hidden and lg:hidden keep working. */
+  @layer base {
+    summary,
+    header a:not(.block, .flex, .grid, .inline-flex, .truncate),
+    main a:not([data-list-row] a, p a, .sr-only, [class*='bg-'], .block, .flex, .grid, .inline-flex, .truncate) {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    header a.truncate,
+    main a.truncate:not([data-list-row] a, .block, .flex, .grid, .inline-flex) {
+      display: inline-block;
+      line-height: 40px;
+    }
+  }
+
+  /* Small controls keep their look: the box that takes the tap grows around them. */
+  [role='checkbox'],
+  [role='radio'],
+  [role='switch'],
+  main a[class*='bg-']:not([data-list-row] a) {
+    position: relative;
+  }
+
+  [role='checkbox']::after,
+  [role='radio']::after,
+  [role='switch']::after,
+  main a[class*='bg-']:not([data-list-row] a)::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 40px;
+    height: 40px;
+    transform: translate(-50%, -50%);
+  }
+}

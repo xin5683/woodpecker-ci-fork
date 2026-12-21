@@ -1,0 +1,415 @@
+// Copyright 2022 Woodpecker Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package exec
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	"github.com/fluxcd/pkg/envsubst"
+	"github.com/oklog/ulid/v2"
+	"github.com/rs/zerolog/log"
+	"github.com/urfave/cli/v3"
+
+	"codefloe.com/crowci/crow/v7/cli/common"
+	"codefloe.com/crowci/crow/v7/cli/lint"
+	"codefloe.com/crowci/crow/v7/pipeline"
+	"codefloe.com/crowci/crow/v7/pipeline/backend"
+	"codefloe.com/crowci/crow/v7/pipeline/backend/docker"
+	"codefloe.com/crowci/crow/v7/pipeline/backend/hyperv"
+	"codefloe.com/crowci/crow/v7/pipeline/backend/kubernetes"
+	"codefloe.com/crowci/crow/v7/pipeline/backend/local"
+	"codefloe.com/crowci/crow/v7/pipeline/backend/tart"
+	backend_types "codefloe.com/crowci/crow/v7/pipeline/backend/types"
+	crow_jsonnet "codefloe.com/crowci/crow/v7/pipeline/frontend/jsonnet"
+	"codefloe.com/crowci/crow/v7/pipeline/frontend/metadata"
+	frontend_yaml "codefloe.com/crowci/crow/v7/pipeline/frontend/yaml"
+	"codefloe.com/crowci/crow/v7/pipeline/frontend/yaml/compiler"
+	"codefloe.com/crowci/crow/v7/pipeline/frontend/yaml/linter"
+	"codefloe.com/crowci/crow/v7/pipeline/frontend/yaml/matrix"
+	pipelineLog "codefloe.com/crowci/crow/v7/pipeline/log"
+	"codefloe.com/crowci/crow/v7/shared/constant"
+	"codefloe.com/crowci/crow/v7/shared/utils"
+	"codefloe.com/crowci/crow/v7/shared/yaml"
+)
+
+// Command exports the exec command.
+var Command = &cli.Command{
+	Name:      "exec",
+	Usage:     "execute a local pipeline",
+	ArgsUsage: "[path/to/.crow.yaml|.crow.jsonnet]",
+	Action:    run,
+	Flags:     utils.MergeSlices(flags, docker.Flags, hyperv.Flags, kubernetes.Flags, local.Flags, tart.Flags),
+}
+
+var backends = []backend_types.Backend{
+	kubernetes.New(),
+	docker.New(),
+	local.New(),
+	// Last, so auto-detect never reaches them: see cmd/agent/backends_unix.go.
+	// Both are inert off their own platform, so listing them here costs
+	// nothing on the others.
+	tart.New(),
+	hyperv.New(),
+}
+
+func run(ctx context.Context, c *cli.Command) error {
+	return common.RunPipelineFunc(ctx, c, execFile, execDir)
+}
+
+func execDir(ctx context.Context, c *cli.Command, dir string) error {
+	// TODO: respect pipeline dependency
+	repoPath := c.String("repo-path")
+	if repoPath != "" {
+		repoPath, _ = filepath.Abs(repoPath)
+	} else {
+		repoPath, _ = filepath.Abs(filepath.Dir(dir))
+	}
+	if runtime.GOOS == "windows" {
+		repoPath = convertPathForWindows(repoPath)
+	}
+	// TODO: respect depends_on and do parallel runs with output to multiple _windows_ e.g. tmux like
+	var failed []string
+	err := filepath.Walk(dir, func(path string, info os.FileInfo, e error) error {
+		if e != nil {
+			return e
+		}
+
+		// check if it is a regular file (not dir)
+		if info.Mode().IsRegular() && (strings.HasSuffix(info.Name(), ".yaml") || strings.HasSuffix(info.Name(), ".yml") || strings.HasSuffix(info.Name(), ".jsonnet")) {
+			fmt.Println("#", info.Name())
+			// Keep running the other workflows, but report the failure in the exit code.
+			if err := runExec(ctx, c, path, repoPath, false); err != nil {
+				fmt.Fprintf(os.Stderr, "workflow %s failed: %v\n", info.Name(), err)
+				failed = append(failed, info.Name())
+			}
+			fmt.Println("")
+			return nil
+		}
+
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if len(failed) > 0 {
+		return fmt.Errorf("%d workflow(s) failed: %s", len(failed), strings.Join(failed, ", "))
+	}
+	return nil
+}
+
+func execFile(ctx context.Context, c *cli.Command, file string) error {
+	repoPath := c.String("repo-path")
+	if repoPath != "" {
+		repoPath, _ = filepath.Abs(repoPath)
+	} else {
+		repoPath = defaultRepoPathForFile(file)
+	}
+	if runtime.GOOS == "windows" {
+		repoPath = convertPathForWindows(repoPath)
+	}
+	return runExec(ctx, c, file, repoPath, true)
+}
+
+// defaultRepoPathForFile returns the repository root for a single workflow file.
+// A file inside a workflow directory such as `.crow/` belongs to the repository
+// that contains that directory, so `crow exec .crow/build.yaml` runs against the
+// repository root rather than against `.crow/`.
+func defaultRepoPathForFile(file string) string {
+	dir, err := filepath.Abs(filepath.Dir(file))
+	if err != nil {
+		return filepath.Dir(file)
+	}
+	base := filepath.Base(dir)
+	for _, config := range constant.DefaultConfigOrder {
+		if strings.HasSuffix(config, "/") && base == strings.TrimSuffix(config, "/") {
+			return filepath.Dir(dir)
+		}
+	}
+	return dir
+}
+
+func runExec(ctx context.Context, c *cli.Command, file, repoPath string, singleExec bool) error {
+	dat, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+
+	// If the file is Jsonnet, evaluate it to YAML first
+	if crow_jsonnet.IsJsonnetFile(file) {
+		dir := filepath.Dir(file)
+		siblings, err := common.LoadSiblingFiles(dir, file)
+		if err != nil {
+			return fmt.Errorf("failed to load sibling files for Jsonnet imports: %w", err)
+		}
+
+		docs, err := crow_jsonnet.Evaluate(file, dat, siblings, c.StringMap("jsonnet-ext-var"))
+		if err != nil {
+			return err
+		}
+
+		for i, doc := range docs {
+			docName := file
+			if len(docs) > 1 {
+				docName = fmt.Sprintf("%s[%d]", file, i)
+			}
+			if err := runExecYAML(ctx, c, docName, repoPath, string(doc), singleExec); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+
+	return runExecYAML(ctx, c, file, repoPath, string(dat), singleExec)
+}
+
+func runExecYAML(ctx context.Context, c *cli.Command, name, repoPath, yamlContent string, singleExec bool) error {
+	axes, err := matrix.ParseString(yamlContent)
+	if err != nil {
+		return fmt.Errorf("parse matrix fail for %s: %w", name, err)
+	}
+
+	if len(axes) == 0 {
+		axes = append(axes, matrix.Axis{})
+	}
+	for _, axis := range axes {
+		err := execWithAxis(ctx, c, name, repoPath, yamlContent, axis, singleExec)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func execWithAxis(ctx context.Context, c *cli.Command, name, repoPath, yamlContent string, axis matrix.Axis, singleExec bool) error {
+	metadataWorkflow := &metadata.Workflow{}
+	if !singleExec {
+		// TODO: proper try to use the engine to generate the same metadata for workflows
+		// https://github.com/woodpecker-ci/woodpecker/pull/3967
+		metadataWorkflow.Name = strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(name, ".yaml"), ".yml"), ".jsonnet")
+	}
+	metadata, err := metadataFromContext(ctx, c, axis, metadataWorkflow)
+	if err != nil {
+		return fmt.Errorf("could not create metadata: %w", err)
+	} else if metadata == nil {
+		return fmt.Errorf("metadata is nil")
+	}
+
+	environ := metadata.Environ()
+	maps.Copy(environ, metadata.Workflow.Matrix)
+	var secrets []compiler.Secret
+	for key, val := range c.StringMap("secrets") {
+		secrets = append(secrets, compiler.Secret{
+			Name:  key,
+			Value: val,
+		})
+	}
+	if secretsFile := c.String("secrets-file"); secretsFile != "" {
+		fileContent, err := os.ReadFile(secretsFile)
+		if err != nil {
+			return err
+		}
+
+		var m map[string]string
+		err = yaml.Unmarshal(fileContent, &m)
+		if err != nil {
+			return err
+		}
+
+		for key, val := range m {
+			secrets = append(secrets, compiler.Secret{
+				Name:  key,
+				Value: val,
+			})
+		}
+	}
+
+	pipelineEnv := make(map[string]string)
+	for _, env := range c.StringSlice("env") {
+		before, after, _ := strings.Cut(env, "=")
+		pipelineEnv[before] = after
+		if oldVar, exists := environ[before]; exists {
+			// override existing values, but print a warning
+			log.Warn().Msgf("environment variable '%s' had value '%s', but got overwritten", before, oldVar)
+		}
+		environ[before] = after
+	}
+
+	// extract user-defined variables from the "variables:" block
+	if userVars, err := frontend_yaml.ParseVariablesString(yamlContent); err == nil {
+		for k, v := range userVars {
+			if _, exists := environ[k]; !exists {
+				environ[k] = v
+			}
+		}
+	}
+
+	tmpl, err := envsubst.Parse(yamlContent)
+	if err != nil {
+		return err
+	}
+	confStr, err := tmpl.Execute(func(name string) (string, bool) {
+		return environ[name], true
+	})
+	if err != nil {
+		return err
+	}
+
+	conf, err := frontend_yaml.ParseString(confStr)
+	if err != nil {
+		return err
+	}
+
+	// emulate server behavior https://github.com/woodpecker-ci/woodpecker/blob/eebaa10d104cbc3fa7ce4c0e344b0b7978405135/server/pipeline/stepbuilder/stepBuilder.go#L289-L295
+	prefix := "wp_" + ulid.Make().String()
+
+	// configure volumes for local execution
+	volumes := c.StringSlice("volumes")
+	if c.Bool("local") {
+		var (
+			workspaceBase = conf.Workspace.Base
+			workspacePath = conf.Workspace.Path
+		)
+		if workspaceBase == "" {
+			workspaceBase = c.String("workspace-base")
+		}
+		if workspacePath == "" {
+			workspacePath = c.String("workspace-path")
+		}
+
+		volumes = append(volumes, prefix+"_default:"+workspaceBase)
+		volumes = append(volumes, repoPath+":"+path.Join(workspaceBase, workspacePath))
+	}
+
+	privilegedPlugins := c.StringSlice("plugins-privileged")
+	privilegedPluginsMatchType := c.String("plugins-privileged-match-type")
+
+	// lint the yaml file
+	err = linter.New(
+		linter.WithTrusted(linter.TrustedConfiguration{
+			Security: c.Bool("repo-trusted-security"),
+			Network:  c.Bool("repo-trusted-network"),
+			Volumes:  c.Bool("repo-trusted-volumes"),
+		}),
+		linter.PrivilegedPluginsWithMatchType(privilegedPlugins, privilegedPluginsMatchType),
+		linter.WithTrustedClonePlugins(constant.TrustedClonePlugins),
+		// CLI is for local dev; disable the per-gate timeout cap.
+		linter.WithApprovalTimeoutMax(0),
+	).Lint([]*linter.WorkflowConfig{{
+		File:      path.Base(name),
+		RawConfig: confStr,
+		Workflow:  conf,
+	}})
+	if err != nil {
+		str, err := lint.FormatLintError(name, err, false)
+		fmt.Print(str)
+		if err != nil {
+			return err
+		}
+	}
+
+	// compiles the yaml file
+	compiled, err := compiler.New(
+		compiler.WithEscalatedWithMatchType(
+			privilegedPlugins,
+			privilegedPluginsMatchType,
+		),
+		compiler.WithVolumes(volumes...),
+		compiler.WithWorkspace(
+			c.String("workspace-base"),
+			c.String("workspace-path"),
+		),
+		compiler.WithNetworks(
+			c.StringSlice("network")...,
+		),
+		compiler.WithPrefix(prefix),
+		compiler.WithProxy(compiler.ProxyOptions{
+			NoProxy:    c.String("backend-no-proxy"),
+			HTTPProxy:  c.String("backend-http-proxy"),
+			HTTPSProxy: c.String("backend-https-proxy"),
+		}),
+		compiler.WithLocal(
+			c.Bool("local"),
+		),
+		compiler.WithNetrc(
+			c.String("netrc-username"),
+			c.String("netrc-password"),
+			c.String("netrc-machine"),
+		),
+		compiler.WithMetadata(*metadata),
+		compiler.WithSecret(secrets...),
+		compiler.WithEnviron(pipelineEnv),
+	).Compile(conf)
+	if err != nil {
+		return err
+	}
+
+	backendCtx := context.WithValue(ctx, backend_types.CliCommand, c)
+	backendEngine, err := backend.FindBackend(backendCtx, backends, c.String("backend-engine"))
+	if err != nil {
+		return err
+	}
+
+	if _, err = backendEngine.Load(backendCtx); err != nil {
+		return err
+	}
+
+	pipelineCtx, cancel := context.WithTimeout(context.Background(), c.Duration("timeout"))
+	defer cancel()
+	pipelineCtx = utils.WithContextSigtermCallback(pipelineCtx, func() {
+		fmt.Printf("ctrl+c received, terminating current pipeline '%s'\n", confStr)
+	})
+
+	return pipeline.New(compiled,
+		pipeline.WithContext(pipelineCtx), //nolint:contextcheck
+		pipeline.WithTracer(pipeline.DefaultTracer),
+		pipeline.WithLogger(defaultLogger),
+		pipeline.WithBackend(backendEngine),
+		pipeline.WithDescription(map[string]string{
+			"CLI": "exec",
+		}),
+	).Run(ctx)
+}
+
+// convertPathForWindows converts a path to use slash separators
+// for Windows. If the path is a Windows volume name like C:, it
+// converts it to an absolute root path starting with slash (e.g.
+// C: -> /c). Otherwise it just converts backslash separators to
+// slashes.
+func convertPathForWindows(path string) string {
+	base := filepath.VolumeName(path)
+
+	// Check if path is volume name like C:
+	//nolint:mnd
+	if len(base) == 2 {
+		path = strings.TrimPrefix(path, base)
+		base = strings.ToLower(strings.TrimSuffix(base, ":"))
+		return "/" + base + filepath.ToSlash(path)
+	}
+
+	return filepath.ToSlash(path)
+}
+
+var defaultLogger = pipeline.Logger(func(step *backend_types.Step, rc io.ReadCloser) error {
+	logWriter := NewLineWriter(step.Name, step.UUID)
+	return pipelineLog.CopyLineByLine(logWriter, rc, pipeline.MaxLogLineLength)
+})

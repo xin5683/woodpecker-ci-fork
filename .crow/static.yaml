@@ -1,0 +1,57 @@
+when:
+  - event: [pull_request, pull_request_edited]
+  - event: push
+    branch:
+      - ${CI_REPO_DEFAULT_BRANCH}
+      - v4.*
+
+labels:
+  agent: thumper
+
+steps:
+  - name: editorconfig
+    image: reg.devxy.io/docker.io/mstruebing/editorconfig-checker:4.0.2
+    depends_on: []
+
+  - name: prettier
+    image: reg.devxy.io/docker.io/oven/bun:1.4-alpine
+    depends_on: []
+    commands:
+      # Use the prettier pinned in web/package.json so CI and the pre-commit hook agree.
+      - bun install --frozen-lockfile --cwd web
+      # Run the script directly: the .bin shim needs node, which this image lacks.
+      - bun web/node_modules/prettier/bin/prettier.cjs --check .
+
+  # Writing style: the Crow rules in .vale/crow plus Microsoft's.
+  # Only the current docs pages a pull request touches are checked, so older
+  # pages are brought in line as they are edited.
+  - name: vale
+    image: reg.devxy.io/docker.io/jdkato/vale:v3.26.0
+    depends_on: []
+    when:
+      - event: pull_request
+    commands:
+      - apk add --no-cache -q jq
+      - |
+        set -e
+        echo "$${CI_PIPELINE_FILES:-[]}" \
+          | jq -r '.[] | select(test("^docs/src/content/docs/dev/.*\\.mdx?$"))' > /tmp/vale-files
+        set --
+        while read -r file; do
+          if [ -f "$file" ]; then set -- "$@" "$file"; fi
+        done < /tmp/vale-files
+        if [ "$#" -eq 0 ]; then
+          echo "no changed docs pages to check"
+          exit 0
+        fi
+        vale sync
+        vale "$@"
+
+  - name: commitlint
+    depends_on: []
+    when:
+      - event: pull_request
+      - event: pull_request_edited
+    image: reg.devxy.io/docker.io/commitlint/commitlint:21.2.3
+    commands:
+      - echo $${CI_COMMIT_PULL_REQUEST_TITLE} | commitlint

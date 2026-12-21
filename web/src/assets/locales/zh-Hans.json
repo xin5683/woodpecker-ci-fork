@@ -1,0 +1,386 @@
+{
+  "admin": {
+    "settings": {
+      "agents": {
+        "add": "添加 Agent",
+        "agents": "Agents",
+        "backend": {
+          "backend": "后端",
+          "badge": "后端"
+        },
+        "capacity": {
+          "capacity": "容量",
+          "desc": "该 Agent 并行执行流水线的最大数量。"
+        },
+        "delete_agent": "删除 Agent",
+        "delete_confirm": "你真的要删除该 Agent 吗？删除后它将无法再次连接到此服务器。",
+        "desc": "注册到此服务器的 Agents",
+        "edit_agent": "编辑 Agent",
+        "id": "ID",
+        "name": {
+          "name": "名称",
+          "placeholder": "Agent 名称"
+        },
+        "never": "绝不",
+        "no_schedule": {
+          "name": "禁用 Agent",
+          "placeholder": "阻止 Agent 接受新任务"
+        },
+        "none": "还未添加任何 Agents.",
+        "platform": {
+          "badge": "平台",
+          "platform": "平台"
+        },
+        "save": "保存 Agent",
+        "show": "显示 Agents",
+        "token": "Token"
+      },
+      "queue": {
+        "desc": "正在等待 Agents 执行的任务",
+        "pause": "暂停",
+        "paused": "队列已暂停",
+        "queue": "队列",
+        "resume": "恢复",
+        "stats": {
+          "pending_count": "等待中",
+          "running_count": "运行中",
+          "waiting_on_deps_count": "等待依赖项",
+          "worker_count": "空闲"
+        },
+        "tasks": "任务",
+        "waiting_for": "正在等待"
+      },
+      "repos": {
+        "desc": "该服务器上已启用或曾经启用的仓库",
+        "none": "目前还没有存储库。",
+        "repair": {
+          "repair": "修复所有"
+        },
+        "repos": "仓库",
+        "settings": "仓库设置",
+        "view": "查看仓库"
+      },
+      "secrets": {
+        "desc": "全局密钥可以当做环境变量传给任意仓库的各个流水线步骤。",
+        "warning": "该密钥对所有服务器用户可用。"
+      },
+      "settings": "设置",
+      "users": {
+        "add": "添加用户",
+        "admin": {
+          "admin": "管理员",
+          "placeholder": "此用户是管理员"
+        },
+        "avatar_url": "Avatar URL",
+        "edit_user": "编辑用户",
+        "email": "Email",
+        "login": "登录",
+        "save": "保存用户",
+        "notify_text_deleted": "用户已删除",
+        "notify_text_created": "用户已创建"
+      },
+      "sidebar_title": "管理員设置"
+    }
+  },
+  "api": "API",
+  "back": "返回",
+  "cancel": "取消",
+  "docs": "文档",
+  "documentation_for": "\"{topic}\"的文档",
+  "errors": {
+    "not_found": "服务器找不到请求的对象"
+  },
+  "info": "信息",
+  "login": "登录",
+  "logout": "退出登录",
+  "not_found": {
+    "back_home": "回到主页",
+    "not_found": "啊，404，我们搞砸了什么，或者您拼错了什么词 :-/"
+  },
+  "org": {
+    "settings": {
+      "secrets": {
+        "desc": "组织密钥可以被当做环境变量传递给该组织的所有仓库的各个流水线步骤。"
+      }
+    }
+  },
+  "password": "密码",
+  "pipeline_feed": "流水线视图",
+  "repo": {
+    "activity": "活动",
+    "add": "添加仓库",
+    "deploy_pipeline": {
+      "title": "触发当前流水线 #{pipelineId} 的部署事件",
+      "trigger": "部署",
+      "variables": {
+        "desc": "指定传递到流水线中的变量。相同名称的变量会被覆盖。",
+        "name": "变量名",
+        "title": "添加流水线变量",
+        "value": "变量值",
+        "delete": "删除变量"
+      }
+    },
+    "enable": {
+      "enable": "启用",
+      "enabled": "已经启用了"
+    },
+    "manual_pipeline": {
+      "select_branch": "选择分支",
+      "title": "手动触发流水线运行",
+      "trigger": "运行流水线",
+      "variables": {
+        "desc": "指定要添加在流水线中使用的变量，相同名称的变量将被覆盖。",
+        "name": "变量名称",
+        "title": "添加流水线变量",
+        "value": "变量值",
+        "delete": "删除变量"
+      }
+    },
+    "open_in_forge": "在版本控制系统中打开",
+    "pipeline": {
+      "actions": {
+        "cancel": "取消",
+        "canceled": "该步骤已被取消。",
+        "deploy": "部署",
+        "log_auto_scroll": "自动滚动",
+        "log_auto_scroll_off": "关闭自动滚动",
+        "log_download": "下载",
+        "restart": "重启"
+      },
+      "config": "配置",
+      "errors": "错误 ({count})",
+      "event": {
+        "cron": "计划任务",
+        "deploy": "部署",
+        "manual": "手动",
+        "pr": "合并请求",
+        "push": "推送",
+        "tag": "标签",
+        "release": "发布"
+      },
+      "exit_code": "退出代码 {exitCode}",
+      "files": "修改的文件（{files}）",
+      "loading": "载入中…",
+      "log_download_error": "下载日志文件中发生了错误",
+      "no_pipeline_steps": "没有流水线步骤可用！",
+      "no_pipelines": "尚未启动过流水线。",
+      "pipeline": "流水线 #{pipelineId}",
+      "protected": {
+        "awaits": "该流水线正在等待维护者许可！",
+        "decline": "拒绝",
+        "declined": "该流水线已被拒绝！"
+      },
+      "show_errors": "显示错误",
+      "status": {
+        "blocked": "已屏蔽",
+        "declined": "已拒绝",
+        "error": "错误",
+        "failure": "失败",
+        "killed": "已终止",
+        "pending": "等待中",
+        "running": "运行中",
+        "skipped": "已跳过",
+        "started": "已启动",
+        "status": "状态: {status}",
+        "success": "成功"
+      },
+      "step_not_started": "该步骤尚未启动。",
+      "tasks": "任务",
+      "warnings": "警告 ({count})",
+      "we_got_some_errors": "哦不，我们遇到了一些错误！"
+    },
+    "settings": {
+      "actions": {
+        "actions": "操作",
+        "delete": {
+          "delete": "删除仓库"
+        },
+        "disable": {
+          "disable": "禁用仓库"
+        },
+        "enable": {
+          "enable": "启用仓库"
+        },
+        "repair": {
+          "repair": "修复仓库"
+        }
+      },
+      "badge": {
+        "badge": "徽标",
+        "branch": "分支",
+        "type": "语法",
+        "type_html": "HTML",
+        "type_markdown": "Markdown",
+        "type_url": "URL"
+      },
+      "crons": {
+        "add": "创建计划",
+        "branch": {
+          "placeholder": "分支（若为空，将使用默认分支）",
+          "title": "分支"
+        },
+        "crons": "计划",
+        "delete": "删除计划",
+        "desc": "计划作业可用于定期触发流水线。",
+        "edit": "编辑计划",
+        "name": {
+          "name": "名称",
+          "placeholder": "此计划的名称"
+        },
+        "next_exec": "下次执行",
+        "none": "还未添加任何计划。",
+        "not_executed_yet": "还没有执行过",
+        "run": "立即执行",
+        "save": "保存计划",
+        "schedule": {
+          "placeholder": "计划任务",
+          "title": "计划任务（基于 UTC）"
+        },
+        "show": "显示所有计划"
+      },
+      "general": {
+        "allow_pr": {
+          "allow": "允许拉取请求",
+          "desc": "运行拉取请求中的流水线。"
+        },
+        "cancel_prev": {
+          "cancel": "取消之前的流水线",
+          "desc": "启用后，启动新触发的管道之前会取消相同事件和上下文的挂起和正在运行的管道。"
+        },
+        "general": "基本设置",
+        "netrc_only_trusted": {
+          "desc": "仅将 .netrc 提供的凭据注入受信任的容器（推荐）。",
+          "netrc_only_trusted": "仅将 .netrc 提供的凭据注入受信任的容器"
+        },
+        "pipeline_path": {
+          "default": "默认: .crow/*.yml -> .woodpecker.yml",
+          "desc": "流水线配置文件的路径（例如 {0}）。文件夹路径应以 {1} 结尾。",
+          "desc_path_example": "my/path/",
+          "path": "流水线路径"
+        },
+        "project": "项目设置",
+        "save": "保存设置",
+        "timeout": {
+          "minutes": "分钟",
+          "timeout": "流水线最大执行时长"
+        },
+        "trusted": {
+          "trusted": "受信任"
+        }
+      },
+      "settings": "设置"
+    },
+    "user_none": "此组织/用户还没有任何仓库。",
+    "visibility": {
+      "visibility": "项目可见性",
+      "public": {
+        "desc": "任何无需登录的用户均可以看到你的项目。",
+        "public": "公共的"
+      },
+      "private": {
+        "private": "私有的",
+        "desc": "只有你和其他仓库拥有者才能看到这个项目。"
+      },
+      "internal": {
+        "internal": "内部的",
+        "desc": "只有Crow的登录用户可以看到这个项目。"
+      }
+    }
+  },
+  "running_version": "你正在运行 Crow {0}",
+  "search": "查找仓库…",
+  "time": {
+    "not_started": "还没有运行过",
+    "just_now": "刚刚",
+    "minutes_ago": "{count} 分钟前",
+    "hours_ago": "{count} 小时前",
+    "days_ago": "{count} 天前"
+  },
+  "unknown_error": "发生了未知错误",
+  "update_crow": "请更新你的 Crow 实例到 {0}",
+  "user": {
+    "settings": {
+      "general": {
+        "general": "基本设置",
+        "language": "语言",
+        "theme": {
+          "auto": "自动",
+          "dark": "暗色",
+          "light": "亮色"
+        }
+      },
+      "settings": "用户设置",
+      "cli_and_api": {
+        "token": "个人访问令牌",
+        "api_usage": "API 使用示例",
+        "cli_usage": "CLI 用法示例",
+        "download_cli": "下载 CLI",
+        "reset_token": "重置令牌",
+        "swagger_ui": "Swagger UI",
+        "desc": "个人访问令牌、CLI 和 API 用法",
+        "cli_and_api": "CLI & API"
+      }
+    }
+  },
+  "username": "用户名",
+  "welcome_to_crow": "欢迎来到 Crow CI",
+  "login_oauth_message": "请使用您的 OAuth 提供商安全登录。",
+  "global_level_secret": "全局密钥",
+  "org_level_secret": "组织密钥",
+  "secrets": {
+    "scope": {
+      "select_target": "组织 / 仓库",
+      "global_selected": "全局范围（所有组织和仓库）",
+      "personal": "全局范围（所有组织和仓库）",
+      "organizations": "组织",
+      "repositories": "仓库"
+    },
+    "save": "保存密钥",
+    "show": "所有密钥"
+  },
+  "access_tokens": {
+    "title": "API Tokens",
+    "info": "API 令牌允许您使用 API 进行身份验证,而无需使用密码。您可以将它们与CLI一起使用,也可以用于自定义集成。"
+  },
+  "edit": "编辑",
+  "delete": "删除",
+  "save": "保存",
+  "saving": "保存中...",
+  "copy": "复制",
+  "copied": "已复制！",
+  "command_palette": {
+    "title": "命令面板",
+    "search_placeholder": "输入命令或搜索...",
+    "no_results": "未找到命令。",
+    "go_to": "前往",
+    "actions": "操作",
+    "toggle_theme": "切换主题"
+  },
+  "done": "完成",
+  "close": "关闭",
+  "nav_ci_cd": "CI / CD",
+  "nav_credentials": "凭证",
+  "nav_general": "通用",
+  "filter": "筛选",
+  "forge": "Forge",
+  "name": "名称",
+  "repositories": {
+    "title": "仓库",
+    "pinned": {
+      "title": "已置顶",
+      "desc": "快速访问您置顶的仓库"
+    },
+    "filter": {
+      "show_all": "仅显示有权限的仓库"
+    },
+    "sort": {
+      "alphabetical": "按字母顺序",
+      "last_pipeline": "最后流水线创建时间",
+      "status": "状态"
+    },
+    "pin_limit_reached": "最多可置顶 4 个仓库",
+    "no_public": "没有可用的公开仓库"
+  },
+  "download": "下载",
+  "no_repos": "未找到存储库"
+}

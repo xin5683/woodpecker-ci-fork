@@ -1,0 +1,10 @@
+all: true
+dir: '{{.InterfaceDir}}/mocks'
+filename: 'mock_{{.InterfaceName}}.go'
+template: testify
+template-data:
+  unroll-variadic: true
+packages:
+  codefloe.com/crowci/crow/v7:
+    config:
+      recursive: true

@@ -1,0 +1,131 @@
+<template>
+  <!-- Main tabs container -->
+  <nav ref="tabsRef" :aria-label="$t('page_nav')" class="flex min-w-0 flex-auto gap-0 md:gap-1 overflow-hidden">
+    <router-link
+      v-for="tab in visibleTabs"
+      :key="tab.id"
+      :to="tab.to"
+      :class="tabItemClass"
+      :active-class="tab.matchChildren ? tabItemActiveClass : ''"
+      :exact-active-class="tab.matchChildren ? '' : tabItemActiveClass"
+    >
+      <span :class="tabLabelClass">
+        <Icon v-if="tab.icon" :name="tab.icon" :size="tab.iconSize" :class="tab.iconClass" class="shrink-0" />
+        <span>{{ tab.title }}</span> <CountBadge v-if="tab.count" :value="tab.count" />
+      </span>
+    </router-link>
+    <!-- Overflow dropdown -->
+    <DropdownMenu v-if="hiddenTabs.length">
+      <DropdownMenuTrigger
+        class="group/more flex shrink-0 cursor-pointer items-center whitespace-nowrap border-b-2 border-transparent py-1 outline-none"
+        :aria-label="$t('more_tabs')"
+      >
+        <span
+          class="flex h-7 w-7 items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground transition-colors group-focus-visible/more:ring-2 group-focus-visible/more:ring-inset group-focus-visible/more:ring-ring"
+        >
+          <Icon name="dots" />
+        </span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent :align="visibleTabs.length === 0 ? 'start' : 'end'">
+        <DropdownMenuItem v-for="tab in hiddenTabs" :key="tab.id" as-child>
+          <router-link :to="tab.to" class="flex w-full cursor-pointer items-center gap-2 px-2 py-1.5">
+            <Icon v-if="tab.icon" :name="tab.icon" :size="tab.iconSize" :class="tab.iconClass" class="shrink-0" />
+            <span>{{ tab.title }}</span>
+          </router-link>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  </nav>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+
+import CountBadge from '~/components/atomic/CountBadge.vue';
+import Icon from '~/components/atomic/Icon.vue';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu';
+import { tabItemActiveClass, tabItemClass, tabLabelClass } from '~/components/ui/tabs';
+import { useTabsClient } from '~/compositions/useTabs';
+
+const { tabs } = useTabsClient();
+const tabsRef = ref<HTMLElement | null>(null);
+const visibleCount = ref(tabs.value.length);
+
+const visibleTabs = computed(() => tabs.value.slice(0, visibleCount.value));
+const hiddenTabs = computed(() => tabs.value.slice(visibleCount.value));
+
+const updateVisibleItems = () => {
+  visibleCount.value = tabs.value.length;
+
+  nextTick(() => {
+    if (!tabsRef.value) return;
+    const availableWidth = tabsRef.value.clientWidth || 0;
+    const moreButtonWidth = 32; // This need to match the width of the IconButton (w-8 = 32px)
+    // gap-0 on mobile, md:gap-1 (4px) on desktop (768px+)
+    const gapWidth = window.innerWidth >= 768 ? 4 : 0;
+    let totalWidth = 0;
+
+    const items = [...tabsRef.value!.children];
+
+    // First, check if all tabs fit without the more button
+    let totalWidthAllTabs = 0;
+    for (let i = 0; i < items.length; i++) {
+      const itemWidth = items[i].getBoundingClientRect().width;
+      totalWidthAllTabs += itemWidth;
+      if (i > 0) totalWidthAllTabs += gapWidth;
+    }
+
+    // If all tabs fit without overflow, show them all
+    if (totalWidthAllTabs <= availableWidth) {
+      visibleCount.value = tabs.value.length;
+      return;
+    }
+
+    // Otherwise, find how many fit with the more button reserved
+    for (let i = 0; i < items.length; i++) {
+      const itemWidth = items[i].getBoundingClientRect().width;
+      totalWidth += itemWidth;
+      if (i > 0) totalWidth += gapWidth;
+
+      if (totalWidth > availableWidth - (moreButtonWidth + gapWidth)) {
+        visibleCount.value = Math.max(1, i); // Always show at least 1 tab
+        return;
+      }
+    }
+
+    visibleCount.value = tabs.value.length;
+  });
+};
+
+// Re-calculate when a tab appears, goes, or changes width with its title or count
+watch(
+  () => tabs.value.map((tab) => `${tab.title}:${tab.count ?? ''}`).join('|'),
+  () => {
+    nextTick(updateVisibleItems);
+  },
+);
+
+onMounted(() => {
+  const resizeObserver = new ResizeObserver(() => {
+    requestAnimationFrame(updateVisibleItems);
+  });
+
+  if (tabsRef.value!) {
+    resizeObserver.observe(tabsRef.value);
+  }
+
+  window.addEventListener('resize', updateVisibleItems);
+
+  nextTick(updateVisibleItems);
+
+  onUnmounted(() => {
+    resizeObserver.disconnect();
+    window.removeEventListener('resize', updateVisibleItems);
+  });
+});
+</script>

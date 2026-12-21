@@ -1,0 +1,1268 @@
+{
+  "title": "Crow CI configuration file",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/crowci/crow/main/pipeline/frontend/yaml/linter/schema/schema.json",
+  "description": "Schema of a Crow pipeline file",
+  "type": "object",
+  "required": ["steps"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "format": "uri"
+    },
+    "variables": {
+      "description": "Top-level variables. Either a map (each value a scalar default or an object declaring description, options, default, and required) or a sequence of YAML anchors.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              { "type": ["string", "number", "boolean", "array"] },
+              {
+                "type": "object",
+                "properties": {
+                  "description": { "type": "string" },
+                  "options": { "type": "array", "items": { "type": "string" } },
+                  "default": { "type": "string" },
+                  "required": { "type": "boolean" }
+                },
+                "additionalProperties": true
+              }
+            ]
+          }
+        },
+        { "type": "array" }
+      ]
+    },
+    "clone": {
+      "$ref": "#/definitions/clone"
+    },
+    "skip_clone": {
+      "type": "boolean"
+    },
+    "when": {
+      "$ref": "#/definitions/workflow_when"
+    },
+    "steps": {
+      "$ref": "#/definitions/step_list"
+    },
+    "services": {
+      "$ref": "#/definitions/services"
+    },
+    "workspace": {
+      "$ref": "#/definitions/workspace"
+    },
+    "matrix": {
+      "$ref": "#/definitions/matrix"
+    },
+    "labels": {
+      "$ref": "#/definitions/labels"
+    },
+    "depends_on": {
+      "$ref": "#/definitions/depends_on"
+    },
+    "runs_on": {
+      "type": "array",
+      "minLength": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "name": {
+      "type": "string",
+      "description": "Optional workflow name. If set, overrides the default name derived from the file name. Supports variable substitution."
+    },
+    "approval": {
+      "$ref": "#/definitions/approval"
+    },
+    "notify": {
+      "$ref": "#/definitions/notify"
+    },
+    "cache": {
+      "description": "Workspace paths restored before the steps run and saved after them.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/cache"
+      }
+    },
+    "artifacts": {
+      "description": "Workspace paths uploaded after the steps and kept for a fixed time.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/artifact"
+      }
+    }
+  },
+  "definitions": {
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "paths"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,128}$",
+          "description": "Name of the artifact, unique within the workflow."
+        },
+        "paths": {
+          "description": "Paths relative to the workspace to upload.",
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+          ]
+        },
+        "retention_days": {
+          "description": "Days the artifact is kept.",
+          "type": "integer",
+          "default": 14
+        },
+        "if_missing": {
+          "description": "What a missing path does: fail the step (default), or warn and upload the rest.",
+          "type": "string",
+          "enum": ["error", "warn"],
+          "default": "error"
+        }
+      }
+    },
+    "cache": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "paths"],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Key the paths are saved under. A template evaluated after clone, e.g. 'go-{{ checksum \"go.sum\" }}'."
+        },
+        "restore_keys": {
+          "description": "Key prefixes tried in order when the key has no cache yet; the newest matching cache is restored.",
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+          ]
+        },
+        "paths": {
+          "description": "Paths relative to the workspace to restore and save.",
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+          ]
+        },
+        "save": {
+          "description": "When to save the cache: after successful steps (default), always, or never.",
+          "type": "string",
+          "enum": ["on_success", "always", "never"],
+          "default": "on_success"
+        }
+      }
+    },
+    "notify": {
+      "description": "Deprecated and ignored. Watch the pipeline in the Crow UI instead.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "disabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Deprecated and ignored."
+        },
+        "events": {
+          "type": "array",
+          "minLength": 1,
+          "description": "Deprecated and ignored.",
+          "items": {
+            "type": "string",
+            "enum": ["success", "failure", "status_change"]
+          }
+        }
+      }
+    },
+    "approval": {
+      "description": "Configures a workflow-level approval gate that blocks the workflow from running until an authorized user approves it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "required": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether this workflow requires explicit approval before running."
+        },
+        "approvers": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Users and teams permitted to approve. Names are resolved against the repo's forge at approval time.",
+          "properties": {
+            "users": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "teams": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "timeout": {
+          "type": "string",
+          "description": "Go duration string (e.g. '24h', '30m') after which the gate auto-expires."
+        }
+      }
+    },
+    "string_or_string_slice": {
+      "oneOf": [
+        {
+          "type": "array",
+          "minLength": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "depends_on": {
+      "oneOf": [
+        {
+          "type": "array",
+          "minLength": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": {
+                    "description": "Name of the step or workflow to wait for.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "optional": {
+                    "description": "Ignore this dependency if the step or workflow is not part of the pipeline.",
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "clone": {
+      "description": "Configures the clone step",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "git": {
+              "type": "object",
+              "properties": {
+                "image": {
+                  "$ref": "#/definitions/step_image"
+                },
+                "settings": {
+                  "$ref": "#/definitions/clone_settings"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/step"
+          },
+          "minLength": 1
+        }
+      ]
+    },
+    "clone_settings": {
+      "description": "Change the settings of your clone plugin",
+      "type": "object",
+      "properties": {
+        "depth": {
+          "type": "number",
+          "description": "If specified, uses git's --depth option to create a shallow clone with a limited number of commits, overwritten by partial"
+        },
+        "recursive": {
+          "type": "boolean",
+          "default": false,
+          "description": "Clones submodules recursively"
+        },
+        "partial": {
+          "type": "boolean",
+          "description": "Only fetch the one commit and it's blob objects to resolve all files, overwrite depth with 1"
+        },
+        "lfs": {
+          "type": "boolean",
+          "default": true,
+          "description": "Set this to false to disable retrieval of LFS files"
+        },
+        "tags": {
+          "type": "boolean",
+          "description": "Fetches tags when set to true, default is false if event is not tag else true"
+        }
+      },
+      "additionalProperties": {
+        "type": ["boolean", "string", "number", "array", "object"]
+      }
+    },
+    "step_list": {
+      "description": "The steps section defines a list of steps which will be executed serially, in the order in which they are defined",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/step"
+          },
+          "minProperties": 1
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/step"
+          },
+          "minLength": 1
+        }
+      ]
+    },
+    "workflow_when": {
+      "description": "Whole workflow can be skipped based on conditions",
+      "oneOf": [
+        {
+          "type": "array",
+          "minLength": 1,
+          "items": {
+            "$ref": "#/definitions/workflow_when_condition"
+          }
+        },
+        {
+          "$ref": "#/definitions/workflow_when_condition"
+        }
+      ]
+    },
+    "workflow_when_condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repo": {
+          "description": "Execute a step only on a specific repository",
+          "$ref": "#/definitions/constraint_list"
+        },
+        "branch": {
+          "description": "",
+          "$ref": "#/definitions/constraint_list"
+        },
+        "event": {
+          "description": "",
+          "default": [],
+          "$ref": "#/definitions/event_constraint_list"
+        },
+        "ref": {
+          "description": "",
+          "type": "string"
+        },
+        "cron": {
+          "description": "filter cron by title",
+          "$ref": "#/definitions/constraint_list"
+        },
+        "environment": {
+          "description": "Execute a workflow only for specific deployment environment",
+          "$ref": "#/definitions/constraint_list"
+        },
+        "task": {
+          "description": "Execute a workflow only for specific deployment task",
+          "$ref": "#/definitions/constraint_list"
+        },
+        "platform": {
+          "description": "Execute a step only on a specific platform",
+          "$ref": "#/definitions/constraint_list"
+        },
+        "instance": {
+          "description": "",
+          "$ref": "#/definitions/constraint_list"
+        },
+        "path": {
+          "description": "Execute a step only on commit with certain files added/removed/modified",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "include": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "exclude": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "ignore_message": {
+                  "type": "string"
+                },
+                "on_empty": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "evaluate": {
+          "description": "Execute a step only if the expression evaluates to true",
+          "type": "string"
+        }
+      }
+    },
+    "step": {
+      "description": "A step of your workflow executes either arbitrary commands or uses a plugin",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/commands_step"
+        },
+        {
+          "$ref": "#/definitions/plugin_step"
+        }
+      ]
+    },
+    "commands_step": {
+      "description": "Every step of your pipeline executes arbitrary commands inside a specified docker container.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image"],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "detach": {
+                "const": true
+              }
+            }
+          },
+          "then": {},
+          "else": {
+            "anyOf": [
+              {
+                "required": ["commands"]
+              },
+              {
+                "required": ["entrypoint"]
+              }
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "name": {
+          "description": "The name of the step. Can be used if using the array style steps list.",
+          "type": "string"
+        },
+        "image": {
+          "$ref": "#/definitions/step_image"
+        },
+        "privileged": {
+          "$ref": "#/definitions/step_privileged"
+        },
+        "pull": {
+          "$ref": "#/definitions/step_pull"
+        },
+        "commands": {
+          "$ref": "#/definitions/step_commands"
+        },
+        "environment": {
+          "$ref": "#/definitions/step_environment"
+        },
+        "directory": {
+          "$ref": "#/definitions/step_directory"
+        },
+        "when": {
+          "$ref": "#/definitions/step_when"
+        },
+        "volumes": {
+          "$ref": "#/definitions/step_volumes"
+        },
+        "temp_volumes": {
+          "$ref": "#/definitions/step_temp_volumes"
+        },
+        "tmpfs": {
+          "$ref": "#/definitions/step_tmpfs"
+        },
+        "depends_on": {
+          "description": "Execute a step after another step has finished.",
+          "$ref": "#/definitions/depends_on"
+        },
+        "detach": {
+          "description": "Detach a step to run in background until pipeline finishes",
+          "type": "boolean"
+        },
+        "failure": {
+          "description": "How to handle the failure of this step",
+          "type": "string",
+          "enum": ["fail", "ignore"],
+          "default": "fail"
+        },
+        "backend_options": {
+          "$ref": "#/definitions/step_backend_options"
+        },
+        "entrypoint": {
+          "description": "Defines container entrypoint.",
+          "$ref": "#/definitions/string_or_string_slice"
+        },
+        "dns": {
+          "description": "Change DNS server for step. Only allowed if 'Trusted Network' option is enabled in repo settings by an admin",
+          "$ref": "#/definitions/string_or_string_slice"
+        },
+        "dns_search": {
+          "description": "Change DNS lookup domain for step. Only allowed if 'Trusted Network' option is enabled in repo settings by an admin",
+          "$ref": "#/definitions/string_or_string_slice"
+        },
+        "network_mode": {
+          "description": "Set the network mode for the step container (e.g. 'host', 'bridge'). Only allowed if 'Trusted Network' option is enabled in repo settings by an admin.",
+          "type": "string"
+        },
+        "extra_hosts": {
+          "description": "Add hostname mappings to the step container. Only allowed if 'Trusted Network' option is enabled in repo settings by an admin.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minLength": 1
+        },
+        "devices": {
+          "description": "Expose host devices to the step container. Only allowed if 'Trusted Security' option is enabled in repo settings by an admin.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minLength": 1
+        },
+        "ports": {
+          "description": "Expose ports to which other steps can connect to",
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "minLength": 1
+        }
+      }
+    },
+    "plugin_step": {
+      "description": "Plugins let you execute predefined functions in a more secure context",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image"],
+      "properties": {
+        "name": {
+          "description": "The name of the step. Can be used if using the array style steps list.",
+          "type": "string"
+        },
+        "image": {
+          "$ref": "#/definitions/step_image"
+        },
+        "privileged": {
+          "$ref": "#/definitions/step_privileged"
+        },
+        "pull": {
+          "$ref": "#/definitions/step_pull"
+        },
+        "directory": {
+          "$ref": "#/definitions/step_directory"
+        },
+        "settings": {
+          "$ref": "#/definitions/step_settings"
+        },
+        "when": {
+          "$ref": "#/definitions/step_when"
+        },
+        "volumes": {
+          "$ref": "#/definitions/step_volumes"
+        },
+        "temp_volumes": {
+          "$ref": "#/definitions/step_temp_volumes"
+        },
+        "tmpfs": {
+          "$ref": "#/definitions/step_tmpfs"
+        },
+        "depends_on": {
+          "description": "Execute a step after another step has finished.",
+          "$ref": "#/definitions/depends_on"
+        },
+        "detach": {
+          "description": "Detach a step to run in background until pipeline finishes",
+          "type": "boolean"
+        },
+        "failure": {
+          "description": "How to handle the failure of this step",
+          "type": "string",
+          "enum": ["fail", "ignore"],
+          "default": "fail"
+        },
+        "backend_options": {
+          "$ref": "#/definitions/step_backend_options"
+        }
+      }
+    },
+    "step_when": {
+      "description": "Steps can be skipped based on conditions",
+      "oneOf": [
+        {
+          "type": "array",
+          "minLength": 1,
+          "items": {
+            "$ref": "#/definitions/step_when_condition"
+          }
+        },
+        {
+          "$ref": "#/definitions/step_when_condition"
+        }
+      ]
+    },
+    "step_when_condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repo": {
+          "description": "Execute a step only on a specific repository",
+          "$ref": "#/definitions/constraint_list"
+        },
+        "branch": {
+          "description": "",
+          "$ref": "#/definitions/constraint_list"
+        },
+        "event": {
+          "description": "",
+          "$ref": "#/definitions/event_constraint_list"
+        },
+        "ref": {
+          "description": "",
+          "type": "string"
+        },
+        "cron": {
+          "description": "filter cron by title",
+          "$ref": "#/definitions/constraint_list"
+        },
+        "environment": {
+          "description": "Execute a step only for specific deployment environment",
+          "$ref": "#/definitions/constraint_list"
+        },
+        "task": {
+          "description": "Execute a step only for specific deployment task",
+          "$ref": "#/definitions/constraint_list"
+        },
+        "status": {
+          "description": "",
+          "oneOf": [
+            {
+              "type": "array",
+              "minLength": 1,
+              "items": {
+                "type": "string",
+                "enum": ["success", "failure"]
+              }
+            },
+            {
+              "type": "string",
+              "enum": ["success", "failure"]
+            }
+          ]
+        },
+        "platform": {
+          "description": "Execute a step only on a specific platform",
+          "$ref": "#/definitions/constraint_list"
+        },
+        "matrix": {
+          "description": "",
+          "type": "object",
+          "additionalProperties": {
+            "type": ["boolean", "string", "number"]
+          }
+        },
+        "instance": {
+          "description": "",
+          "$ref": "#/definitions/constraint_list"
+        },
+        "path": {
+          "description": "Execute a step only on commit with certain files added/removed/modified",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "include": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "exclude": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "ignore_message": {
+                  "type": "string"
+                },
+                "on_empty": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "evaluate": {
+          "description": "Execute a step only if the expression evaluates to true",
+          "type": "string"
+        }
+      }
+    },
+    "event_enum": {
+      "enum": [
+        "push",
+        "pull_request",
+        "pull_request_closed",
+        "pull_request_merged",
+        "pull_request_edited",
+        "tag",
+        "deployment",
+        "cron",
+        "manual",
+        "release"
+      ]
+    },
+    "event_constraint_list": {
+      "oneOf": [
+        {
+          "$ref": "#/definitions/event_enum"
+        },
+        {
+          "type": "array",
+          "minLength": 1,
+          "items": {
+            "$ref": "#/definitions/event_enum"
+          }
+        }
+      ]
+    },
+    "constraint_list": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "minLength": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "include": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "minLength": 1,
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "exclude": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "minLength": 1,
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "step_image": {
+      "description": "",
+      "type": "string"
+    },
+    "step_privileged": {
+      "description": "Run the step in privileged mode",
+      "type": "boolean",
+      "default": false
+    },
+    "step_pull": {
+      "description": "Always pull the latest image on pipeline execution",
+      "type": "boolean"
+    },
+    "step_commands": {
+      "description": "Commands of every pipeline step are executed serially as if you would enter them into your local shell",
+      "oneOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minLength": 1
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "step_environment": {
+      "description": "Pass environment variables to a pipeline step",
+      "type": "object",
+      "additionalProperties": {
+        "type": ["boolean", "string", "number", "array", "object"]
+      }
+    },
+    "step_settings": {
+      "description": "Change the settings of your plugin",
+      "type": "object",
+      "additionalProperties": {
+        "type": ["boolean", "string", "number", "array", "object"]
+      }
+    },
+    "step_volumes": {
+      "description": "Mount files or folders from the host machine into your step container",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minLength": 1
+    },
+    "step_temp_volumes": {
+      "description": "Mount Crow-managed temporary volumes into your container. Volumes are scoped to one workflow run and removed when the workflow ends. Format: 'name:/path' or 'name:/path:ro'",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*:/[^:]*(:ro|:rw)?$"
+      },
+      "minItems": 1
+    },
+    "step_tmpfs": {
+      "description": "Mount tmpfs (in-memory) filesystems into the container. Size is automatically capped to the agent's memory limit if configured. Format: '/path' or '/path:size=1G'",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minLength": 1
+    },
+    "step_directory": {
+      "description": "",
+      "type": "string"
+    },
+    "step_backend_options": {
+      "description": "Advanced options for the different agent backends",
+      "type": "object",
+      "properties": {
+        "kubernetes": {
+          "$ref": "#/definitions/step_backend_kubernetes"
+        }
+      }
+    },
+    "step_backend_kubernetes": {
+      "description": "Advanced options for the kubernetes agent backends",
+      "type": "object",
+      "properties": {
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": ["boolean", "string", "number"]
+          }
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": ["boolean", "string", "number"]
+          }
+        },
+        "tolerations": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/kubernetes_toleration"
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": ["boolean", "string", "number"]
+              }
+            }
+          ]
+        },
+        "securityContext": {
+          "$ref": "#/definitions/step_backend_kubernetes_security_context"
+        },
+        "runtimeClassName": {
+          "description": "",
+          "type": "string"
+        },
+        "secrets": {
+          "description": "The secrets section defines a list of references to the native Kubernetes secrets",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/step_kubernetes_secret"
+          },
+          "minLength": 1
+        }
+      }
+    },
+    "step_backend_kubernetes_resources": {
+      "description": "Resources for the kubernetes backend",
+      "type": "object",
+      "properties": {
+        "requests": {
+          "$ref": "#/definitions/step_kubernetes_resources_object"
+        },
+        "limits": {
+          "$ref": "#/definitions/step_kubernetes_resources_object"
+        }
+      }
+    },
+    "step_backend_kubernetes_security_context": {
+      "description": "Pods / containers security context",
+      "type": "object",
+      "properties": {
+        "privileged": {
+          "type": "boolean"
+        },
+        "runAsNonRoot": {
+          "type": "boolean"
+        },
+        "runAsUser": {
+          "type": "number"
+        },
+        "runAsGroup": {
+          "type": "number"
+        },
+        "fsGroup": {
+          "type": "number"
+        },
+        "seccompProfile": {
+          "$ref": "#/definitions/step_backend_kubernetes_secprofile"
+        },
+        "apparmorProfile": {
+          "$ref": "#/definitions/step_backend_kubernetes_secprofile"
+        }
+      }
+    },
+    "step_backend_kubernetes_secprofile": {
+      "description": "Pods / containers security profile",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "localhostProfile": {
+          "type": "string"
+        }
+      }
+    },
+    "step_kubernetes_resources_object": {
+      "description": "A list of kubernetes resource mappings",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "step_backend_kubernetes_service_account": {
+      "description": "serviceAccountName to be use by job",
+      "type": "object",
+      "properties": {
+        "requests": {
+          "$ref": "#/definitions/step_kubernetes_service_account_object"
+        },
+        "limits": {
+          "$ref": "#/definitions/step_kubernetes_service_account_object"
+        }
+      }
+    },
+    "step_kubernetes_service_account_object": {
+      "description": "A list of kubernetes resource mappings",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "step_kubernetes_secret": {
+      "description": "A reference to a native Kubernetes secret",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "The name of the secret. Can be used if using the array style secrets list.",
+          "type": "string"
+        },
+        "key": {
+          "description": "The key of the secret to select from.",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/definitions/step_kubernetes_secret_target"
+        }
+      }
+    },
+    "step_kubernetes_secret_target": {
+      "description": "A target which a native Kubernetes secret maps to.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "env": {
+              "description": "The name of the environment variable which secret maps to.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "file": {
+              "description": "The filename (path) which secret maps to.",
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "kubernetes_toleration": {
+      "description": "A Kubernetes toleration",
+      "type": "object",
+      "properties": {
+        "key": {
+          "description": "The taint key that the toleration applies to. Empty means match all taint keys.",
+          "type": "string"
+        },
+        "operator": {
+          "description": "Represents a key's relationship to the value. Valid operators are Exists and Equal.",
+          "type": "string",
+          "enum": ["Exists", "Equal"]
+        },
+        "value": {
+          "description": "The taint value the toleration matches to. If the operator is Exists, the value should be empty.",
+          "type": "string"
+        },
+        "effect": {
+          "description": "Effect indicates the taint effect to match.",
+          "type": "string",
+          "enum": ["NoSchedule", "PreferNoSchedule", "NoExecute"]
+        },
+        "tolerationSeconds": {
+          "description": "TolerationSeconds represents the period of time the toleration tolerates the taint.",
+          "type": "integer"
+        }
+      }
+    },
+    "services": {
+      "description": "",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/service"
+          },
+          "minProperties": 1
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/service"
+          },
+          "minLength": 1
+        }
+      ]
+    },
+    "service": {
+      "description": "",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "required": ["image"],
+      "properties": {
+        "name": {
+          "description": "The name of the service. Can be used if using the array style services list",
+          "type": "string"
+        },
+        "image": {
+          "$ref": "#/definitions/step_image"
+        },
+        "privileged": {
+          "$ref": "#/definitions/step_privileged"
+        },
+        "pull": {
+          "$ref": "#/definitions/step_pull"
+        },
+        "commands": {
+          "$ref": "#/definitions/step_commands"
+        },
+        "environment": {
+          "$ref": "#/definitions/step_environment"
+        },
+        "directory": {
+          "$ref": "#/definitions/step_directory"
+        },
+        "settings": {
+          "$ref": "#/definitions/step_settings"
+        },
+        "when": {
+          "$ref": "#/definitions/step_when"
+        },
+        "volumes": {
+          "$ref": "#/definitions/step_volumes"
+        },
+        "temp_volumes": {
+          "$ref": "#/definitions/step_temp_volumes"
+        },
+        "tmpfs": {
+          "$ref": "#/definitions/step_tmpfs"
+        },
+        "backend_options": {
+          "$ref": "#/definitions/step_backend_options"
+        },
+        "ports": {
+          "description": "expose ports to which other steps can connect to",
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "minLength": 1
+        },
+        "dns": {
+          "description": "Change DNS server for service. Only allowed if 'Trusted Network' option is enabled in repo settings by an admin",
+          "$ref": "#/definitions/string_or_string_slice"
+        },
+        "dns_search": {
+          "description": "Change DNS lookup domain for service. Only allowed if 'Trusted Network' option is enabled in repo settings by an admin",
+          "$ref": "#/definitions/string_or_string_slice"
+        },
+        "network_mode": {
+          "description": "Set the network mode for the service container (e.g. 'host', 'bridge'). Only allowed if 'Trusted Network' option is enabled in repo settings by an admin.",
+          "type": "string"
+        },
+        "extra_hosts": {
+          "description": "Add hostname mappings to the service container. Only allowed if 'Trusted Network' option is enabled in repo settings by an admin.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minLength": 1
+        },
+        "devices": {
+          "description": "Expose host devices to the service container. Only allowed if 'Trusted Security' option is enabled in repo settings by an admin.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minLength": 1
+        }
+      }
+    },
+    "workspace": {
+      "description": "",
+      "type": "object",
+      "additionalProperties": true
+    },
+    "matrix": {
+      "description": "Matrix definition for matrix builds.",
+      "type": "object",
+      "properties": {
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "NAME": {
+                "type": "string",
+                "description": "Optional workflow name for this matrix permutation. Supports variable substitution. Case-insensitive."
+              }
+            }
+          }
+        }
+      }
+    },
+    "labels": {
+      "description": "Configures the labels used for the agent selection. A list value matches any of the given values.",
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": ["boolean", "string", "number"]
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

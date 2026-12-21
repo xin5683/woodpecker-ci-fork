@@ -1,0 +1,104 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["local>crowci/renovate-config"],
+  "baseBranchPatterns": ["$default"],
+  "automergeType": "pr",
+  "timezone": "Europe/Berlin",
+  "automergeSchedule": ["* 22-23,0-5 * * *"],
+  "schedule": ["every 2 weeks on monday"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/shared/constant/constant.go/"],
+      "matchStrings": [
+        "datasource=(?<datasource>.*?) depName=(?<depName>.*?)( registryUrl=(?<registryUrl>.*?))?( versioning=(?<versioning>.*?))?( extractVersion=(?<extractVersion>.*?))?\\s*\\n\\s*\\S+\\s*=\\s*\"[^:]+:(?<currentValue>[^\"]+)\""
+      ],
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}"
+    },
+    {
+      "description": "Justfile tool version variables with # renovate: comments",
+      "customType": "regex",
+      "managerFilePatterns": ["/Justfile/"],
+      "matchStrings": [
+        "datasource=(?<datasource>.*?) depName=(?<depName>.*?)( versioning=(?<versioning>.*?))?( extractVersion=(?<extractVersion>.*?))?\\s*\\n\\S+\\s*:=\\s*\"(?<currentValue>[^\"]+)\""
+      ],
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}"
+    },
+    {
+      "description": "go install version pins in CI yaml files",
+      "customType": "regex",
+      "managerFilePatterns": ["/\\.crow/.+\\.yaml$/"],
+      "matchStrings": ["go install (?<depName>[^@]+)@(?<currentValue>v[^\\s]+)"],
+      "datasourceTemplate": "go"
+    },
+    {
+      "description": "Tool versions with # renovate: datasource comments in CI yaml files",
+      "customType": "regex",
+      "managerFilePatterns": ["/\\.crow/.+\\.yaml$/"],
+      "matchStrings": ["datasource=(?<datasource>.*?) depName=(?<depName>.*?)\\s*\\n.*?(?<currentValue>v\\d[^\\s]+)"],
+      "versioningTemplate": "semver"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "v4.5.x branch: only patch/security updates",
+      "matchBaseBranches": ["v4.5.x"],
+      "matchUpdateTypes": ["minor", "major"],
+      "enabled": false
+    },
+    {
+      "description": "gin-swagger 1.x is not compatible with swaggo/files 2.x, see https://github.com/swaggo/gin-swagger/issues/264",
+      "matchPackageNames": ["github.com/swaggo/files"],
+      "allowedVersions": "<2.0.0"
+    },
+    {
+      "description": "runtime-spec v1.3.0 changed LinuxPids.Limit from int64 to *int64, which breaks podman v5 (<=v5.8.2) and runtime-tools (<=v0.9.0). Revisit once both ship releases supporting v1.3.0.",
+      "matchPackageNames": ["github.com/opencontainers/runtime-spec"],
+      "allowedVersions": "<1.3.0"
+    },
+    {
+      "description": "typescript 7.x is the native (Go/tsgo) compiler and drops the JS API the frontend toolchain relies on: vue-tsc still requires typescript/lib/tsc and typescript-eslint pins its peer to <6.1.0. Revisit once vue-tsc and typescript-eslint ship native TypeScript support.",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7.0.0"
+    },
+    {
+      "description": "These are pinned via `overrides` in docs/ and web/ package.json to keep bun lockfile generation deterministic. bun hoists a package non-deterministically when one consumer pins an exact version and another accepts a range spanning it, which made lockFileMaintenance flip-flop and open a new PR every run. Each pin is the lowest version all consumers accept, so a single copy is hoisted. Do not let Renovate bump them: internmap 2.x violates d3-sankey/d3-array's ^1.0.0, and enhanced-resolve >5.21.6 violates @tailwindcss/node's exact pin. Revisit once bun generates deterministic lockfiles.",
+      "matchManagers": ["bun", "npm"],
+      "matchDepNames": ["internmap", "enhanced-resolve", "@emnapi/core", "@emnapi/runtime"],
+      "enabled": false
+    },
+    {
+      "groupName": "golang-lang",
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": ["/^golang$/", "/xgo/"]
+    },
+    {
+      "groupName": "golang-packages",
+      "matchManagers": ["gomod"],
+      "matchUpdateTypes": ["minor", "patch"]
+    },
+    {
+      "description": "Bundle every non-major node dependency (web/ and docs/) into a single PR per run so single-package bumps don't each open their own PR.",
+      "groupName": "node deps non-major",
+      "matchManagers": ["bun", "npm"],
+      "matchUpdateTypes": ["minor", "patch"]
+    },
+    {
+      "description": "Bundle every major node dependency into a single PR so major bumps are reviewed together instead of one PR each.",
+      "groupName": "node deps major",
+      "matchManagers": ["bun", "npm"],
+      "matchUpdateTypes": ["major"]
+    },
+    {
+      "description": "Keep the prettier package in web/ and docs/ in the same PR as its pre-commit mirror. This must come after the node deps groups above, which would otherwise pull prettier away from the shared preset's prettier group.",
+      "groupName": "prettier",
+      "matchPackageNames": ["prettier", "rbubley/mirrors-prettier"]
+    },
+    {
+      "description": "Extract version from xgo container tags",
+      "matchDatasources": ["docker"],
+      "versioning": "regex:^go-(?<major>\\d+)\\.(?<minor>\\d+)\\.x$",
+      "matchPackageNames": ["/techknowlogick/xgo/"]
+    }
+  ]
+}

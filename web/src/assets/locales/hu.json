@@ -1,0 +1,56 @@
+{
+  "back": "Vissza",
+  "logout": "Kijelentkezés",
+  "search": "Keresés…",
+  "username": "Felhasználónév",
+  "unknown_error": "Ismeretlen hiba történt",
+  "password": "Jelszó",
+  "repo": {
+    "visibility": {
+      "public": {
+        "public": "Nyilvános"
+      },
+      "private": {
+        "private": "Privát",
+        "desc": "Csak te és a többi tulajdonos láthatjátok ezt a projektet a tárolóban."
+      },
+      "internal": {
+        "internal": "Belső"
+      }
+    },
+    "settings": {
+      "general": {
+        "timeout": {
+          "minutes": "percek"
+        },
+        "save": "Beállítások mentése",
+        "project": "Projekt beállítások"
+      },
+      "actions": {
+        "disable": {
+          "disable": "Tároló inaktiválása"
+        },
+        "delete": {
+          "delete": "Tároló törlése"
+        }
+      }
+    },
+    "pipeline": {
+      "loading": "Betöltés…"
+    }
+  },
+  "admin": {
+    "settings": {
+      "users": {
+        "save": "Felhasználó mentése",
+        "add": "Felhasználó hozzáadása",
+        "edit_user": "Felhasználó szerkesztése"
+      }
+    }
+  },
+  "cancel": "Mégse",
+  "login": "Bejelentkezés",
+  "internal_error": "Valamilyen belső hiba történt",
+  "info": "Információ",
+  "registration_closed": "A regisztráció zárva"
+}

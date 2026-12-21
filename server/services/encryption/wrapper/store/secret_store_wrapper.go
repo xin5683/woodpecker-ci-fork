@@ -1,0 +1,130 @@
+// Copyright 2023 Woodpecker Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package store
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+
+	"github.com/rs/zerolog/log"
+
+	"codefloe.com/crowci/crow/v7/server/model"
+	"codefloe.com/crowci/crow/v7/server/services/encryption/types"
+)
+
+type EncryptedSecretStore struct {
+	store      model.SecretStore
+	encryption types.EncryptionService
+}
+
+// Ensure wrapper match interface.
+var _ model.SecretStore = new(EncryptedSecretStore)
+
+func NewSecretStore(secretStore model.SecretStore) *EncryptedSecretStore {
+	wrapper := EncryptedSecretStore{secretStore, nil}
+	return &wrapper
+}
+
+func (wrapper *EncryptedSecretStore) SetEncryptionService(service types.EncryptionService) error {
+	if wrapper.encryption != nil {
+		return errors.New(errMessageInitSeveralTimes)
+	}
+	wrapper.encryption = service
+	return nil
+}
+
+func (wrapper *EncryptedSecretStore) EnableEncryption() error {
+	log.Info().Msg(logMessageEnablingSecretsEncryption)
+	secrets, err := wrapper.store.SecretListAll()
+	if err != nil {
+		return fmt.Errorf(errMessageTemplateFailedToEnable, err)
+	}
+	for _, secret := range secrets {
+		if err := wrapper.encrypt(secret); err != nil {
+			return err
+		}
+		if err := wrapper._save(secret); err != nil {
+			return err
+		}
+	}
+	log.Info().Msg(logMessageEnablingSecretsEncryptionSuccess)
+	return nil
+}
+
+func (wrapper *EncryptedSecretStore) MigrateEncryption(newEncryptionService types.EncryptionService) error {
+	log.Info().Msg(logMessageMigratingSecretsEncryption)
+	secrets, err := wrapper.store.SecretListAll()
+	if err != nil {
+		return fmt.Errorf(errMessageTemplateFailedToMigrate, err)
+	}
+	if err := wrapper.decryptList(secrets); err != nil {
+		return err
+	}
+	wrapper.encryption = newEncryptionService
+	for _, secret := range secrets {
+		if err := wrapper.encrypt(secret); err != nil {
+			return err
+		}
+		if err := wrapper._save(secret); err != nil {
+			return err
+		}
+	}
+	log.Info().Msg(logMessageMigratingSecretsEncryptionSuccess)
+	return nil
+}
+
+func (wrapper *EncryptedSecretStore) encrypt(secret *model.Secret) error {
+	encryptedValue, err := wrapper.encryption.Encrypt(secret.Value, strconv.Itoa(int(secret.ID)))
+	if err != nil {
+		return fmt.Errorf(errMessageTemplateFailedToEncryptSecret, secret.ID, err)
+	}
+	secret.Value = encryptedValue
+	return nil
+}
+
+func (wrapper *EncryptedSecretStore) decrypt(secret *model.Secret) error {
+	decryptedValue, err := wrapper.encryption.Decrypt(secret.Value, strconv.Itoa(int(secret.ID)))
+	if err != nil {
+		return fmt.Errorf(errMessageTemplateFailedToDecryptSecret, secret.ID, err)
+	}
+	secret.Value = decryptedValue
+	return nil
+}
+
+func (wrapper *EncryptedSecretStore) decryptList(secrets []*model.Secret) error {
+	for _, secret := range secrets {
+		err := wrapper.decrypt(secret)
+		if err != nil {
+			return fmt.Errorf(errMessageTemplateFailedToDecryptSecret, secret.ID, err)
+		}
+	}
+	return nil
+}
+
+// DecryptList decrypts a list of secrets. Used by CompositeEncryptedStore
+// for methods that aren't part of model.SecretStore (e.g., UserSecretList).
+func (wrapper *EncryptedSecretStore) DecryptList(secrets []*model.Secret) error {
+	return wrapper.decryptList(secrets)
+}
+
+func (wrapper *EncryptedSecretStore) _save(secret *model.Secret) error {
+	err := wrapper.store.SecretUpdate(secret)
+	if err != nil {
+		log.Err(err).Msg(errMessageTemplateStorageError)
+		return err
+	}
+	return nil
+}

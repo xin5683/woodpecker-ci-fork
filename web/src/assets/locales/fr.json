@@ -1,0 +1,593 @@
+{
+  "admin": {
+    "settings": {
+      "agents": {
+        "add": "Ajouter un agent",
+        "agents": "Agents",
+        "backend": {
+          "backend": "Backend",
+          "badge": "backend"
+        },
+        "capacity": {
+          "capacity": "Capacité",
+          "desc": "Le nombre maximum de pipelines exécutées en parallèle par cet agent."
+        },
+        "delete_agent": "Supprimer l'agent",
+        "delete_confirm": "Voulez vous vraiment supprimer cet agent ? Il ne pourra plus se connecter sur le serveur.",
+        "desc": "Agents enregistrés sur ce serveur.",
+        "edit_agent": "Éditer l'agent",
+        "id": "ID",
+        "name": {
+          "name": "Nom",
+          "placeholder": "Nom de l'agent"
+        },
+        "never": "Jamais",
+        "no_schedule": {
+          "name": "Désactiver l'agent",
+          "placeholder": "Bloquer l'assignation de nouvelles tâches sur l'agent"
+        },
+        "none": "Il n'y a pas d'agent pour le moment.",
+        "platform": {
+          "badge": "platforme",
+          "platform": "Platforme"
+        },
+        "save": "Enregistrer l'agent",
+        "show": "Afficher les agents",
+        "token": "Jeton"
+      },
+      "queue": {
+        "desc": "Tâches en attente d'exécution par des agents",
+        "pause": "Mettre en pause",
+        "paused": "La queue est en pause",
+        "queue": "Queue",
+        "resume": "Relancer",
+        "stats": {
+          "pending_count": "En attente",
+          "running_count": "En cours d'exécution",
+          "waiting_on_deps_count": "En attente de dépendances",
+          "worker_count": "Libre"
+        },
+        "tasks": "Tâches",
+        "waiting_for": "en attente de"
+      },
+      "repos": {
+        "desc": "Dépôts actifs ou anciennement actifs sur ce serveur.",
+        "none": "Il n'y a pas encore de dépôts.",
+        "repair": {
+          "repair": "Tout réparer"
+        },
+        "repos": "Dépôts",
+        "settings": "Réglages du dépôt",
+        "view": "Voir le dépôt"
+      },
+      "secrets": {
+        "desc": "Les secrets globaux sont transmis sous forme de variable d'environnement lors de l'exécution de toutes les étapes d'un pipeline.",
+        "warning": "Ces secrets seront disponibles pour tout les comptes."
+      },
+      "settings": "Réglages",
+      "users": {
+        "add": "Ajouter un compte utilisateur",
+        "admin": {
+          "admin": "Administrateur",
+          "placeholder": "Le compte utilisateur est un administrateur"
+        },
+        "avatar_url": "URL de l'avatar",
+        "edit_user": "Éditer le compte utilisateur",
+        "email": "Courriel",
+        "login": "Login",
+        "save": "Enregistrer le compte utilisateur"
+      },
+      "registries": {
+        "warning": "Ces codes d'accès au registre seront disponibles pour tout les utilisateurs.",
+        "desc": "Les codes d'accès aux registres globaux peuvent être ajouter pour utiliser les images privées sur tout les pipelines."
+      }
+    }
+  },
+  "api": "API",
+  "back": "Revenir en arrière",
+  "cancel": "Annuler",
+  "docs": "Docs",
+  "documentation_for": "Documentation sur \"{topic}\"",
+  "errors": {
+    "not_found": "Le serveur n'a pas pu trouver l'objet demandé"
+  },
+  "global_level_secret": "Secret global",
+  "info": "Information",
+  "login": "Connexion",
+  "logout": "Déconnexion",
+  "not_found": {
+    "back_home": "Retour à l'accueil",
+    "not_found": "Whoa 404, soit nous avons cassé quelque chose, soit vous avez fait une faute de frappe :-/",
+    "heading": "404"
+  },
+  "org": {
+    "settings": {
+      "secrets": {
+        "desc": "Les secrets d'organisation sont transmis sous forme de variable d'environnement à chaque étape d'un pipeline de tout les dépôts de l'organisation."
+      },
+      "registries": {
+        "desc": "Les codes d'accès aux registres de l'organisation peuvent être ajouté pour utiliser les images privées sur tout les pipelines de l'organisation."
+      }
+    }
+  },
+  "org_level_secret": "Secret d'organisation",
+  "password": "Mot de passe",
+  "pipeline_feed": "Fil du pipeline",
+  "repo": {
+    "activity": "Activité",
+    "add": "Ajouter un dépôt",
+    "deploy_pipeline": {
+      "title": "Déclenchement d'un événement de 'déploiement' pour le pipeline courant #{pipelineId}",
+      "trigger": "Déployer",
+      "variables": {
+        "desc": "Spécifiez les variables additionnelles que votre pipeline va utiliser. Les variables portant le même nom seront écrasées.",
+        "name": "Nom de la variable",
+        "title": "Variables additionnelles du pipeline",
+        "value": "Valeur de la variable",
+        "delete": "Supprimer la variable"
+      },
+      "enter_target": {
+        "title": "Environnement cible pour le déploiement",
+        "desc": "(Requis) Environnement cible tel que \"production\". Les workflows peuvent filtrer en ajoutant \"environnement : production\" à leur bloc \"quand\"."
+      },
+      "enter_task": {
+        "desc": "(Optionnel) Tâche de déploiement comme \"déploiement-app\". Les workflows peuvent filtrer en ajoutant \"tâche : déploiement-app\" à leur bloc \"quand\".",
+        "title": "Tâche de déploiement"
+      }
+    },
+    "enable": {
+      "enable": "Activer",
+      "enabled": "Déjà activé",
+      "import": {
+        "preview": {
+          "from_repo": "Depuis le dépôt sélectionné :",
+          "from_org": "Depuis l'organisation contenant {name} ({forge}) :",
+          "title": "Aperçu de l'importation"
+        },
+        "title": "Importer depuis un autre dépôt",
+        "select_source": "Sélectionner le dépôt source",
+        "no_importable_repos": "Aucun autre dépôt disponible pour l'importation",
+        "migrate": "Migrer",
+        "source_placeholder": "Choisir un dépôt à importer depuis",
+        "desc": "Copiez des paramètres, des secrets, et plus encore depuis un dépôt existant."
+      },
+      "notify_text_error_multiple": "Échec d'activation de {count} dépôts",
+      "notify_text_error": "Échec de l'activation du dépôt",
+      "filter": {
+        "enabled": "Activé",
+        "all_forges": "Toutes les forges",
+        "all": "Tout",
+        "all_owners": "Tous les propriétaires",
+        "not_enabled": "Non activé"
+      },
+      "selected_count": "{count} sélectionné",
+      "forge_connection_issue": "Certaines connexions aux forges nécessitent votre attention",
+      "forge_connection_issue_desc": "Certaines de vos forges liées ont des tokens expirés ou en cours d'expiration. Les dépôts de ces forges peuvent ne pas s'afficher tant que vous ne vous reconnectez pas.",
+      "enable_selected": "Activer {count} sélectionné",
+      "total_repos": "{total} dépôts ({not_enabled} non activé)",
+      "notify_text_enabled": "Dépôt activé",
+      "notify_text_enabled_multiple": "{count} dépôts activés",
+      "migration_info": "Migration des données de l'organisation",
+      "select_all": "Sélectionner tout ({count})",
+      "clear_selection": "Effacer la sélection"
+    },
+    "manual_pipeline": {
+      "select_branch": "Sélectionner une branche",
+      "title": "Déclencher manuellement une exécution de pipeline",
+      "trigger": "Exécuter un pipeline",
+      "variables": {
+        "desc": "Ajoutez des variables pour le lancement du pipeline. Les variables existantes seront écrasés.",
+        "name": "Nom de la variable",
+        "title": "Variables de pipeline supplémentaire",
+        "value": "Valeur de la variable",
+        "delete": "Supprimer la variable"
+      },
+      "no_workflows": "Aucun workflow avec un déclencheur manuel trouvé",
+      "select_all": "Sélectionner tout",
+      "desc": "Sélectionnez les workflows à exécuter. Seuls les workflows avec le déclencher d'évènement \"manuel\" sont affichés.",
+      "fetch_workflows_failed": "Échec de la récupération des workflows.",
+      "steps_filtered_out": "Le pipeline n'a pas été créé car toutes les étapes ont été filtrées par des conditions \"quand\".",
+      "default_branch_suffix": "(par défaut)",
+      "depends_on": "dépend de {count} | dépend de {count}",
+      "quick_start": "Exécuter ce workflow",
+      "when_condition_help": "Découvrez l'exécution conditionnelle",
+      "fetch_branches_failed": "Échec de la récupération des branches."
+    },
+    "open_in_forge": "Ouvrir le dépôt dans la forge",
+    "pipeline": {
+      "actions": {
+        "cancel": "Annuler",
+        "canceled": "Cette étape a été annulée.",
+        "deploy": "Déployer",
+        "log_auto_scroll": "Automatiquement défiler vers le bas",
+        "log_auto_scroll_off": "Désactiver le défilement automatique",
+        "log_download": "Télécharger",
+        "restart": "Redémarrer",
+        "log_delete": "Supprimer"
+      },
+      "config": "Configuration",
+      "errors": "Erreurs ({count})",
+      "event": {
+        "cron": "Tâche périodique",
+        "deploy": "Déploiement",
+        "manual": "Manuel",
+        "pr": "Pull Request",
+        "push": "Push",
+        "tag": "Tag",
+        "release": "Release",
+        "pr_closed": "Pull Request fermée",
+        "pr_merged": "Pull Request fusionnée",
+        "pr_edited": "Pull Request modifiée"
+      },
+      "exit_code": "Code de retour {exitCode}",
+      "files": "Fichiers changés ({files})",
+      "loading": "Chargement…",
+      "log_download_error": "Il y a eu une erreur lors du téléchargement du fichier de journal",
+      "no_pipeline_steps": "Aucune étape disponible !",
+      "no_pipelines": "Aucun pipeline n'a démarré pour le moment.",
+      "pipeline": "Pipeline #{pipelineId}",
+      "protected": {
+        "awaits": "Ce pipeline attend d'être approuvé par un mainteneur !",
+        "decline": "Refuser",
+        "declined": "Le pipeline a été refusé !"
+      },
+      "show_errors": "Afficher les erreurs",
+      "status": {
+        "blocked": "bloqué",
+        "declined": "refusé",
+        "error": "en erreur",
+        "failure": "échoué",
+        "killed": "tué",
+        "pending": "en attente",
+        "running": "en cours",
+        "skipped": "sauté",
+        "started": "démarré",
+        "status": "État : {status}",
+        "success": "réussi"
+      },
+      "step_not_started": "L'étape n'a pas démarré encore.",
+      "tasks": "Tâches",
+      "warnings": "Avertissements ({count})",
+      "we_got_some_errors": "Oh non, une erreur s'est produite !",
+      "log_delete_error": "Il y a eu une erreur lors de la suppression des logs",
+      "log_delete_confirm": "Voulez vous vraiment supprimer les logs de cette étape ?",
+      "no_logs": "Aucun logs",
+      "duration": "Durée du pipeline",
+      "created": "Crée : {created}",
+      "previous_step": "Étape précédente",
+      "next_step": "Étape suivante",
+      "metadata": {
+        "pipeline_info": "Information sur la pipeline"
+      },
+      "previous_step_short": "Préc.",
+      "duration_label": "Durée :"
+    },
+    "settings": {
+      "actions": {
+        "actions": "Actions",
+        "delete": {
+          "delete": "Supprimer le dépôt"
+        },
+        "disable": {
+          "disable": "Désactiver le dépôt"
+        },
+        "enable": {
+          "enable": "Activer le dépôt"
+        },
+        "repair": {
+          "repair": "Réparer un dépôt"
+        }
+      },
+      "badge": {
+        "badge": "Badge",
+        "branch": "Branche",
+        "type": "Syntaxe",
+        "type_html": "HTML",
+        "type_markdown": "Markdown",
+        "type_url": "URL"
+      },
+      "crons": {
+        "add": "Ajouter une tâche planifiée",
+        "branch": {
+          "placeholder": "Branche (utilise la branche par défaut si non renseigné)",
+          "title": "Branche"
+        },
+        "crons": "Tâches planifiées",
+        "delete": "Supprimer la tâche planifiée",
+        "desc": "Les tâches planifiées peuvent déclencher des pipelines à intervalles réguliers.",
+        "edit": "Modifier la tâche planifiée",
+        "name": {
+          "name": "Nom",
+          "placeholder": "Nom de la tâche périodique"
+        },
+        "next_exec": "Prochaine exécution",
+        "none": "Il n'y a pas de tâche planifié pour le moment.",
+        "not_executed_yet": "Non exécuté pour le moment",
+        "run": "Lancer immédiatement",
+        "save": "Enregistrer la tâche planifiée",
+        "schedule": {
+          "placeholder": "Horaire",
+          "title": "Horaire (basé sur UTC)"
+        },
+        "show": "Afficher les tâches planifiées"
+      },
+      "general": {
+        "allow_pr": {
+          "allow": "Autoriser les demandes de fusions",
+          "desc": "Permettre aux pipelines de se déclencher sur les pull requests."
+        },
+        "cancel_prev": {
+          "cancel": "Annuler les pipelines précédents",
+          "desc": "Activer pour forcer l'annulation des pipelines en cours et en attente pour le même contexte et le même événement avant de démarrer un nouveau pipeline déclenché par un événement."
+        },
+        "general": "Général",
+        "netrc_only_trusted": {
+          "desc": "Les plugins listés ici auront accès aux identifiants netrc qui peuvent être utiliser pour cloner des dépôts depuis la forge, ou pour pousser vers celle-ci.",
+          "netrc_only_trusted": "Plugins de clonage personnalisés de confiance"
+        },
+        "pipeline_path": {
+          "default": "Par défaut : .crow/*.{'{yaml,yml}'} -> .woodpecker.yaml -> .woodpecker.yml",
+          "desc": "Le chemin vers votre configuration de pipeline (par example {0}). Les dossiers doivent finir par {1}.",
+          "desc_path_example": "mon/chemin/",
+          "path": "Chemin vers le pipeline"
+        },
+        "project": "Paramètres du projet",
+        "save": "Enregistrer les paramètres",
+        "timeout": {
+          "minutes": "minutes",
+          "timeout": "Délai d'inactivité"
+        },
+        "trusted": {
+          "trusted": "Vérifié",
+          "network": {
+            "network": "Réseau"
+          },
+          "volumes": {
+            "volumes": "Volumes"
+          },
+          "security": {
+            "security": "Sécurité"
+          }
+        },
+        "allow_deploy": {
+          "allow": "Autoriser les événements de 'déploiement'.",
+          "desc": "Permettre les déploiements depuis les pipelines ayant réussis. À utiliser que si vous avez confiance dans les utilisateurs ayant un accès en écriture."
+        }
+      },
+      "settings": "Paramètres"
+    },
+    "user_none": "Cet(te) organisation / utilisateur n'a pas encore de projets.",
+    "visibility": {
+      "visibility": "Visibilité du projet",
+      "public": {
+        "public": "Publique",
+        "desc": "Tout le monde peut voir le projet sans être connecté."
+      },
+      "private": {
+        "private": "Privé",
+        "desc": "Seul vous et les propriétaires de ce dépôt peuvent le voir."
+      },
+      "internal": {
+        "internal": "Interne",
+        "desc": "Seuls les comptes identifiés sur cet instance de Crow peuvent voir ce projet."
+      }
+    },
+    "notify_text_not_allowed": "Autorisations manquantes. Vous n'êtes pas connecté(e), votre token d'accès a expiré ou vous n'avez pas accès au référentiel.",
+    "unpin": "Détacher le dépôt",
+    "disable": "Désactiver le dépôt",
+    "add_desc": "Activez un dépôt depuis votre forge pour commencer à créer des pipelines.",
+    "pin": "Épingler le dépôt"
+  },
+  "running_version": "Vous utilisez Crow {0}",
+  "search": "Rechercher…",
+  "time": {
+    "not_started": "pas encore démarré",
+    "just_now": "il y a peu de temps",
+    "minutes_ago": "il y a {count} minute(s)",
+    "hours_ago": "il y a {count} heure(s)",
+    "days_ago": "il y a {count} jour(s)"
+  },
+  "unknown_error": "Une erreur inconnue est survenue",
+  "update_crow": "Merci de mettre à jour votre instance Crow vers la version {0}",
+  "user": {
+    "settings": {
+      "general": {
+        "general": "Général",
+        "language": "Langue",
+        "theme": {
+          "auto": "Automatique",
+          "dark": "Sombre",
+          "light": "Clair"
+        }
+      },
+      "settings": "Paramètres du compte utilisateur",
+      "cli_and_api": {
+        "desc": "Jeton d'Accès Personnel, ligne de command et usage de l'API",
+        "token": "Jeton d'Accès Personnel",
+        "api_usage": "Exemple d'utilisation de l'API",
+        "download_cli": "Télécharger l'interface en ligne de commande",
+        "reset_token": "Réinitialiser le jeton\"",
+        "cli_and_api": "Ligne de commande et API",
+        "cli_usage": "Exemple d'utilisation de la ligne de commande",
+        "swagger_ui": "Interface Swagger"
+      }
+    }
+  },
+  "username": "Nom d'utilisateur",
+  "secrets": {
+    "secrets": "Secrets",
+    "desc": "Les secrets peuvent être transmis aux différentes étapes de la pipeline en tant que variables d'environnement.",
+    "none": "Il n'y a pas encore de secrets.",
+    "add": "Ajouter un secret",
+    "save": "Sauvegarder le secret",
+    "show": "Afficher les secrets",
+    "name": "Nom",
+    "value": "Valeur",
+    "events": {
+      "events": "Disponible lors des événements suivants",
+      "warning": "Exposer des secrets aux pull requests peut permettre à des acteurs malveillants de les récupérer ou de les voler via une pull request frauduleuse."
+    },
+    "edit": "Modifier le secret",
+    "delete": "Supprimer le secret",
+    "delete_confirm": "Voulez vous vraiment supprimer ce secret ?",
+    "plugins": {
+      "images": "Disponible pour les plugins suivants",
+      "add_image": "Saisir le nom de l'image",
+      "desc": "Laisser vide pour autoriser n'importe quel plugin ou image (les restrictions s'appliquent uniquement aux plugins)."
+    },
+    "scope": {
+      "repositories": "Dépôts",
+      "search_target": "Rechercher dans les organisations ou dépôts...",
+      "organizations": "Organisations",
+      "select_target": "Organisation / Dépôt"
+    },
+    "delete_confirm_title": "Supprimer le secret",
+    "last_edited": "Dernière modification",
+    "notify_text_created": "Secret créé",
+    "notify_text_saved": "Secret enregistré",
+    "validation": {
+      "name_required": "Le nom du secret est obligatoire",
+      "events_required": "Au moins un événement doit être sélectionné"
+    },
+    "show_value": "Afficher la valeur abrégée",
+    "notify_text_deleted": "Secret supprimé",
+    "edit_description": "Mettre à jour la configuration du secret."
+  },
+  "internal_error": "Une erreur interne est survenue",
+  "access_denied": "Vous n'êtes pas autorisé à accéder à cette instance",
+  "oauth_error": "Erreur lors de l'authentification auprès du fournisseur OAuth",
+  "registration_closed": "Les inscriptions sont fermés",
+  "settings": "Réglages",
+  "registries": {
+    "registries": "Registres",
+    "delete_confirm": "Voulez vous vraiment supprimer ce registre ?",
+    "desc": "Les codes d'accès aux registres peuvent être ajouté pour utiliser des images privées sur les pipelines.",
+    "credentials": "Codes d'accès aux registres",
+    "edit": "Éditer le registre",
+    "delete": "Supprimer le registre",
+    "add": "Ajouter un registre",
+    "view": "Voir le registre",
+    "save": "Enregistrer le registre",
+    "show": "Afficher les registres",
+    "address": {
+      "address": "Adresse",
+      "desc": "Adresse du registre (e.g. docker.io)"
+    },
+    "none": "Il n'y a pas de code d'accès aux registres."
+  },
+  "invalid_state": "L'état OAuth est invalide",
+  "welcome_to_crow": "Bienvenue sur Crow CI",
+  "login_oauth_message": "Connectez-vous en toute sécurité avec votre fournisseur OAuth.",
+  "access_tokens": {
+    "create": "Créer un Token",
+    "create_description": "Créer un nouveau Token d'API avec des permissions spécifiques.",
+    "deselect_all": "Tout désélectionner",
+    "expiration_30d": "30 jours",
+    "created_description": "Votre Token a été créé avec succès. Copiez le maintenant - vous ne pourrez plus le voir par la suite.",
+    "scopes_description": "Sélectionnez les permissions que ce token doit avoir.",
+    "expiration_placeholder": "Sélectionnez la date d'expiration",
+    "expiring_soon": "Arrive bientôt à expiration",
+    "edit": "Modifier le token",
+    "delete_bulk_confirm": "Êtes-vous sûr de vouloir supprimer {count} token ? Cette action est irréversible. | Êtes-vous sûr de vouloir supprimer {count} tokens ? Cette action est irréversible.",
+    "admin_scopes": "Permissions administrateur",
+    "expiration": "Expiration",
+    "expiration_never": "Jamais",
+    "last_used": "Dernière utilisation",
+    "edit_description": "Modifiez le nom ou les permissions du token.",
+    "delete_confirm": "Êtes-vous sûr de vouloir supprimer le token \"{name}\" ? Cette action est irréversible.",
+    "expiration_1y": "1 an",
+    "notify_created": "Token d'API créé avec succès.",
+    "expires": "Expire",
+    "empty_description": "Créez un token pour accéder à l'API par programmation.",
+    "created_title": "Token créé",
+    "copy_warning": "Assurez-vous de copier votre token maintenant. Vous ne pourrez plus le voir par la suite !",
+    "your_token": "Votre Token",
+    "name": "Nom",
+    "name_placeholder": "Mon API Token",
+    "select_all": "Tout sélectionner",
+    "scopes": "Permissions",
+    "user_scopes": "Permissions utilisateur",
+    "created": "Créé",
+    "never_used": "Jamais utilisé",
+    "no_expiration": "Pas d'expiration",
+    "expired": "Expiré",
+    "delete": "Supprimer le token",
+    "unnamed": "Token sans nom",
+    "empty": "Aucun API token",
+    "delete_confirm_title": "Supprimer le token",
+    "notify_deleted": "Token d'API supprimé avec succès.",
+    "notify_bulk_deleted": "{count} token d'API supprimé avec succès. | {count} tokens d'API supprimés avec succès.",
+    "notify_updated": "Le token d'API a été mis à jour avec succès.",
+    "expiration_60d": "60 jours",
+    "expiration_90d": "90 jours"
+  },
+  "edit": "Modifier",
+  "command_palette": {
+    "go_to": "Aller à",
+    "search_placeholder": "Saisissez une commande ou effectuez une recherche...",
+    "actions": "Actions",
+    "title": "Palette de commandes",
+    "no_results": "Aucune commande trouvée.",
+    "toggle_theme": "Changer le thème"
+  },
+  "clear_filters": "Effacer les filtres",
+  "close": "Fermer",
+  "delete": "Supprimer",
+  "keyboard_shortcuts": {
+    "show_shortcuts": "Afficher les raccourcis clavier",
+    "description": "Référence rapide de tous les raccourcis clavier disponibles.",
+    "title": "Raccourcis clavier",
+    "general": "Général",
+    "navigation": "Navigation"
+  },
+  "repositories": {
+    "pinned": {
+      "desc": "Accès rapide à vos dépôts épinglés",
+      "title": "Épinglés"
+    },
+    "title": "Dépôts",
+    "sort": {
+      "alphabetical": "Alphabétique",
+      "last_pipeline": "Dernière création de pipeline",
+      "status": "Statut"
+    },
+    "pin_limit_reached": "Au maximum 4 dépôts peuvent être épinglés",
+    "filter": {
+      "show_all": "Afficher uniquement les dépôts accessibles"
+    },
+    "no_public": "Aucun dépôt public disponible"
+  },
+  "loading": "Chargement…",
+  "no_repos": "Aucun dépôt trouvé",
+  "nav_general": "Général",
+  "pagination": {
+    "previous": "Précédent",
+    "next": "Suivant",
+    "last": "Aller à la dernière page"
+  },
+  "scope_type": "Portée",
+  "owner": "Propriétaire",
+  "selected": "sélectionné",
+  "actions": "Actions",
+  "columns": "Colonnes",
+  "done": "Fait",
+  "navbar": {
+    "forge_auth_expired": "Les connexions à la forge nécessitent une attention",
+    "forge_auth_expired_tooltip": "{count} connexion(s) à la forge expirée(s)",
+    "forge_auth_view_all": "Voir toutes les connexions"
+  },
+  "copied": "Copié !",
+  "forge": "Forge",
+  "sort": "Trier",
+  "clear": "Effacer",
+  "notify_title_success": "Succès",
+  "save": "Sauvegarder",
+  "copy": "Copie",
+  "saving": "Enregistrement en cours...",
+  "nav_ci_cd": "CI / CD",
+  "nav_credentials": "Identifiants",
+  "filter": "Filtrer",
+  "name": "Nom",
+  "notify_title_error": "Erreur",
+  "download": "Télécharger"
+}

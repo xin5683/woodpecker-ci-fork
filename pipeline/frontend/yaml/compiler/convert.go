@@ -1,0 +1,309 @@
+// Copyright 2023 Woodpecker Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package compiler
+
+import (
+	"fmt"
+	"maps"
+	"path"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/oklog/ulid/v2"
+
+	backend_types "codefloe.com/crowci/crow/v7/pipeline/backend/types"
+	pipeline_errors "codefloe.com/crowci/crow/v7/pipeline/errors"
+	"codefloe.com/crowci/crow/v7/pipeline/frontend/metadata"
+	"codefloe.com/crowci/crow/v7/pipeline/frontend/yaml/compiler/settings"
+	yaml_types "codefloe.com/crowci/crow/v7/pipeline/frontend/yaml/types"
+	"codefloe.com/crowci/crow/v7/pipeline/frontend/yaml/utils"
+)
+
+const (
+	// The pluginWorkspaceBase should not be changed, only if you are sure what you do.
+	pluginWorkspaceBase = "/crow"
+	// DefaultWorkspaceBase is set if not altered by the user.
+	DefaultWorkspaceBase = pluginWorkspaceBase
+)
+
+var tempVolumeNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
+
+// maxTempVolumes caps the number of distinct temp volumes a single workflow may
+// declare. Temp volumes can be created by untrusted pipelines without the
+// `volumes` privilege, so this limit guards against disk exhaustion through
+// excessive volume creation.
+const maxTempVolumes = 10
+
+func (c *Compiler) createProcess(container *yaml_types.Container, workflow *yaml_types.Workflow, stepType backend_types.StepType) (*backend_types.Step, error) {
+	var (
+		uuid = ulid.Make()
+
+		detached   bool
+		workingDir string
+
+		privileged  = container.Privileged
+		networkMode = container.NetworkMode
+	)
+
+	workspaceBase := c.workspaceBase
+	if container.IsPlugin() {
+		// plugins have a predefined workspace base to not tamper with entrypoint executables
+		workspaceBase = pluginWorkspaceBase
+	}
+	workspaceVolume := fmt.Sprintf("%s_default:%s", c.prefix, workspaceBase)
+
+	networks := []backend_types.Conn{
+		{
+			Name:    fmt.Sprintf("%s_default", c.prefix),
+			Aliases: []string{container.Name},
+		},
+	}
+	for _, network := range c.networks {
+		networks = append(networks, backend_types.Conn{
+			Name: network,
+		})
+	}
+
+	extraHosts := make([]backend_types.HostAlias, len(container.ExtraHosts))
+	for i, extraHost := range container.ExtraHosts {
+		name, ip, ok := strings.Cut(extraHost, ":")
+		if !ok {
+			return nil, &ErrExtraHostFormat{host: extraHost}
+		}
+		extraHosts[i].Name = name
+		extraHosts[i].IP = ip
+	}
+
+	var volumes []string
+	if !c.local {
+		volumes = append(volumes, workspaceVolume)
+	}
+	volumes = append(volumes, c.volumes...)
+	for _, volume := range container.Volumes.Volumes {
+		volumes = append(volumes, volume.String())
+	}
+	for _, volume := range container.TempVolumes.Volumes {
+		mount, err := c.tempVolumeMount(volume)
+		if err != nil {
+			return nil, pipeline_errors.NewCompilerError(err, c.file, container.Name)
+		}
+		volumes = append(volumes, mount)
+	}
+
+	// append default environment variables
+	environment := map[string]string{}
+	maps.Copy(environment, c.env)
+
+	environment["CI_WORKSPACE"] = path.Join(workspaceBase, c.workspacePath)
+
+	if stepType == backend_types.StepTypeService || container.Detached {
+		detached = true
+	}
+
+	workingDir = c.stepWorkingDir(container)
+
+	getSecretValue := func(name string) (string, error) {
+		name = strings.ToLower(name)
+		secret, ok := c.secrets[name]
+		if !ok {
+			return "", fmt.Errorf("secret %q not found", name)
+		}
+
+		event := c.metadata.Curr.Event
+		err := secret.Available(event, container)
+		if err != nil {
+			return "", err
+		}
+
+		return secret.Value, nil
+	}
+
+	secretMapping := map[string]string{}
+
+	// Values taken from outputs of other steps are only known when the step
+	// starts, so the agent sets them then.
+	stepSettings, settingRefs, err := settings.StepOutputRefs(container.Settings, "PLUGIN_", true)
+	if err != nil {
+		return nil, pipeline_errors.NewCompilerError(err, c.file, container.Name)
+	}
+	stepEnvironment, environmentRefs, err := settings.StepOutputRefs(container.Environment, "", false)
+	if err != nil {
+		return nil, pipeline_errors.NewCompilerError(err, c.file, container.Name)
+	}
+	outputRefs := settingRefs
+	if outputRefs == nil {
+		outputRefs = environmentRefs
+	} else {
+		for env := range environmentRefs {
+			if _, ok := outputRefs[env]; ok {
+				return nil, pipeline_errors.NewCompilerError(fmt.Errorf("%s takes its value from `%s` twice", env, settings.FromStepKey), c.file, container.Name)
+			}
+		}
+		maps.Copy(outputRefs, environmentRefs)
+	}
+	if len(outputRefs) > 0 && stepType != backend_types.StepTypeCommands && stepType != backend_types.StepTypePlugin {
+		return nil, pipeline_errors.NewCompilerError(fmt.Errorf("only steps can use `%s`", settings.FromStepKey), c.file, container.Name)
+	}
+
+	if err := settings.ParamsToEnv(stepSettings, environment, "PLUGIN_", true, getSecretValue, secretMapping); err != nil {
+		return nil, pipeline_errors.NewCompilerError(err, c.file, container.Name)
+	}
+
+	if err := settings.ParamsToEnv(stepEnvironment, environment, "", false, getSecretValue, secretMapping); err != nil {
+		return nil, pipeline_errors.NewCompilerError(err, c.file, container.Name)
+	}
+
+	// Another setting or variable that ends up with the same name, such as
+	// `a-b` next to `a_b`, would be overwritten by the output when the step
+	// starts, or on Kubernetes win over it when it is a secret.
+	for env := range outputRefs {
+		if _, ok := secretMapping[env]; ok {
+			return nil, pipeline_errors.NewCompilerError(fmt.Errorf("%s takes its value from `%s` and from a secret", env, settings.FromStepKey), c.file, container.Name)
+		}
+		if _, isDefault := c.env[env]; !isDefault {
+			if _, ok := environment[env]; ok {
+				return nil, pipeline_errors.NewCompilerError(fmt.Errorf("%s takes its value from `%s` and is also set by another setting or variable", env, settings.FromStepKey), c.file, container.Name)
+			}
+		}
+	}
+
+	if utils.MatchImageWithType(container.Image, c.escalatedMatchType, c.escalated...) && container.IsPlugin() {
+		privileged = true
+	}
+
+	authConfig := backend_types.Auth{}
+	for _, registry := range c.registries {
+		if utils.MatchHostname(container.Image, registry.Hostname) {
+			authConfig.Username = registry.Username
+			authConfig.Password = registry.Password
+			break
+		}
+	}
+
+	var ports []backend_types.Port
+	for _, portDef := range container.Ports {
+		port, err := convertPort(portDef)
+		if err != nil {
+			return nil, err
+		}
+		ports = append(ports, port)
+	}
+
+	// at least one constraint contain status success, or all constraints have no status set
+	onSuccess := container.When.IncludesStatusSuccess()
+	// at least one constraint must include the status failure.
+	onFailure := container.When.IncludesStatusFailure()
+
+	failure := container.Failure
+	if container.Failure == "" {
+		failure = metadata.FailureFail
+	}
+
+	return &backend_types.Step{
+		Name:                container.Name,
+		OrgID:               c.orgID,
+		UUID:                uuid.String(),
+		Type:                stepType,
+		Image:               container.Image,
+		Pull:                container.Pull,
+		Detached:            detached,
+		Privileged:          privileged,
+		WorkingDir:          workingDir,
+		WorkspaceBase:       workspaceBase,
+		Environment:         environment,
+		SecretMapping:       secretMapping,
+		Commands:            container.Commands,
+		Entrypoint:          container.Entrypoint,
+		ExtraHosts:          extraHosts,
+		Volumes:             volumes,
+		Tmpfs:               container.Tmpfs,
+		Devices:             container.Devices,
+		Networks:            networks,
+		DNS:                 container.DNS,
+		DNSSearch:           container.DNSSearch,
+		AuthConfig:          authConfig,
+		OnSuccess:           onSuccess,
+		OnFailure:           onFailure,
+		Failure:             failure,
+		NetworkMode:         networkMode,
+		Ports:               ports,
+		BackendOptions:      container.BackendOptions,
+		WorkflowLabels:      workflow.Labels.Flatten(),
+		ContainerNameScheme: c.ContainerNameScheme,
+		DependsOn:           container.DependsOn.Names(),
+		OutputRefs:          outputRefs,
+	}, nil
+}
+
+func (c *Compiler) tempVolumeMount(volume *yaml_types.Volume) (string, error) {
+	if volume.Source == "" || volume.Destination == "" {
+		return "", fmt.Errorf("temp volume %q must use 'name:/container/path' format", volume.String())
+	}
+	if path.IsAbs(volume.Source) {
+		return "", fmt.Errorf("temp volume source %q must be a logical name, not a host path", volume.Source)
+	}
+	if !tempVolumeNamePattern.MatchString(volume.Source) {
+		return "", fmt.Errorf("temp volume source %q contains unsupported characters", volume.Source)
+	}
+	if !path.IsAbs(volume.Destination) {
+		return "", fmt.Errorf("temp volume destination %q must be an absolute path", volume.Destination)
+	}
+	if volume.AccessMode != "" && volume.AccessMode != "ro" && volume.AccessMode != "rw" {
+		return "", fmt.Errorf("temp volume %q only supports 'ro' or 'rw' access mode", volume.String())
+	}
+
+	name := c.tempVolumes[volume.Source]
+	if name == "" {
+		if len(c.tempVolumes) >= maxTempVolumes {
+			return "", fmt.Errorf("too many temp volumes: a workflow may declare at most %d", maxTempVolumes)
+		}
+		name = fmt.Sprintf("%s_tmp_%s", c.prefix, volume.Source)
+		c.tempVolumes[volume.Source] = name
+	}
+
+	parts := []string{name, volume.Destination}
+	if volume.AccessMode != "" {
+		parts = append(parts, volume.AccessMode)
+	}
+	return strings.Join(parts, ":"), nil
+}
+
+func (c *Compiler) stepWorkingDir(container *yaml_types.Container) string {
+	if path.IsAbs(container.Directory) {
+		return container.Directory
+	}
+	base := c.workspaceBase
+	if container.IsPlugin() {
+		base = pluginWorkspaceBase
+	}
+	return path.Join(base, c.workspacePath, container.Directory)
+}
+
+func convertPort(portDef string) (backend_types.Port, error) {
+	var err error
+	var port backend_types.Port
+
+	number, protocol, _ := strings.Cut(portDef, "/")
+	port.Protocol = protocol
+
+	portNumber, err := strconv.ParseUint(number, 10, 16)
+	if err != nil {
+		return port, err
+	}
+	port.Number = uint16(portNumber)
+
+	return port, nil
+}

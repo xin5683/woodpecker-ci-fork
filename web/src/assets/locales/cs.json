@@ -1,0 +1,278 @@
+{
+  "admin": {
+    "settings": {
+      "agents": {
+        "add": "Přidat agent",
+        "agents": "Agenti",
+        "backend": {
+          "backend": "Backend",
+          "badge": "backend"
+        },
+        "capacity": {
+          "capacity": "Kapacita",
+          "desc": "Maximální počet paralelních potrubí prováděných tímto agentem."
+        },
+        "delete_agent": "Odstranit agent",
+        "delete_confirm": "Opravdu chcete tohoto agenta odstranit? Už se nebude moci připojit k serveru.",
+        "desc": "Agenti registrovaní na tomto serveru.",
+        "edit_agent": "Upravit agent",
+        "id": "ID",
+        "name": {
+          "name": "Název",
+          "placeholder": "Jméno agenta"
+        },
+        "never": "Nikdy",
+        "no_schedule": {
+          "name": "Zakázat agent",
+          "placeholder": "Zastavení přebírání nových úkolů agentem"
+        },
+        "none": "Zatím zde nejsou žádní agenti.",
+        "platform": {
+          "badge": "platforma",
+          "platform": "Platforma"
+        },
+        "save": "Uložit agent",
+        "show": "Ukázat agenty",
+        "token": "Tokeny"
+      },
+      "queue": {
+        "desc": "Úlohy čekající na provedení agenty",
+        "pause": "Pauza",
+        "paused": "Fronta je pozastavena",
+        "queue": "Fronta",
+        "resume": "Resumé",
+        "stats": {
+          "pending_count": "Čeká se na",
+          "running_count": "Běhání",
+          "waiting_on_deps_count": "Čekání na závislosti",
+          "worker_count": "Zdarma"
+        },
+        "tasks": "Úkoly",
+        "waiting_for": "čekání na"
+      },
+      "repos": {
+        "desc": "Repozitáře, které jsou nebo byly na tomto serveru povoleny.",
+        "none": "Zatím neexistují žádná úložiště.",
+        "repos": "Repozitáře",
+        "settings": "Repozitář nastavení",
+        "view": "Zobrazit Repozitář"
+      },
+      "secrets": {
+        "desc": "Globální tajemství lze předat všem úložištím jednotlivých kroků pipeline za běhu jako proměnné prostředí.",
+        "warning": "Tato tajemství budou k dispozici všem uživatelům serveru."
+      },
+      "settings": "Nastavení",
+      "users": {
+        "add": "Přidat uživatele",
+        "admin": {
+          "admin": "Admin",
+          "placeholder": "Uživatel je admin"
+        },
+        "avatar_url": "Adresa URL avatara",
+        "edit_user": "Upravit uživatele",
+        "email": "E-mail",
+        "login": "Přihlášení",
+        "save": "Uložit uživatele"
+      }
+    }
+  },
+  "api": "API",
+  "back": "Zpět",
+  "cancel": "Zrušit",
+  "docs": "Doky",
+  "documentation_for": "Dokumentace k \"{topic}\"",
+  "errors": {
+    "not_found": "Server nemohl najít požadovaný objekt"
+  },
+  "login": "Přihlášení",
+  "logout": "Odhlášení",
+  "not_found": {
+    "back_home": "Zpět na úvod",
+    "not_found": "Páni 404, buď jsme něco rozbili, nebo jsi měl překlep :-/"
+  },
+  "org": {
+    "settings": {
+      "secrets": {
+        "desc": "Tajemství organizace lze za běhu předat jednotlivým krokům pipeline úložiště všech organizací jako proměnné prostředí."
+      }
+    }
+  },
+  "password": "Heslo",
+  "pipeline_feed": "Přívodní potrubí",
+  "repo": {
+    "activity": "Aktivita",
+    "add": "Přidat repozitář",
+    "deploy_pipeline": {
+      "title": "Spuštění události nasazení pro aktuální potrubí #{pipelineId}",
+      "trigger": "Nasazení",
+      "variables": {
+        "desc": "Zadejte další proměnné, které chcete použít v potrubí. Proměnné se stejným názvem budou přepsány.",
+        "name": "Název proměnné",
+        "title": "Dodatečné proměnné potrubí",
+        "value": "Proměnná hodnota"
+      }
+    },
+    "enable": {
+      "enable": "Povolit",
+      "enabled": "Již povoleno"
+    },
+    "manual_pipeline": {
+      "select_branch": "Vyberte větev",
+      "title": "Spuštění ručního spuštění potrubí",
+      "trigger": "Spustit potrubí",
+      "variables": {
+        "desc": "Zadejte další proměnné, které chcete použít v potrubí. Proměnné se stejným názvem budou přepsány.",
+        "name": "Název proměnné",
+        "title": "Další proměnné potrubí",
+        "value": "Proměnná hodnota"
+      }
+    },
+    "open_in_forge": "Otevřený repozitář v systému řízení verzí",
+    "pipeline": {
+      "actions": {
+        "cancel": "Storno",
+        "canceled": "Tento krok byl zrušen.",
+        "deploy": "Nasazení",
+        "log_auto_scroll": "Automatické posouvání dolů",
+        "log_auto_scroll_off": "Vypnutí automatického posouvání",
+        "log_download": "Stáhnout",
+        "restart": "Restart"
+      },
+      "config": "Konfigurace",
+      "event": {
+        "cron": "cron",
+        "deploy": "Nasazení",
+        "manual": "Manuál",
+        "pr": "Žádost o stažení",
+        "push": "Push",
+        "tag": "Tag"
+      },
+      "exit_code": "Kód ukončení {exitCode}",
+      "files": "Změněné soubory ({files})",
+      "loading": "Načítání…",
+      "log_download_error": "Při stahování souboru protokolu došlo k chybě",
+      "no_pipeline_steps": "Nejsou k dispozici žádné kroky v potrubí!",
+      "no_pipelines": "Žádné potrubí zatím nebylo spuštěno.",
+      "pipeline": "Potrubí #{pipelineId}",
+      "protected": {
+        "awaits": "Toto potrubí čeká na schválení správcem!",
+        "decline": "Pokles",
+        "declined": "Tento plynovod byl odmítnut!"
+      },
+      "status": {
+        "blocked": "blokované",
+        "declined": "odmítnuto",
+        "error": "chyba",
+        "failure": "selhání",
+        "killed": "zabil",
+        "pending": "čeká na",
+        "running": "běžící",
+        "skipped": "přeskočil",
+        "started": "začal",
+        "status": "Stav: {status}",
+        "success": "úspěch"
+      },
+      "step_not_started": "Tento krok ještě nebyl zahájen.",
+      "tasks": "Úkoly"
+    },
+    "settings": {
+      "actions": {
+        "actions": "Akce",
+        "delete": {
+          "delete": "Odstranit repozitář"
+        },
+        "disable": {
+          "disable": "Zakázat repozitář"
+        },
+        "enable": {
+          "enable": "Povolit repozitář"
+        },
+        "repair": {
+          "repair": "Oprava repozitář"
+        }
+      },
+      "badge": {
+        "badge": "Odznak",
+        "branch": "Pobočka",
+        "type": "Syntaxe",
+        "type_html": "HTML",
+        "type_markdown": "Markdown",
+        "type_url": "URL"
+      },
+      "crons": {
+        "add": "Přidat cron",
+        "branch": {
+          "placeholder": "Větev (pokud je prázdná, použije se výchozí větev)",
+          "title": "Pobočka"
+        },
+        "crons": "Crons",
+        "delete": "Odstranit cron",
+        "desc": "K pravidelnému spouštění potrubí lze použít úlohy Cron.",
+        "edit": "Upravit cron",
+        "name": {
+          "name": "Název",
+          "placeholder": "Název úlohy cron"
+        },
+        "next_exec": "Další provedení",
+        "none": "Zatím zde nejsou žádné crony.",
+        "not_executed_yet": "Zatím neprovedeno",
+        "run": "Běžte nyní",
+        "save": "Uložit cron",
+        "schedule": {
+          "placeholder": "Harmonogram",
+          "title": "Harmonogram (na základě UTC)"
+        },
+        "show": "Zobrazit crons"
+      },
+      "general": {
+        "allow_pr": {
+          "allow": "Povolit žádosti o stažení",
+          "desc": "Potrubí lze spouštět na základě požadavků na stažení."
+        },
+        "cancel_prev": {
+          "cancel": "Zrušení předchozích potrubí",
+          "desc": "Umožňuje zrušit čekající a spuštěné pipeline stejné události a kontextu před spuštěním nově spuštěné pipeline."
+        },
+        "general": "Obecné",
+        "netrc_only_trusted": {
+          "desc": "Pověření netrc vkládejte pouze do důvěryhodných kontejnerů (doporučeno).",
+          "netrc_only_trusted": "Pověření netrc vkládat pouze do důvěryhodných kontejnerů"
+        },
+        "pipeline_path": {
+          "default": "Ve výchozím nastavení: .crow/*.{'{yaml,yml}'} -> .woodpecker.yaml -> .woodpecker.yml",
+          "desc": "Cesta ke konfiguraci potrubí (například {0}). Složky by měly končit znakem {1}.",
+          "desc_path_example": "moje/cesta/",
+          "path": "Cesta potrubí"
+        },
+        "project": "Nastavení projektu",
+        "save": "Uložit nastavení",
+        "timeout": {
+          "minutes": "minuty",
+          "timeout": "Časový limit"
+        },
+        "trusted": {
+          "trusted": "Důvěryhodný"
+        }
+      },
+      "settings": "Nastavení"
+    },
+    "user_none": "Tato organizace / uživatel zatím nemá žádné projekty."
+  },
+  "search": "Hledání…",
+  "time": {
+    "not_started": "zatím nezačal"
+  },
+  "unknown_error": "Došlo k neznámé chybě",
+  "user": {
+    "settings": {
+      "general": {
+        "general": "Obecné",
+        "language": "Jazyk"
+      },
+      "settings": "Uživatelská nastavení"
+    }
+  },
+  "username": "Uživatelské jméno",
+  "welcome_to_crow": "Vítejte v Crow CI",
+  "login_oauth_message": "Přihlásit se pomocí OAuth."
+}

@@ -1,0 +1,278 @@
+// Copyright 2024 Woodpecker Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package services
+
+import (
+	"crypto"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/rs/zerolog/log"
+	"github.com/urfave/cli/v3"
+
+	"codefloe.com/crowci/crow/v7/server/model"
+	"codefloe.com/crowci/crow/v7/server/services/config"
+	"codefloe.com/crowci/crow/v7/server/services/encryption"
+	encryptedStore "codefloe.com/crowci/crow/v7/server/services/encryption/wrapper/store"
+	"codefloe.com/crowci/crow/v7/server/services/registry"
+	"codefloe.com/crowci/crow/v7/server/services/secret"
+	"codefloe.com/crowci/crow/v7/server/store"
+	"codefloe.com/crowci/crow/v7/server/store/types"
+)
+
+func setupRegistryService(store store.Store, dockerConfig string) registry.Service {
+	if dockerConfig != "" {
+		return registry.NewCombined(
+			registry.NewDB(store),
+			registry.NewFilesystem(dockerConfig),
+		)
+	}
+
+	return registry.NewDB(store)
+}
+
+func setupSecretService(s store.Store) secret.Service {
+	return secret.NewDB(s)
+}
+
+// setupEncryptedStore wraps the base store with encryption wrappers for secrets, registries,
+// users, forges, and user forges. If encryption is configured (via CROW_ENCRYPTION_TINK_KEYSET_FILE or
+// CROW_ENCRYPTION_KEY), all sensitive data will be encrypted at rest.
+func setupEncryptedStore(c *cli.Command, baseStore store.Store) (store.Store, error) {
+	// Create individual wrappers.
+	secretWrapper := encryptedStore.NewSecretStore(baseStore)
+	registryWrapper := encryptedStore.NewRegistryStore(baseStore)
+	userWrapper := encryptedStore.NewUserStore(baseStore)
+	forgeWrapper := encryptedStore.NewForgeStore(baseStore)
+	userForgeWrapper := encryptedStore.NewUserForgeStore(baseStore)
+
+	// Create composite wrapper that combines all encrypted operations.
+	compositeStore := encryptedStore.NewCompositeStore(
+		baseStore,
+		secretWrapper,
+		registryWrapper,
+		userWrapper,
+		forgeWrapper,
+		userForgeWrapper,
+	)
+
+	// Build encryption service and configure wrappers.
+	// This will auto-encrypt existing data if encryption is enabled for the first time.
+	err := encryption.Encryption(c, baseStore).
+		WithClient(compositeStore).
+		Build()
+	if err != nil {
+		return nil, fmt.Errorf("could not create encryption service: %w", err)
+	}
+
+	return compositeStore, nil
+}
+
+func setupConfigService(c *cli.Command, privateSignatureKey ed25519.PrivateKey) (config.Service, error) {
+	timeout := c.Duration("forge-timeout")
+	retries := c.Uint64("forge-retry")
+	if retries == 0 {
+		return nil, fmt.Errorf("CROW_FORGE_RETRY can not be 0")
+	}
+	configFetcher := config.NewForge(timeout, uint(retries))
+
+	if endpoint := c.String("config-service-endpoint"); endpoint != "" {
+		httpFetcher := config.NewHTTP(endpoint, privateSignatureKey)
+		return config.NewCombined(configFetcher, httpFetcher), nil
+	}
+
+	return configFetcher, nil
+}
+
+// setupSignatureKeys generate or load key pair to sign webhooks requests (i.e. used for service extensions).
+func setupSignatureKeys(_store store.Store) (ed25519.PrivateKey, crypto.PublicKey, error) {
+	privKeyID := "signature-private-key"
+
+	privKey, err := _store.ServerConfigGet(privKeyID)
+	if errors.Is(err, types.RecordNotExist) {
+		_, privKey, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			return nil, nil, fmt.Errorf("failed to generate private key: %w", err)
+		}
+		err = _store.ServerConfigSet(privKeyID, hex.EncodeToString(privKey))
+		if err != nil {
+			return nil, nil, fmt.Errorf("failed to store private key: %w", err)
+		}
+		log.Debug().Msg("created private key")
+		return privKey, privKey.Public(), nil
+	} else if err != nil {
+		return nil, nil, fmt.Errorf("failed to load private key: %w", err)
+	}
+	privKeyStr, err := hex.DecodeString(privKey)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to decode private key: %w", err)
+	}
+	privateKey := ed25519.PrivateKey(privKeyStr)
+	return privateKey, privateKey.Public(), nil
+}
+
+func setupForgeService(c *cli.Command, _store store.Store) error {
+	// Check for multi-forge configuration first
+	multiForgeConfigs, err := ParseMultiForgeConfig()
+	if err != nil {
+		return fmt.Errorf("failed to parse multi-forge configuration: %w", err)
+	}
+
+	if len(multiForgeConfigs) > 0 {
+		return setupMultipleForges(_store, multiForgeConfigs)
+	}
+
+	// Fall back to legacy single-forge configuration
+	return setupLegacySingleForge(c, _store)
+}
+
+// setupMultipleForges creates or updates multiple forges from the parsed configuration.
+func setupMultipleForges(_store store.Store, configs []ForgeConfig) error {
+	// Get existing forges to check for updates vs creates
+	existingForges, err := _store.ForgeList(&model.ListOptions{All: true})
+	if err != nil && !errors.Is(err, types.RecordNotExist) {
+		return fmt.Errorf("failed to list existing forges: %w", err)
+	}
+
+	// Build a map of existing forges by URL for matching
+	existingByURL := make(map[string]*model.Forge)
+	for _, f := range existingForges {
+		existingByURL[f.URL] = f
+	}
+
+	for _, config := range configs {
+		forge := &model.Forge{
+			Type:              config.Type,
+			URL:               config.URL,
+			Client:            config.Client,
+			ClientSecret:      config.ClientSecret,
+			SkipVerify:        config.SkipVerify,
+			OAuthHost:         config.OAuthHost,
+			Icon:              config.Icon,
+			AdditionalOptions: config.AdditionalOptions,
+		}
+
+		// Check if this forge already exists (by URL)
+		if existing, ok := existingByURL[config.URL]; ok {
+			forge.ID = existing.ID
+			if err := _store.ForgeUpdate(forge); err != nil {
+				return fmt.Errorf("failed to update forge %q: %w", config.Name, err)
+			}
+			log.Info().
+				Str("name", config.Name).
+				Str("url", config.URL).
+				Str("type", string(config.Type)).
+				Msg("updated forge")
+		} else {
+			if err := _store.ForgeCreate(forge); err != nil {
+				return fmt.Errorf("failed to create forge %q: %w", config.Name, err)
+			}
+			log.Info().
+				Str("name", config.Name).
+				Str("url", config.URL).
+				Str("type", string(config.Type)).
+				Msg("created forge")
+		}
+	}
+
+	return nil
+}
+
+// setupLegacySingleForge handles the legacy single-forge configuration using CLI flags.
+func setupLegacySingleForge(c *cli.Command, _store store.Store) error {
+	_forge, err := _store.ForgeGet(1)
+	if err != nil && !errors.Is(err, types.RecordNotExist) {
+		return err
+	}
+	forgeExists := err == nil
+	if _forge == nil {
+		_forge = &model.Forge{
+			ID: 0,
+		}
+	}
+	if _forge.AdditionalOptions == nil {
+		_forge.AdditionalOptions = make(map[string]any)
+	}
+
+	_forge.Client = strings.TrimSpace(c.String("forge-oauth-client"))
+	_forge.ClientSecret = strings.TrimSpace(c.String("forge-oauth-secret"))
+	_forge.URL = c.String("forge-url")
+	_forge.SkipVerify = c.Bool("forge-skip-verify")
+	_forge.OAuthHost = c.String("forge-oauth-host")
+	if cancelSecret := strings.TrimSpace(c.String("forge-cancel-secret")); cancelSecret != "" {
+		if len(cancelSecret) < model.MinCancelSecretLength {
+			return fmt.Errorf("CROW_FORGE_CANCEL_SECRET must be at least %d characters", model.MinCancelSecretLength)
+		}
+		_forge.AdditionalOptions[model.ForgeOptionCancelSecret] = cancelSecret
+	} else {
+		delete(_forge.AdditionalOptions, model.ForgeOptionCancelSecret)
+	}
+
+	switch {
+	case c.String("addon-forge") != "":
+		_forge.Type = model.ForgeTypeAddon
+		_forge.AdditionalOptions["executable"] = c.String("addon-forge")
+	case c.Bool("github"):
+		_forge.Type = model.ForgeTypeGithub
+		_forge.AdditionalOptions["merge-ref"] = c.Bool("github-merge-ref")
+		_forge.AdditionalOptions["public-only"] = c.Bool("github-public-only")
+		if _forge.URL == "" {
+			_forge.URL = "https://github.com"
+		}
+	case c.Bool("gitlab"):
+		_forge.Type = model.ForgeTypeGitlab
+		if _forge.URL == "" {
+			_forge.URL = "https://gitlab.com"
+		}
+	case c.Bool("gitea"):
+		_forge.Type = model.ForgeTypeGitea
+		if _forge.URL == "" {
+			_forge.URL = "https://try.gitea.com"
+		}
+	case c.Bool("forgejo"):
+		_forge.Type = model.ForgeTypeForgejo
+		// TODO enable oauth URL with generic config option
+		if _forge.URL == "" {
+			_forge.URL = "https://next.forgejo.org"
+		}
+	case c.Bool("bitbucket"):
+		_forge.Type = model.ForgeTypeBitbucket
+	case c.Bool("bitbucket-dc"):
+		_forge.Type = model.ForgeTypeBitbucketDatacenter
+		_forge.AdditionalOptions["git-username"] = c.String("bitbucket-dc-git-username")
+		_forge.AdditionalOptions["git-password"] = c.String("bitbucket-dc-git-password")
+		_forge.AdditionalOptions["oauth-enable-project-admin-scope"] = c.Bool("bitbucket-dc-oauth-enable-oauth2-scope-project-admin")
+	default:
+		return errors.New("forge not configured")
+	}
+
+	if forgeExists {
+		err := _store.ForgeUpdate(_forge)
+		if err != nil {
+			return err
+		}
+	} else {
+		err := _store.ForgeCreate(_forge)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}

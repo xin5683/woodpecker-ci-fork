@@ -1,0 +1,57 @@
+{
+  "version": "0.2.0",
+  "compounds": [
+    {
+      "name": "Crow CI",
+      "configurations": ["Crow UI", "Crow server", "Crow agent"],
+      "stopAll": true
+    }
+  ],
+  "configurations": [
+    {
+      "name": "Crow server",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "program": "${workspaceFolder}/cmd/server/",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "direnv-export",
+      "envFile": "${workspaceFolder}/.env",
+      "env": {
+        "CROW_DATABASE_DATASOURCE": "${workspaceFolder}/crow.sqlite"
+      }
+    },
+    {
+      "name": "Crow agent",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "program": "${workspaceFolder}/cmd/agent/",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "direnv-then-wait-for-server",
+      "envFile": "${workspaceFolder}/.env"
+    },
+    {
+      "name": "Go: current file",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "console": "integratedTerminal",
+      "envFile": "${workspaceFolder}/.env",
+      "cwd": "${workspaceFolder}",
+      "program": "${file}"
+    },
+    {
+      "name": "Crow UI",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["start"],
+      "cwd": "${workspaceFolder}/web",
+      "preLaunchTask": "direnv-export",
+      "resolveSourceMapLocations": ["${workspaceFolder}/web/**", "!**/node_modules/**"],
+      "envFile": "${workspaceFolder}/.env",
+      "skipFiles": ["<node_internals>/**"]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+steps:
+  first:
+    image: test
+
+  second:
+    image: test
+    depends_on:
+      - name: first
+        optional: 'yes'

@@ -1,0 +1,15 @@
+artifacts:
+  - name: dist
+    paths: dist
+  - name: reports
+    paths:
+      - reports
+      - coverage.xml
+    retention_days: 30
+    if_missing: warn
+
+steps:
+  build:
+    image: golang
+    commands:
+      - go build

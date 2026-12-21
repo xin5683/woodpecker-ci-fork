@@ -1,0 +1,97 @@
+when:
+  - event: tag
+
+variables:
+  - &golang_image 'reg.devxy.io/docker.io/library/golang:1.27-alpine'
+
+clone:
+  git:
+    image: codefloe.com/crow-plugins/clone:1.2.3
+    settings:
+      tags: true
+
+depends_on:
+  - images
+
+labels:
+  agent: thumper
+
+steps:
+  vendor:
+    image: *golang_image
+    commands:
+      - go mod vendor
+
+  source-tarball:
+    image: *golang_image
+    commands:
+      - apk add --no-cache -q git
+      - mkdir -p dist
+      - git archive --format=tar.gz --prefix=crow/ -o dist/crow-src.tar.gz HEAD
+
+  build-cli:
+    image: *golang_image
+    commands:
+      - apk add --no-cache -q just git sqlite-dev libc-dev gcc g++ build-base musl-dev binutils binutils-gold zip
+      - just release-cli
+
+  build-linux-agent:
+    image: *golang_image
+    commands:
+      - apk add --no-cache -q just git sqlite-dev libc-dev gcc g++ build-base musl-dev binutils binutils-gold zip bash
+      - PLATFORMS=linux just release-agent
+
+  build-macOS-agent:
+    image: *golang_image
+    commands:
+      - apk add --no-cache -q just git sqlite-dev libc-dev gcc g++ build-base musl-dev binutils binutils-gold zip bash
+      - PLATFORMS=darwin just release-agent
+
+  build-windows-agent:
+    image: *golang_image
+    commands:
+      - apk add --no-cache -q just git sqlite-dev libc-dev gcc g++ build-base musl-dev binutils binutils-gold zip bash
+      - PLATFORMS=windows just release-agent
+
+  changelog:
+    image: reg.devxy.io/docker.io/thegeeklab/git-sv:3.0.7
+    commands:
+      - apk add --no-cache -q sed
+      - git sv current-version
+      - git sv release-notes -t ${CI_COMMIT_TAG} -o CHANGELOG.md
+      - sed -i '1,2d' CHANGELOG.md #  remove version
+      # git-sv renders commit subjects only, so prose that needs to lead the release
+      # notes (security advisories, upgrade warnings) goes in .crow/release-extra.md.
+      # Delete that file again after the release it belongs to.
+      - |
+        if [ -f .crow/release-extra.md ]; then
+          # the blank line matters: without it the trailing blockquote swallows
+          # the first generated heading
+          { cat .crow/release-extra.md; echo; cat CHANGELOG.md; } > CHANGELOG.md.new
+          mv CHANGELOG.md.new CHANGELOG.md
+        fi
+      - cat CHANGELOG.md
+
+  'Create release':
+    image: reg.devxy.io/docker.io/woodpeckerci/plugin-release:1.0.0
+    settings:
+      note: CHANGELOG.md
+      api_key:
+        from_secret: crowci_bot_token
+      files:
+        - dist/*.tar.gz
+        - dist/*.zip
+      title: ${CI_COMMIT_TAG}
+      overwrite: true
+
+  'Bump external repositories':
+    image: reg.devxy.io/docker.io/thegeeklab/git-sv:3.0.7
+    environment:
+      SSH_KEY:
+        from_secret: crowci-bot-ssh-key
+    commands:
+      - apk add --no-cache -q curl git sed openssh py3-pip nodejs npm go
+      - pip install --break-system-packages ansible-core ansible-doctor
+      - npm install -g pnpm
+      - go install github.com/norwoodj/helm-docs/cmd/helm-docs@v1.14.2
+      - sh .crow/scripts/release-bump.sh

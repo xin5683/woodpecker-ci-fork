@@ -1,0 +1,4 @@
+# Exports are shared through the visual-artifacts server, not committed.
+*.png
+# TTF copies of the shipped fonts, converted for FigCraft.
+fonts/

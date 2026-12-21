@@ -1,0 +1,23 @@
+clone:
+  - name: git
+    image: crow-plugins/clone
+    settings:
+      partial: true
+  - name: testdata
+    image: crow-plugins/clone
+    settings:
+      remote: https://gitserver/owner/testdata.git
+      path: testdata
+
+steps:
+  - name: build
+    image: golang
+    commands:
+      - go build
+      - go test
+
+services:
+  - name: database
+    image: mysql
+  - name: cache
+    image: redis

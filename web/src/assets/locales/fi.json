@@ -1,0 +1,12 @@
+{
+  "back": "Takaisin",
+  "cancel": "Peru",
+  "docs": "Dokumentaatio",
+  "login": "Kirjaudu",
+  "logout": "Kirjaudu ulos",
+  "password": "Salasana",
+  "search": "Etsi…",
+  "username": "Käyttäjätunnus",
+  "welcome_to_crow": "Tervetuloa Crow CI:hin",
+  "login_oauth_message": "Kirjaudu turvallisesti OAuth-palveluntarjoajallasi."
+}

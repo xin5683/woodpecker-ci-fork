@@ -1,0 +1,13 @@
+labels:
+  location: europe
+  weather: sun
+  hostname: ''
+  agent:
+    - agent-1
+    - agent-2
+
+steps:
+  build:
+    image: golang:latest
+    commands:
+      - go test
