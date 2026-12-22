@@ -30,14 +30,17 @@ import (
 	"codefloe.com/crowci/crow/v7/server/services/agentrestart"
 	"codefloe.com/crowci/crow/v7/server/services/buildcache"
 	"codefloe.com/crowci/crow/v7/server/services/ciquota"
+	"codefloe.com/crowci/crow/v7/server/services/idtoken"
 	"codefloe.com/crowci/crow/v7/server/services/integration"
 	"codefloe.com/crowci/crow/v7/server/services/log"
 	"codefloe.com/crowci/crow/v7/server/services/notification"
 	"codefloe.com/crowci/crow/v7/server/services/notifywebhook"
 	"codefloe.com/crowci/crow/v7/server/services/permissions"
 	"codefloe.com/crowci/crow/v7/server/services/push"
+	registry_credentials "codefloe.com/crowci/crow/v7/server/services/registry/credentials"
 	"codefloe.com/crowci/crow/v7/server/services/watch"
 	"codefloe.com/crowci/crow/v7/server/theme"
+	"codefloe.com/crowci/crow/v7/shared/pluginregistry"
 )
 
 var Config = struct {
@@ -62,12 +65,19 @@ var Config = struct {
 		OIDC *oidc.Provider
 		// LDAP is the directory for username and password sign-in; nil when not configured.
 		LDAP *ldap.Provider
+		// RegistryCredentials mints short-lived credentials of provider registries.
+		RegistryCredentials registry_credentials.Minter
 		// BuildCache stores workflow caches; nil when caching is disabled.
 		BuildCache *buildcache.Service
 		// NotifyWebhooks delivers to notification webhooks.
 		NotifyWebhooks *notifywebhook.Sender
+		// IDToken issues the OIDC ID tokens of pipeline steps; nil when
+		// CROW_ID_TOKENS is off.
+		IDToken *idtoken.Service
 		// Push sends push notifications to the mobile app through the push relay; nil when CROW_PUSH_RELAY_URL is not set.
 		Push *push.Service
+		// PluginRegistry holds the plugin registry index; nil when CROW_PLUGIN_INDEX is not set.
+		PluginRegistry *pluginregistry.Registry
 	}
 	Server struct {
 		JWTSecret           string

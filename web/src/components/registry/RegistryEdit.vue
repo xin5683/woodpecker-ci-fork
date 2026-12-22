@@ -2,54 +2,33 @@
   <div v-if="innerValue">
     <form ref="formElement" novalidate @submit.prevent="save">
       <FieldGroup class="grid max-w-2xl gap-4 sm:grid-cols-2">
-        <Field :data-invalid="!!errors.address" class="sm:col-span-2">
-          <FieldLabel for="registry-address">{{ $t('registries.address.address') }}</FieldLabel>
-          <Input
-            id="registry-address"
-            v-model="innerValue.address"
-            class="font-mono"
-            :placeholder="$t('registries.address.desc')"
-            required
-            :disabled="isEditing || isReadOnly"
-            :aria-invalid="!!errors.address"
-            aria-describedby="registry-address-error"
-            @update:model-value="clearError('address')"
-            @blur="validateField('address')"
-          />
-          <FieldError v-if="errors.address" id="registry-address-error">{{ errors.address }}</FieldError>
-        </Field>
-
-        <Field :data-invalid="!!errors.username">
-          <FieldLabel for="registry-username">{{ $t('username') }}</FieldLabel>
-          <Input
-            id="registry-username"
-            v-model="innerValue.username"
-            required
-            :disabled="isReadOnly"
-            :aria-invalid="!!errors.username"
-            aria-describedby="registry-username-error"
-            @update:model-value="clearError('username')"
-            @blur="validateField('username')"
-          />
-          <FieldError v-if="errors.username" id="registry-username-error">{{ errors.username }}</FieldError>
-        </Field>
-
-        <Field v-if="!isReadOnly" :data-invalid="!!errors.password">
-          <FieldLabel for="registry-password">{{ $t('password') }}</FieldLabel>
-          <Input
-            id="registry-password"
-            v-model="innerValue.password"
-            type="password"
-            autocomplete="new-password"
-            :placeholder="isEditing ? $t('registries.password_placeholder_edit') : undefined"
-            :required="!isEditing"
-            :aria-invalid="!!errors.password"
-            aria-describedby="registry-password-error"
-            @update:model-value="clearError('password')"
-            @blur="validateField('password')"
-          />
-          <FieldError v-if="errors.password" id="registry-password-error">{{ errors.password }}</FieldError>
-        </Field>
+        <RegistryCredentialFields
+          v-model:form="innerValue"
+          :errors="errors"
+          :is-editing="isEditing"
+          :is-read-only="isReadOnly"
+          @clear-error="clearError"
+          @validate="validateField"
+        >
+          <template #address="{ placeholder }">
+            <Field :data-invalid="!!errors.address" class="sm:col-span-2">
+              <FieldLabel for="registry-address">{{ $t('registries.address.address') }}</FieldLabel>
+              <Input
+                id="registry-address"
+                v-model="innerValue.address"
+                class="font-mono"
+                :placeholder="placeholder"
+                required
+                :disabled="isEditing || isReadOnly"
+                :aria-invalid="!!errors.address"
+                aria-describedby="registry-address-error"
+                @update:model-value="clearError('address')"
+                @blur="validateField('address')"
+              />
+              <FieldError v-if="errors.address" id="registry-address-error">{{ errors.address }}</FieldError>
+            </Field>
+          </template>
+        </RegistryCredentialFields>
       </FieldGroup>
 
       <FormErrorAlert class="mt-4" :error="formError" />
@@ -73,6 +52,7 @@ import { useI18n } from 'vue-i18n';
 
 import Icon from '~/components/atomic/Icon.vue';
 import FormErrorAlert from '~/components/layout/FormErrorAlert.vue';
+import RegistryCredentialFields from '~/components/registry/RegistryCredentialFields.vue';
 import { Button } from '~/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';

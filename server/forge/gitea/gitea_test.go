@@ -19,6 +19,7 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -26,6 +27,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"codefloe.com/crowci/crow/v7/server/forge/common"
 	"codefloe.com/crowci/crow/v7/server/forge/gitea/fixtures"
 	forge_types "codefloe.com/crowci/crow/v7/server/forge/types"
 	"codefloe.com/crowci/crow/v7/server/model"
@@ -196,4 +198,38 @@ func TestGiteaTeamMemberships(t *testing.T) {
 		paths = append(paths, m.Path())
 	}
 	assert.Equal(t, []string{"acme/Owners", "acme/deployers"}, paths)
+}
+
+func TestVerifyHook(t *testing.T) {
+	const body = `{"ref":"refs/heads/main"}`
+	repo := &model.Repo{Hash: "secret"}
+	// hex HMAC-SHA256 of body keyed with the repo hash
+	const signature = "d8f89f0618acd61fe621aa4e64078c0e2bca15d0b578b7f3eb734f55883c5320"
+
+	tests := []struct {
+		name    string
+		header  string
+		value   string
+		wantErr bool
+	}{
+		{name: "native header", header: "X-Gitea-Signature", value: signature},
+		{name: "GitHub style header", header: "X-Hub-Signature-256", value: "sha256=" + signature},
+		{name: "wrong signature", header: "X-Gitea-Signature", value: strings.Repeat("0", len(signature)), wantErr: true},
+		{name: "no signature", wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/hook", strings.NewReader(body))
+			if tt.header != "" {
+				req.Header.Set(tt.header, tt.value)
+			}
+			err := new(Gitea).VerifyHook(req, []byte(body), repo)
+			if tt.wantErr {
+				assert.ErrorIs(t, err, common.ErrHookSignature)
+				return
+			}
+			assert.NoError(t, err)
+		})
+	}
 }

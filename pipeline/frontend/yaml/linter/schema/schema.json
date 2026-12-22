@@ -106,8 +106,8 @@
       "properties": {
         "name": {
           "type": "string",
-          "pattern": "^[A-Za-z0-9._-]{1,128}$",
-          "description": "Name of the artifact, unique within the workflow."
+          "pattern": "^([A-Za-z0-9._-]|\\$\\{[^}]+\\})+$",
+          "description": "Name of the artifact, unique within the workflow: 1 to 128 ASCII letters, digits, dots, underscores and hyphens once variables such as ${TARGET} are substituted."
         },
         "paths": {
           "description": "Paths relative to the workspace to upload.",
@@ -515,6 +515,9 @@
         "temp_volumes": {
           "$ref": "#/definitions/step_temp_volumes"
         },
+        "id_tokens": {
+          "$ref": "#/definitions/step_id_tokens"
+        },
         "tmpfs": {
           "$ref": "#/definitions/step_tmpfs"
         },
@@ -617,6 +620,9 @@
         },
         "temp_volumes": {
           "$ref": "#/definitions/step_temp_volumes"
+        },
+        "id_tokens": {
+          "$ref": "#/definitions/step_id_tokens"
         },
         "tmpfs": {
           "$ref": "#/definitions/step_tmpfs"
@@ -867,6 +873,39 @@
         }
       ]
     },
+    "step_id_tokens": {
+      "description": "Request OIDC ID tokens for the step. Each key is the environment variable the token is written to.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["aud"],
+        "properties": {
+          "aud": {
+            "description": "The audience of the token: one string or a list of up to five strings.",
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 5,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
     "step_environment": {
       "description": "Pass environment variables to a pipeline step",
       "type": "object",
@@ -894,7 +933,7 @@
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*:/[^:]*(:ro|:rw)?$"
+        "pattern": "^([A-Za-z0-9][A-Za-z0-9_.-]*:/[^:]*(:ro|:rw)?|.*\\$\\{[^}]+\\}.*)$"
       },
       "minItems": 1
     },

@@ -165,6 +165,8 @@ func ImportSettings(ctx context.Context, input *ImportSettingsInput) (*ImportSet
 				// Update existing registry
 				existing.Username = registry.Username
 				existing.Password = registry.Password
+				existing.Type = registry.Type
+				existing.ProviderConfig = registry.ProviderConfig
 				if err := _store.RegistryUpdate(existing); err != nil {
 					log.Error().Err(err).Str("registry", registry.Address).Msg("Failed to update registry")
 					continue
@@ -172,10 +174,12 @@ func ImportSettings(ctx context.Context, input *ImportSettingsInput) (*ImportSet
 			} else {
 				// Create new registry
 				newRegistry := &model.Registry{
-					RepoID:   targetRepo.ID,
-					Address:  registry.Address,
-					Username: registry.Username,
-					Password: registry.Password,
+					RepoID:         targetRepo.ID,
+					Address:        registry.Address,
+					Username:       registry.Username,
+					Password:       registry.Password,
+					Type:           registry.Type,
+					ProviderConfig: registry.ProviderConfig,
 				}
 				if err := _store.RegistryCreate(newRegistry); err != nil {
 					log.Error().Err(err).Str("registry", registry.Address).Msg("Failed to create registry")

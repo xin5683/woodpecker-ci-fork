@@ -86,11 +86,17 @@ export default () => {
       }
     });
 
+  // Anonymous visitors get the events of public repositories. Only an
+  // expired session ends the stream, as reconnecting would fail.
+  const canStream = () => !authStore.isSessionExpired;
+
   // The server does not replay missed events. Refresh shared state as well as
   // the current view on every connection, including the initial one.
   const refresh = debounce(() => {
-    if (!authStore.isAuthenticated) return;
+    if (!canStream()) return;
     pipelineStore.markSseReconnect();
+    // The feed, watches and stuck pipelines belong to the signed-in user.
+    if (!authStore.isAuthenticated) return;
     void pipelineFeed.load().catch(console.error);
     refreshWatchesDebounced();
     refreshStuckPipelinesDebounced();
@@ -118,12 +124,12 @@ export default () => {
     const delay = CLOSED_STREAM_RETRY_DELAYS_MS.at(Math.min(retryAttempt, CLOSED_STREAM_RETRY_DELAYS_MS.length - 1));
     retryAttempt += 1;
     retryTimer = setTimeout(() => {
-      if (document.visibilityState !== 'hidden' && authStore.isAuthenticated) reopen();
+      if (document.visibilityState !== 'hidden' && canStream()) reopen();
     }, delay);
   };
 
   const onError = () => {
-    if (!authStore.isAuthenticated) {
+    if (!canStream()) {
       clearLost();
       return;
     }
@@ -156,7 +162,7 @@ export default () => {
   // A suspended tab can retain an apparently OPEN but dead connection. Replace
   // it when returning to the tab or network instead of trusting readyState.
   const resume = debounce(() => {
-    if (document.visibilityState === 'hidden' || !authStore.isAuthenticated) return;
+    if (document.visibilityState === 'hidden' || !canStream()) return;
     reopen();
     // Recover the snapshot even if the streaming endpoint is unavailable.
     refresh();

@@ -16,8 +16,6 @@ package registry
 
 import (
 	"context"
-	"os"
-	"strings"
 
 	"github.com/urfave/cli/v3"
 
@@ -31,51 +29,25 @@ var registryUpdateCmd = &cli.Command{
 	Usage:     "update a registry",
 	ArgsUsage: "[repo-id|repo-full-name]",
 	Action:    registryUpdate,
-	Flags: []cli.Flag{
+	Flags: append([]cli.Flag{
 		common.RepoFlag,
-		&cli.StringFlag{
-			Name:  "hostname",
-			Usage: "registry hostname",
-			Value: "docker.io",
-		},
-		&cli.StringFlag{
-			Name:  "username",
-			Usage: "registry username",
-		},
-		&cli.StringFlag{
-			Name:  "password",
-			Usage: "registry password",
-		},
-	},
+	}, common.RegistryFlags()...),
 }
 
 func registryUpdate(ctx context.Context, c *cli.Command) error {
-	var (
-		hostname = c.String("hostname")
-		username = c.String("username")
-		password = c.String("password")
-	)
-
 	client, err := internal.NewClient(ctx, c)
 	if err != nil {
 		return err
 	}
 
-	registry := &crow.Registry{
-		Address:  hostname,
-		Username: username,
-		Password: password,
-	}
-	if strings.HasPrefix(registry.Password, "@") {
-		path := strings.TrimPrefix(registry.Password, "@")
-		out, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		registry.Password = string(out)
+	repoID, err := parseTargetArgs(client, c)
+	if err != nil {
+		return err
 	}
 
-	repoID, err := parseTargetArgs(client, c)
+	registry, err := common.RegistryFromFlags(c, func() (*crow.Registry, error) {
+		return client.Registry(repoID, c.String("hostname"))
+	})
 	if err != nil {
 		return err
 	}

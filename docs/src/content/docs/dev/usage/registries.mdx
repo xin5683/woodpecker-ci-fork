@@ -31,3 +31,89 @@ Hostname matching logic:
 - Hostname `docker.io` matches `image: library/golang`
 - Hostname `docker.io` matches `image: bradrydzewski/golang`
 - Hostname `docker.io` matches `image: bradrydzewski/golang:latest`
+
+## Short-lived cloud registry credentials
+
+A registry can get its credentials from a cloud provider instead of storing a password.
+Crow then fetches a fresh token each time it hands a workflow to an agent, and keeps it in memory until shortly before it expires.
+Tokens are never written to the database.
+
+| Type                       | Address                                            | Token lifetime |
+| -------------------------- | -------------------------------------------------- | -------------- |
+| Amazon ECR                 | `123456789012.dkr.ecr.eu-central-1.amazonaws.com`  | 12 hours       |
+| Google Artifact Registry   | `europe-docker.pkg.dev`, `gcr.io`, `eu.gcr.io`     | 1 hour         |
+| Azure Container Registry   | `myregistry.azurecr.io`                            | 3 hours        |
+
+Choose the type in the registry dialog, or pass `--type` to `crow repo registry add`, `crow org registry add` or `crow admin registry add`.
+The secret of each type is stored encrypted like a password and is never returned by the API.
+Crow checks the settings by fetching a token when the registry is saved, and refuses settings that do not work.
+
+Crow requests a token that stays valid for the repository's timeout.
+Google tokens last one hour at most, so a step that starts more than an hour after the workflow was handed to an agent can fail to pull its image.
+
+When Crow cannot fetch a token, the workflow fails instead of pulling without credentials.
+The workflow names the registry, and the server log has the provider's error.
+
+As with passwords, the token only authenticates image pulls of steps and services.
+Plugins that push images still need their own credentials.
+
+### Amazon ECR
+
+Create an IAM user with an access key, and give it `ecr:GetAuthorizationToken` plus the pull permissions of the repositories, for example through the `AmazonEC2ContainerRegistryReadOnly` policy.
+Enter the access key ID and the secret access key.
+The region defaults to the one in the registry address.
+Set a role ARN to have Crow assume that role before it fetches the token.
+The user then only needs `sts:AssumeRole` on it.
+
+```sh
+crow repo registry add org/repo \
+  --type aws_ecr \
+  --hostname 123456789012.dkr.ecr.eu-central-1.amazonaws.com \
+  --aws-access-key-id AKIAEXAMPLE \
+  --password "$AWS_SECRET_ACCESS_KEY"
+```
+
+### Google Artifact Registry
+
+Create a service account with the Artifact Registry Reader role (`roles/artifactregistry.reader`) on the repositories, and create a JSON key for it.
+Paste the key as the secret.
+
+```sh
+crow repo registry add org/repo \
+  --type gcp_artifact_registry \
+  --hostname europe-docker.pkg.dev \
+  --password @service-account-key.json
+```
+
+### Azure Container Registry
+
+Create an app registration with a client secret, and assign its service principal the `AcrPull` role on the registry.
+Enter the tenant ID, the client ID and the client secret.
+
+```sh
+crow repo registry add org/repo \
+  --type azure_acr \
+  --hostname myregistry.azurecr.io \
+  --azure-tenant-id 00000000-0000-0000-0000-000000000000 \
+  --azure-client-id 00000000-0000-0000-0000-000000000000 \
+  --password "$AZURE_CLIENT_SECRET"
+```
+
+## Scaleway Container Registry
+
+Scaleway's registry has no token exchange, so it uses the username and password type.
+
+Create an IAM application with read access to Container Registry, for example through the `ContainerRegistryReadOnly` permission set.
+Create an API key for the application, and give the key an expiration date.
+Add the registry with the address of its region, such as `rg.fr-par.scw.cloud`, the username `nologin` and the key's secret as the password.
+The Milan region uses `rg.it-mil.scw.eu`.
+
+Replace the key before it expires.
+The registry dialog fills in `nologin` when you enter a Scaleway address.
+
+```sh
+crow repo registry add org/repo \
+  --hostname rg.fr-par.scw.cloud \
+  --username nologin \
+  --password "$SCW_SECRET_KEY"
+```

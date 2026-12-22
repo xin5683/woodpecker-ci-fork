@@ -42,6 +42,7 @@ declare global {
     CROW_CUSTOM_THEMES: CustomThemeConfig[] | null | undefined;
     CROW_AGENT_PROTOCOL: AgentProtocol | undefined;
     CROW_AGENT_AUTO_RESTART: AgentAutoRestart | undefined;
+    CROW_APP_LINK_BASE: string | undefined;
   }
 }
 
@@ -58,6 +59,8 @@ export default () => ({
   schedulingStrategy: window.CROW_SCHEDULING_STRATEGY ?? '',
   agentProtocol: window.CROW_AGENT_PROTOCOL ?? null,
   agentAutoRestart: window.CROW_AGENT_AUTO_RESTART ?? null,
+  // The forwarding page that opens links in the mobile app, empty while app links are off.
+  appLinkBase: window.CROW_APP_LINK_BASE ?? '',
   smtpConfigured: window.CROW_SMTP_CONFIGURED === true,
   auth: window.CROW_AUTH ?? {
     oidc: { enabled: false, name: '' },

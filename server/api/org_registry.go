@@ -88,14 +88,14 @@ func PostOrgRegistry(ctx context.Context, input *PostOrgRegistryInput) (*PostOrg
 	c := ginCtx(ctx)
 	org := session.Org(c)
 
-	registry := &model.Registry{
-		OrgID:    org.ID,
-		Address:  input.Body.Address,
-		Username: input.Body.Username,
-		Password: input.Body.Password,
-	}
+	registry := newRegistryFromBody(input.Body)
+	registry.OrgID = org.ID
+	registry.Normalize()
 	if err := registry.Validate(); err != nil {
 		return nil, huma.Error400BadRequest(fmt.Sprintf("Error inserting org %d registry: %s", org.ID, err))
+	}
+	if err := verifyRegistryCredentials(ctx, registry); err != nil {
+		return nil, err
 	}
 
 	registryService := server.Config.Services.Manager.RegistryService()
@@ -124,18 +124,14 @@ func PatchOrgRegistry(ctx context.Context, input *PatchOrgRegistryInput) (*Patch
 	if err != nil {
 		return nil, dbErr(err)
 	}
-	if input.Body.Address != "" {
-		registry.Address = input.Body.Address
-	}
-	if input.Body.Username != "" {
-		registry.Username = input.Body.Username
-	}
-	if input.Body.Password != "" {
-		registry.Password = input.Body.Password
-	}
+	applyRegistryPatch(registry, input.Body)
+	registry.Normalize()
 
 	if err := registry.Validate(); err != nil {
 		return nil, huma.Error400BadRequest(fmt.Sprintf("Error updating org %d registry: %s", org.ID, err))
+	}
+	if err := verifyRegistryCredentials(ctx, registry); err != nil {
+		return nil, err
 	}
 
 	if err := registryService.OrgRegistryUpdate(org.ID, registry); err != nil {

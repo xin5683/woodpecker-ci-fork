@@ -180,6 +180,11 @@ func (c *Compiler) createProcess(container *yaml_types.Container, workflow *yaml
 		}
 	}
 
+	idTokens, err := c.idTokens(container, stepType, environment, secretMapping, outputRefs)
+	if err != nil {
+		return nil, pipeline_errors.NewCompilerError(err, c.file, container.Name)
+	}
+
 	if utils.MatchImageWithType(container.Image, c.escalatedMatchType, c.escalated...) && container.IsPlugin() {
 		privileged = true
 	}
@@ -187,6 +192,10 @@ func (c *Compiler) createProcess(container *yaml_types.Container, workflow *yaml
 	authConfig := backend_types.Auth{}
 	for _, registry := range c.registries {
 		if utils.MatchHostname(container.Image, registry.Hostname) {
+			if registry.Dynamic {
+				authConfig.RegistryID = registry.ID
+				break
+			}
 			authConfig.Username = registry.Username
 			authConfig.Password = registry.Password
 			break
@@ -245,6 +254,7 @@ func (c *Compiler) createProcess(container *yaml_types.Container, workflow *yaml
 		ContainerNameScheme: c.ContainerNameScheme,
 		DependsOn:           container.DependsOn.Names(),
 		OutputRefs:          outputRefs,
+		IDTokens:            idTokens,
 	}, nil
 }
 

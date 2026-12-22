@@ -108,6 +108,7 @@ var scopeRules = []scopeRule{
 	publicRule("/logout"),
 	publicRule("/switch-account"),
 	publicRule("/authorize/*"),
+	publicRule("/oidc/*"),
 	publicRule("/metrics"),
 	publicRule("/version"),
 	publicRule("/healthz"),

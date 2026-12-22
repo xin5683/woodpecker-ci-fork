@@ -81,3 +81,24 @@ func TestConfigAuth(t *testing.T) {
 	assert.Contains(t, render(&model.User{ID: 1, Hash: "h"}, []*model.UserForge{}),
 		`window.CROW_AUTH = {"oidc":{"enabled":true,"name":"Acme SSO"},"ldap":{"enabled":false,"name":""},"managed_roles":["auditor"],"forge_login":false,"forge_count":0};`)
 }
+
+func TestConfigAppLinkBase(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	render := func() string {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodGet, "/web-config.js", nil)
+		Config(c)
+		return w.Body.String()
+	}
+
+	original := server.Config.Server.AppLinkBase
+	t.Cleanup(func() { server.Config.Server.AppLinkBase = original })
+
+	server.Config.Server.AppLinkBase = ""
+	assert.Contains(t, render(), `window.CROW_APP_LINK_BASE = "";`)
+
+	server.Config.Server.AppLinkBase = "https://crowci.com/o/"
+	assert.Contains(t, render(), `window.CROW_APP_LINK_BASE = "https://crowci.com/o/";`)
+}

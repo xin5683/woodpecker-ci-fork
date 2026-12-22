@@ -32,6 +32,7 @@ import (
 	"codefloe.com/crowci/crow/v7/pipeline/frontend/yaml/utils"
 	"codefloe.com/crowci/crow/v7/shared/cachekey"
 	"codefloe.com/crowci/crow/v7/shared/constant"
+	"codefloe.com/crowci/crow/v7/shared/pluginregistry"
 	"codefloe.com/crowci/crow/v7/shared/yaml"
 )
 
@@ -52,6 +53,8 @@ type Linter struct {
 	privilegedPluginsMatchType string
 	trustedClonePlugins        *[]string
 	approvalTimeoutMax         time.Duration
+	manifests                  ManifestResolver
+	unsubstituted              bool
 }
 
 type TrustedConfiguration struct {
@@ -119,6 +122,9 @@ func (l *Linter) lintFile(config *WorkflowConfig) error {
 		linterErr = errors.Join(linterErr, err)
 	}
 	if err := l.lintStepOutputs(config); err != nil {
+		linterErr = errors.Join(linterErr, err)
+	}
+	if err := l.lintIDTokens(config); err != nil {
 		linterErr = errors.Join(linterErr, err)
 	}
 
@@ -222,7 +228,9 @@ func (l *Linter) lintArtifacts(config *WorkflowConfig) error {
 			continue
 		}
 
-		if err := cachekey.ValidateArtifactName(artifact.Name); err != nil {
+		// A name with a placeholder can only be checked once it is substituted.
+		placeholder := l.unsubstituted && strings.Contains(artifact.Name, "${")
+		if err := cachekey.ValidateArtifactName(artifact.Name); err != nil && !placeholder {
 			addErr(field+".name", err.Error())
 		} else if first, ok := names[artifact.Name]; ok {
 			addErr(field+".name", fmt.Sprintf("artifact name is already used by artifacts[%d]", first))
@@ -334,10 +342,19 @@ func (l *Linter) lintContainers(config *WorkflowConfig, area string) error {
 		if err := l.lintPluginRestrictions(config, container, area); err != nil {
 			linterErr = errors.Join(linterErr, err)
 		}
+		if err := l.lintCloneCredentials(config, container, area); err != nil {
+			linterErr = errors.Join(linterErr, err)
+		}
 		if err := l.lintDependsOn(config, container, area); err != nil {
 			linterErr = errors.Join(linterErr, err)
 		}
 		if err := l.lintTmpfs(config, container, area); err != nil {
+			linterErr = errors.Join(linterErr, err)
+		}
+		if err := l.lintDuplicateSettings(config, container, area); err != nil {
+			linterErr = errors.Join(linterErr, err)
+		}
+		if err := l.lintPluginManifest(config, container, area); err != nil {
 			linterErr = errors.Join(linterErr, err)
 		}
 	}
@@ -390,6 +407,49 @@ func (l *Linter) lintPluginRestrictions(config *WorkflowConfig, c *types.Contain
 		linterErr = errors.Join(linterErr, newLinterError(
 			"Plugin steps may not set `secrets:`. Pass secrets via `settings:` with `from_secret:` instead. A plugin with `secrets:` set is not treated as a plugin and is neither granted plugin-restricted secret access nor escalated to privileged mode.",
 			config.File, yamlPath, false,
+		))
+	}
+	return linterErr
+}
+
+// lintCloneCredentials reports what a trusted clone plugin cannot use while
+// the repository has no `security` privilege. Such a step gets the Git
+// credentials and keeps them in the plugin's own home, so the compiler drops
+// the settings in constant.TrustedCloneLockedEnv and refuses volumes.
+func (l *Linter) lintCloneCredentials(config *WorkflowConfig, c *types.Container, area string) error {
+	if area == "services" || l.trusted.Security || !c.IsPlugin() {
+		return nil
+	}
+	trustedClonePlugins := constant.TrustedClonePlugins
+	if l.trustedClonePlugins != nil {
+		trustedClonePlugins = *l.trustedClonePlugins
+	}
+	if !c.IsTrustedCloneImage(trustedClonePlugins) {
+		return nil
+	}
+
+	var linterErr error
+	yamlPath := fmt.Sprintf("%s.%s", area, c.Name)
+	for _, key := range slices.Sorted(maps.Keys(c.Settings)) {
+		env := "PLUGIN_" + pluginregistry.NormalizeKey(key)
+		if !slices.Contains(constant.TrustedCloneLockedEnv, env) {
+			continue
+		}
+		linterErr = errors.Join(linterErr, newLinterError(
+			fmt.Sprintf("The setting `%s` is ignored: a trusted clone plugin keeps the Git credentials in its own home. To allow it, check the 'security' option in the 'Privileges & Security' repository settings.", key),
+			config.File, fmt.Sprintf("%s.settings.%s", yamlPath, key), true,
+		))
+	}
+	if len(c.Volumes.Volumes) != 0 {
+		linterErr = errors.Join(linterErr, newTrustedLinterError(
+			"Insufficient `security` privileges. A trusted clone plugin keeps the Git credentials in its own home. To allow using 'volumes' options on it, check the 'security' option in the 'Privileges & Security' repository settings.",
+			config.File, yamlPath, "security",
+		))
+	}
+	if len(c.TempVolumes.Volumes) != 0 {
+		linterErr = errors.Join(linterErr, newTrustedLinterError(
+			"Insufficient `security` privileges. A trusted clone plugin keeps the Git credentials in its own home. To allow using 'temp_volumes' options on it, check the 'security' option in the 'Privileges & Security' repository settings.",
+			config.File, yamlPath, "security",
 		))
 	}
 	return linterErr
@@ -499,7 +559,36 @@ func (l *Linter) lintPrivilegedPlugins(config *WorkflowConfig, c *types.Containe
 		}
 	}
 
+	// A plugin whose image is privileged only for other tags runs without
+	// privileges. Say so here, because the plugin itself can only report that
+	// its daemon did not start.
+	if l.privilegedPlugins != nil && c.IsPlugin() {
+		if allowed := utils.ImagePatternsForOtherTags(c.Image, l.privilegedPluginsMatchType, *l.privilegedPlugins...); len(allowed) > 0 {
+			msg := privilegedTagMessage(c.Image, utils.LowestMatchingVersion(c.Image, l.privilegedPluginsMatchType, allowed...))
+			return newLinterError(msg, config.File, fmt.Sprintf("%s.%s", area, c.Name), false)
+		}
+	}
+
 	return nil
+}
+
+// privilegedTagMessage tells the author of a workflow which version of a plugin
+// to use instead. The lowest version is empty when it is unknown.
+func privilegedTagMessage(image, lowest string) string {
+	name, tag := utils.SplitImageTag(image)
+	plugin := name[strings.LastIndex(name, "/")+1:]
+
+	reason := fmt.Sprintf("Version %s of the plugin '%s' is not allowed for this Crow instance.", tag, plugin)
+	switch {
+	case tag == "":
+		reason = fmt.Sprintf("The plugin '%s' needs a version for this Crow instance.", plugin)
+	case strings.Contains(tag, "sha256:"):
+		reason = fmt.Sprintf("The plugin '%s' is pinned to a digest, which is not allowed for this Crow instance.", plugin)
+	}
+	if lowest == "" {
+		return reason + "\nAsk an administrator of this Crow instance which versions are allowed."
+	}
+	return fmt.Sprintf("%s\nThe oldest allowed version is %s.\nTo fix this, set `image: %s:%s`.", reason, lowest, name, lowest)
 }
 
 func (l *Linter) lintSettings(config *WorkflowConfig, c *types.Container, field string) error {

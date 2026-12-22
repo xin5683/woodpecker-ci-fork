@@ -165,7 +165,7 @@ func (p *DistributedPublisher) publishLocal(message Message) {
 		case <-ctx.Done():
 			continue
 		default:
-			go (*receiver)(message)
+			(*receiver)(message)
 		}
 	}
 }

@@ -52,6 +52,37 @@ describe('registry dialog', () => {
     wrapper.unmount();
   });
 
+  it('shows the fields of the provider type of a registry', async () => {
+    const wrapper = await openDialog({
+      registry: {
+        id: 2,
+        address: '123456789012.dkr.ecr.eu-central-1.amazonaws.com',
+        type: 'aws_ecr',
+        provider_config: { access_key_id: 'AKIAEXAMPLE' },
+      },
+    });
+
+    expect(document.querySelector('#registry-username')).toBeNull();
+    expect(document.querySelector<HTMLInputElement>('#registry-access-key-id')?.value).toBe('AKIAEXAMPLE');
+    expect(document.querySelector('#registry-region')).not.toBeNull();
+    expect(document.querySelector<HTMLButtonElement>('#registry-type')?.disabled).toBe(true);
+
+    wrapper.unmount();
+  });
+
+  it('fills in the Scaleway username for a Scaleway address', async () => {
+    const wrapper = await openDialog();
+
+    const address = document.querySelector<HTMLInputElement>('#registry-address')!;
+    address.value = 'rg.fr-par.scw.cloud';
+    address.dispatchEvent(new Event('input'));
+    await flushPromises();
+
+    expect(document.querySelector<HTMLInputElement>('#registry-username')?.value).toBe('nologin');
+
+    wrapper.unmount();
+  });
+
   it('shows a loading state on the submit button while saving', async () => {
     const wrapper = await openDialog({ isSaving: true });
 

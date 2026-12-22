@@ -16,7 +16,6 @@ package compiler
 
 import (
 	"fmt"
-	"maps"
 	"path"
 	"slices"
 
@@ -38,6 +37,10 @@ type Registry struct {
 	Hostname string
 	Username string
 	Password string
+	// ID and Dynamic mark a registry whose credentials are minted when the
+	// workflow is dispatched; such a registry carries no username or password.
+	ID      int64
+	Dynamic bool
 }
 
 type Secret struct {
@@ -308,9 +311,8 @@ func (c *Compiler) Compile(conf *yaml_types.Workflow) (*backend_types.Config, er
 			}
 			step.DependsOn = resolvableDependencies(container.DependsOn, stepNames)
 
-			// only inject netrc if it's a trusted repo or a trusted plugin
-			if c.securityTrustedPipeline || (container.IsPlugin() && container.IsTrustedCloneImage(c.trustedClonePlugins)) {
-				maps.Copy(step.Environment, c.cloneEnv)
+			if err := c.injectCloneCredentials(container, step); err != nil {
+				return nil, err
 			}
 
 			allSteps = append(allSteps, &dagCompilerStep{
@@ -374,9 +376,8 @@ func (c *Compiler) Compile(conf *yaml_types.Workflow) (*backend_types.Config, er
 		}
 		step.DependsOn = resolvableDependencies(container.DependsOn, stepNames)
 
-		// only inject netrc if it's a trusted repo or a trusted plugin
-		if c.securityTrustedPipeline || (container.IsPlugin() && container.IsTrustedCloneImage(c.trustedClonePlugins)) {
-			maps.Copy(step.Environment, c.cloneEnv)
+		if err := c.injectCloneCredentials(container, step); err != nil {
+			return nil, err
 		}
 
 		hasExplicitDependencies := container.DependsOn != nil

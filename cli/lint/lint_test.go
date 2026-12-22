@@ -113,3 +113,25 @@ steps:
 	assert.NoError(t, err)
 	assert.Contains(t, output, "matrix entry 2 is identical to entry 1")
 }
+
+func TestLintYAMLConfigAcceptsVariablesInNames(t *testing.T) {
+	config := `when:
+  event: push
+matrix:
+  TARGET: [android, ios]
+steps:
+  build:
+    image: alpine
+    temp_volumes:
+      - cache-${TARGET}:/cache
+    commands:
+      - "true"
+artifacts:
+  - name: "${TARGET}-build"
+    paths: [dist]
+`
+	output, err := lintYAMLConfig(Options{Strict: true}, "build.yaml", config)
+
+	assert.NoError(t, err)
+	assert.Equal(t, "✅ Config is valid\n", output)
+}

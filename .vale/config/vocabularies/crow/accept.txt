@@ -1,3 +1,4 @@
+(?i)appleboy
 (?i)arbinel
 (?i)authentik
 (?i)autoscaler(?:s|'s)?
@@ -20,6 +21,7 @@
 (?i)keystone
 (?i)kubernetes
 (?i)launchd
+(?i)liberapay
 (?i)linode
 (?i)linux
 (?i)netavark
@@ -32,6 +34,7 @@
 (?i)rootful
 (?i)sccache
 (?i)scaleway
+(?i)thegeeklab
 (?i)tweakcn
 (?i)vultr
 (?i)xorm
@@ -45,3 +48,6 @@ ntfy
 Unwatch
 Tink
 Tinkey
+Sigstore
+Fulcio
+AGit$

@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"codefloe.com/crowci/crow/v7/server/model"
 	"codefloe.com/crowci/crow/v7/server/pipeline"
@@ -58,7 +59,8 @@ func TestMergeIntegrationConfig(t *testing.T) {
 			ClientID:     "fdb4238c-21b5-4d15-b333-1b4ed12d3354",
 			ClientSecret: "client-secret",
 		}
-		oldJSON, _ := json.Marshal(oldConfig)
+		oldJSON, err := json.Marshal(oldConfig)
+		require.NoError(t, err)
 
 		newConfig := model.AzureKeyVaultConfig{
 			VaultURL:     "https://new-vault.example.com",
@@ -66,7 +68,8 @@ func TestMergeIntegrationConfig(t *testing.T) {
 			ClientID:     "fdb4...3354",
 			ClientSecret: "",
 		}
-		newJSON, _ := json.Marshal(newConfig)
+		newJSON, err := json.Marshal(newConfig)
+		require.NoError(t, err)
 
 		result, err := mergeIntegrationConfig(model.IntegrationTypeAzureKeyVault, string(oldJSON), string(newJSON))
 		assert.NoError(t, err)
@@ -87,7 +90,8 @@ func TestMergeIntegrationConfig(t *testing.T) {
 			ClientID:     "old-client-id",
 			ClientSecret: "old-client-secret",
 		}
-		oldJSON, _ := json.Marshal(oldConfig)
+		oldJSON, err := json.Marshal(oldConfig)
+		require.NoError(t, err)
 
 		newConfig := model.AzureKeyVaultConfig{
 			VaultURL:     "https://vault.example.com",
@@ -95,7 +99,8 @@ func TestMergeIntegrationConfig(t *testing.T) {
 			ClientID:     "new-client-id",
 			ClientSecret: "new-client-secret",
 		}
-		newJSON, _ := json.Marshal(newConfig)
+		newJSON, err := json.Marshal(newConfig)
+		require.NoError(t, err)
 
 		result, err := mergeIntegrationConfig(model.IntegrationTypeAzureKeyVault, string(oldJSON), string(newJSON))
 		assert.NoError(t, err)
@@ -115,7 +120,8 @@ func TestMergeIntegrationConfig(t *testing.T) {
 			MountPath: "secret",
 			AuthPath:  "auth/approle",
 		}
-		oldJSON, _ := json.Marshal(oldConfig)
+		oldJSON, err := json.Marshal(oldConfig)
+		require.NoError(t, err)
 
 		newConfig := model.VaultConfig{
 			Address:   "https://vault.example.com",
@@ -124,7 +130,8 @@ func TestMergeIntegrationConfig(t *testing.T) {
 			MountPath: "secret",
 			AuthPath:  "auth/approle",
 		}
-		newJSON, _ := json.Marshal(newConfig)
+		newJSON, err := json.Marshal(newConfig)
+		require.NoError(t, err)
 
 		result, err := mergeIntegrationConfig(model.IntegrationTypeVault, string(oldJSON), string(newJSON))
 		assert.NoError(t, err)
@@ -143,7 +150,8 @@ func TestMergeIntegrationConfig(t *testing.T) {
 			MountPath: "secret",
 			AuthPath:  "auth/approle",
 		}
-		oldJSON, _ := json.Marshal(oldConfig)
+		oldJSON, err := json.Marshal(oldConfig)
+		require.NoError(t, err)
 
 		newConfig := model.VaultConfig{
 			Address:   "https://vault.example.com",
@@ -152,7 +160,8 @@ func TestMergeIntegrationConfig(t *testing.T) {
 			MountPath: "secret",
 			AuthPath:  "auth/approle",
 		}
-		newJSON, _ := json.Marshal(newConfig)
+		newJSON, err := json.Marshal(newConfig)
+		require.NoError(t, err)
 
 		result, err := mergeIntegrationConfig(model.IntegrationTypeVault, string(oldJSON), string(newJSON))
 		assert.NoError(t, err)
@@ -171,7 +180,8 @@ func TestMergeIntegrationConfig(t *testing.T) {
 			MountPath: "secret",
 			AuthPath:  "auth/approle",
 		}
-		oldJSON, _ := json.Marshal(oldConfig)
+		oldJSON, err := json.Marshal(oldConfig)
+		require.NoError(t, err)
 
 		newConfig := model.VaultConfig{
 			Address:   "https://vault.example.com",
@@ -180,7 +190,8 @@ func TestMergeIntegrationConfig(t *testing.T) {
 			MountPath: "secret",
 			AuthPath:  "auth/approle",
 		}
-		newJSON, _ := json.Marshal(newConfig)
+		newJSON, err := json.Marshal(newConfig)
+		require.NoError(t, err)
 
 		result, err := mergeIntegrationConfig(model.IntegrationTypeVault, string(oldJSON), string(newJSON))
 		assert.NoError(t, err)
@@ -199,7 +210,8 @@ func TestMergeIntegrationConfig(t *testing.T) {
 			MountPath: "old-mount",
 			AuthPath:  "auth/approle",
 		}
-		oldJSON, _ := json.Marshal(oldConfig)
+		oldJSON, err := json.Marshal(oldConfig)
+		require.NoError(t, err)
 
 		newConfig := model.VaultConfig{
 			Address:   "https://new-vault.example.com",
@@ -208,7 +220,8 @@ func TestMergeIntegrationConfig(t *testing.T) {
 			MountPath: "new-mount",
 			AuthPath:  "auth/new-approle",
 		}
-		newJSON, _ := json.Marshal(newConfig)
+		newJSON, err := json.Marshal(newConfig)
+		require.NoError(t, err)
 
 		result, err := mergeIntegrationConfig(model.IntegrationTypeVault, string(oldJSON), string(newJSON))
 		assert.NoError(t, err)
@@ -237,7 +250,8 @@ func TestMergeIntegrationConfig(t *testing.T) {
 				CACert:     "real-ca-cert",
 			},
 		}
-		oldJSON, _ := json.Marshal(oldConfig)
+		oldJSON, err := json.Marshal(oldConfig)
+		require.NoError(t, err)
 
 		newConfig := model.VaultConfig{
 			Address:  "https://vault.example.com",
@@ -249,7 +263,8 @@ func TestMergeIntegrationConfig(t *testing.T) {
 				CACert:     "[certificate present]",
 			},
 		}
-		newJSON, _ := json.Marshal(newConfig)
+		newJSON, err := json.Marshal(newConfig)
+		require.NoError(t, err)
 
 		result, err := mergeIntegrationConfig(model.IntegrationTypeVault, string(oldJSON), string(newJSON))
 		assert.NoError(t, err)
@@ -269,14 +284,16 @@ func TestMergeIntegrationConfig(t *testing.T) {
 			RoleID:   "role-id",
 			SecretID: "old-secret-id",
 		}
-		oldJSON, _ := json.Marshal(oldConfig)
+		oldJSON, err := json.Marshal(oldConfig)
+		require.NoError(t, err)
 
 		newConfig := model.VaultConfig{
 			Address:  "https://vault.example.com",
 			RoleID:   "role-id",
 			SecretID: "new-secret-id", // new value provided
 		}
-		newJSON, _ := json.Marshal(newConfig)
+		newJSON, err := json.Marshal(newConfig)
+		require.NoError(t, err)
 
 		result, err := mergeIntegrationConfig(model.IntegrationTypeVault, string(oldJSON), string(newJSON))
 		assert.NoError(t, err)

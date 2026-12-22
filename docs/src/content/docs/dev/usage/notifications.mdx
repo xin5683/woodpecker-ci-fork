@@ -304,7 +304,7 @@ To post to a service inside your network, an administrator lists its host in [`C
 
 ## Mobile push notifications
 
-The Crow mobile app for iOS can receive push notifications for approval gates and failed watched pipelines.
+The Crow mobile apps for iOS and Android can receive push notifications for approval gates and failed watched pipelines.
 Push is off until an administrator sets [`CROW_PUSH_RELAY_URL`](/dev/configuration/env-vars/notifications/#push_relay_url).
 When it is on, `/version` reports `"push": true`, and the app registers each device with every signed-in account on that server.
 
@@ -317,15 +317,16 @@ Crow sends two events, each to every registered device of the users concerned:
 Each gate and each failed pipeline is sent once, also across server restarts.
 Delivery runs in the background with a five-second timeout and never delays or fails a pipeline.
 
-Crow does not talk to Apple directly.
-It posts each notification to the relay, which signs it with the Apple Push Notification service key of the app and forwards it to the device.
+Crow does not talk to Apple or Google directly.
+It posts each notification to the relay, which forwards it to the device through the Apple Push Notification service or Firebase Cloud Messaging.
 Each request carries the device token, the title, the repository name, the pipeline number and the pipeline link, but no user token or log.
 The relay is open source in the `relay/` directory of [crowci/mobile](https://codefloe.com/crowci/mobile).
-Self-hosting a relay is out of scope here, since it needs an Apple key for the app.
+Self-hosting a relay is out of scope here, since it needs the keys of the app.
 
 The app manages devices through the API, authenticated as the user:
 
-- `PUT /api/v1/user/push-devices` with `{"token": "<hex>", "platform": "ios", "name": "<optional>"}` registers or refreshes a device.
+- `PUT /api/v1/user/push-devices` with `{"token": "<token>", "platform": "ios", "name": "<optional>"}` registers or refreshes a device.
+  `platform` is `ios` with an Apple device token in hex, or `android` with a Firebase installation ID.
   A token registered by another user moves to the current user.
 - `DELETE /api/v1/user/push-devices/{token}` removes a device.
 

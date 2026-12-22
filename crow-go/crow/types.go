@@ -96,6 +96,7 @@ type (
 		NetrcTrustedPlugins          []string             `json:"netrc_trusted"`
 		LogsPipelinesKeepMin         int64                `json:"logs_keep_min"`
 		LogsDurationKeep             string               `json:"logs_keep_duration"`
+		IDTokenIssuer                string               `json:"id_token_issuer,omitempty"`
 	}
 
 	// RepoPatch defines a repository patch request.
@@ -192,6 +193,20 @@ type (
 		Address  string `json:"address"`
 		Username string `json:"username"`
 		Password string `json:"password,omitempty"`
+		// Type is static, aws_ecr, gcp_artifact_registry or azure_acr; empty means static.
+		Type           string                  `json:"type,omitempty"`
+		ProviderConfig *RegistryProviderConfig `json:"provider_config,omitempty"`
+	}
+
+	// RegistryProviderConfig holds the non-secret settings of a provider
+	// registry. Its secret goes in Registry.Password.
+	RegistryProviderConfig struct {
+		Auth        string `json:"auth,omitempty"`
+		Region      string `json:"region,omitempty"`
+		AccessKeyID string `json:"access_key_id,omitempty"`
+		RoleARN     string `json:"role_arn,omitempty"`
+		TenantID    string `json:"tenant_id,omitempty"`
+		ClientID    string `json:"client_id,omitempty"`
 	}
 
 	// Secret represents a secret variable, such as a password or token.

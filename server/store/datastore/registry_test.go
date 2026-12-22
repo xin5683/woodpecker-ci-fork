@@ -203,3 +203,33 @@ func TestGlobalRegistryList(t *testing.T) {
 
 	assert.True(t, list[0].IsGlobal())
 }
+
+func TestRegistryProviderRoundTrip(t *testing.T) {
+	store, closer := newTestStore(t, new(model.Registry))
+	defer closer()
+
+	require.NoError(t, store.RegistryCreate(&model.Registry{RepoID: 1, Address: "ghcr.io", Username: "foo", Password: "bar"}))
+	static, err := store.RegistryFind(&model.Repo{ID: 1}, "ghcr.io")
+	require.NoError(t, err)
+	assert.Equal(t, model.RegistryTypeStatic, static.Type, "a registry without a type is static")
+	assert.Equal(t, model.RegistryProviderConfig{}, static.ProviderConfig)
+
+	cfg := model.RegistryProviderConfig{Auth: model.RegistryAuthStatic, AccessKeyID: "AKIA", RoleARN: "arn:aws:iam::123456789012:role/pull"}
+	require.NoError(t, store.RegistryCreate(&model.Registry{
+		RepoID:         1,
+		Address:        "123456789012.dkr.ecr.eu-central-1.amazonaws.com",
+		Password:       "secret",
+		Type:           model.RegistryTypeAWSECR,
+		ProviderConfig: cfg,
+	}))
+	ecr, err := store.RegistryFind(&model.Repo{ID: 1}, "123456789012.dkr.ecr.eu-central-1.amazonaws.com")
+	require.NoError(t, err)
+	assert.Equal(t, model.RegistryTypeAWSECR, ecr.Type)
+	assert.Equal(t, cfg, ecr.ProviderConfig)
+
+	ecr.ProviderConfig.Region = "eu-central-1"
+	require.NoError(t, store.RegistryUpdate(ecr))
+	updated, err := store.RegistryFind(&model.Repo{ID: 1}, ecr.Address)
+	require.NoError(t, err)
+	assert.Equal(t, "eu-central-1", updated.ProviderConfig.Region)
+}

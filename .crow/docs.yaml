@@ -1,3 +1,10 @@
+variables:
+  # the server checks a value against every workflow that declares task, so
+  # docs.yaml and patch-release.yaml list the same options
+  task:
+    description: Workflow to run
+    options: [docs, patch-release]
+
 when:
   - event: push
     branch: ${CI_REPO_DEFAULT_BRANCH}

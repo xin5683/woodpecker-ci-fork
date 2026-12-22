@@ -17,6 +17,7 @@ package forgejo
 import (
 	"bytes"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -433,5 +434,57 @@ func TestPullRequestLabelEvents(t *testing.T) {
 			assert.Equal(t, model.EventPullEdited, pipeline.Event)
 			assert.Equal(t, []string{"Kind/Bug", "Kind/Security"}, []string(pipeline.PullRequestLabels))
 		})
+	}
+}
+
+var actionRe = regexp.MustCompile(`"action": "[a-z_]+"`)
+
+func TestPullRequestFromFork(t *testing.T) {
+	sameRepo := fixtures.HookPullRequestUpdated
+	agit := fixtures.HookPullRequestAGit
+	agitNoFlow := strings.Replace(agit, `"flow": 1`, `"flow": 0`, 1)
+	agitNoRef := strings.Replace(agit, `"ref": "refs/pull/3/head"`, `"ref": "topic"`, 1)
+	assert.NotEqual(t, agit, agitNoFlow)
+	assert.NotEqual(t, agit, agitNoRef)
+
+	tests := []struct {
+		name     string
+		payload  string
+		fromFork bool
+	}{
+		{name: "branch of the same repository", payload: sameRepo, fromFork: false},
+		{name: "branch of the same repository with flow 0", payload: strings.Replace(sameRepo, `"pin_order": 0`, `"pin_order": 0, "flow": 0`, 1), fromFork: false},
+		{name: "branch of another repository", payload: strings.Replace(sameRepo, `"repo_id": 6`, `"repo_id": 7`, 1), fromFork: true},
+		{name: "AGit flow", payload: agit, fromFork: true},
+		{name: "AGit flow by flow field only", payload: agitNoRef, fromFork: true},
+		{name: "AGit flow by head ref only", payload: agitNoFlow, fromFork: true},
+	}
+
+	// The action decides the event, and every pull request event has to agree.
+	actions := map[string]model.WebhookEvent{
+		actionOpen:         model.EventPull,
+		actionSync:         model.EventPull,
+		actionClose:        model.EventPullClosed,
+		actionEdited:       model.EventPullEdited,
+		actionLabelUpdated: model.EventPullEdited,
+		actionLabelCleared: model.EventPullEdited,
+	}
+
+	for _, tc := range tests {
+		for action, event := range actions {
+			t.Run(tc.name+"/"+action, func(t *testing.T) {
+				payload := actionRe.ReplaceAllString(tc.payload, `"action": "`+action+`"`)
+				req, err := http.NewRequest(http.MethodPost, "/api/hook", strings.NewReader(payload))
+				assert.NoError(t, err)
+				req.Header.Set(hookEvent, hookPullRequest)
+
+				_, pipeline, err := parseHook(req)
+				assert.NoError(t, err)
+				if assert.NotNil(t, pipeline) {
+					assert.Equal(t, event, pipeline.Event)
+					assert.Equal(t, tc.fromFork, pipeline.FromFork)
+				}
+			})
+		}
 	}
 }

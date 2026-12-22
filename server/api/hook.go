@@ -17,8 +17,11 @@
 package api
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strconv"
@@ -360,7 +363,27 @@ func PostHook(c *gin.Context) {
 	}
 
 	//
-	// 2. Parse the webhook data
+	// 2. Check the signature of the payload, on the forges that sign it
+	//
+
+	if verifier, ok := _forge.(forge.HookVerifier); ok {
+		body, err := io.ReadAll(http.MaxBytesReader(c.Writer, hookBody(c.Request), maxHookBody))
+		if err != nil {
+			log.Warn().Err(err).Str("repo", repo.FullName).Msg("cannot read hook body")
+			c.String(http.StatusBadRequest, "failure to read hook body")
+			return
+		}
+		if err := verifier.VerifyHook(c.Request, body, repo); err != nil {
+			log.Warn().Err(err).Str("repo", repo.FullName).Int64("repo-id", repo.ID).
+				Msg("rejecting hook: repair the repository if its webhook has no secret")
+			c.String(http.StatusUnauthorized, "failure to verify hook signature")
+			return
+		}
+		c.Request.Body = io.NopCloser(bytes.NewReader(body))
+	}
+
+	//
+	// 3. Parse the webhook data
 	//
 
 	repoFromForge, pipelineFromForge, err := _forge.Hook(c, c.Request)
@@ -397,7 +420,7 @@ func PostHook(c *gin.Context) {
 	}
 
 	//
-	// 3. Check the repo from the token is matching the repo returned by the forge
+	// 4. Check the repo from the token is matching the repo returned by the forge
 	//
 
 	if repo.ForgeRemoteID != repoFromForge.ForgeRemoteID {
@@ -407,7 +430,7 @@ func PostHook(c *gin.Context) {
 	}
 
 	//
-	// 4. Check if the repo is active and has an owner
+	// 5. Check if the repo is active and has an owner
 	//
 
 	if !repo.IsActive {
@@ -454,19 +477,22 @@ func PostHook(c *gin.Context) {
 	}
 
 	//
-	// 4. Update the repo
+	// 6. Update the repo
 	//
 
-	if repo.FullName != repoFromForge.FullName {
-		// create a redirection
-		err = _store.CreateRedirection(&model.Redirection{ForgeID: repo.ForgeID, RepoID: repo.ID, FullName: repo.FullName})
-		if err != nil {
-			_ = c.AbortWithError(http.StatusInternalServerError, err)
-			return
+	// The payload alone never changes who owns the repo, what it is called,
+	// where it is cloned from or whether it is private: the forge confirms it.
+	if from := confirmedHookRepo(c, _forge, user, repo, repoFromForge); from != nil {
+		if repo.FullName != from.FullName {
+			// create a redirection
+			err = _store.CreateRedirection(&model.Redirection{ForgeID: repo.ForgeID, RepoID: repo.ID, FullName: repo.FullName})
+			if err != nil {
+				_ = c.AbortWithError(http.StatusInternalServerError, err)
+				return
+			}
 		}
+		repo.Update(from)
 	}
-
-	repo.Update(repoFromForge)
 	// A repo transferred to another owner must leave its previous org, or its
 	// pipelines keep receiving that org's secrets and registries.
 	if err := syncRepoOrg(c, _store, _forge, user, repo); err != nil {
@@ -481,7 +507,7 @@ func PostHook(c *gin.Context) {
 	}
 
 	//
-	// 5. Check if pull requests are allowed for this repo
+	// 7. Check if pull requests are allowed for this repo
 	//
 
 	if (pipelineFromForge.Event == model.EventPull || pipelineFromForge.Event == model.EventPullClosed || pipelineFromForge.Event == model.EventPullEdited) && !repo.AllowPull {
@@ -491,7 +517,7 @@ func PostHook(c *gin.Context) {
 	}
 
 	//
-	// 6. Check the repo's deploy rules for forge deployment events
+	// 8. Check the repo's deploy rules for forge deployment events
 	//
 
 	if pipelineFromForge.Event == model.EventDeploy {
@@ -514,7 +540,7 @@ func PostHook(c *gin.Context) {
 	}
 
 	//
-	// 7. Finally create a pipeline
+	// 9. Finally create a pipeline
 	//
 
 	log.Trace().Str("repo", repo.FullName).Str("event", string(pipelineFromForge.Event)).Msg("PostHook: about to create pipeline")
@@ -526,6 +552,57 @@ func PostHook(c *gin.Context) {
 		log.Trace().Str("repo", repo.FullName).Int64("pipeline-id", pl.ID).Msg("PostHook: pipeline created successfully")
 		c.JSON(http.StatusOK, pl)
 	}
+}
+
+// maxHookBody bounds the webhook body that is read to check its signature.
+const maxHookBody = 32 << 20
+
+// hookBody returns the body of a webhook request, which is nil for a request
+// built without one.
+func hookBody(r *http.Request) io.ReadCloser {
+	if r.Body == nil {
+		return http.NoBody
+	}
+	return r.Body
+}
+
+// confirmedHookRepo returns the repository data a webhook may store for repo,
+// or nil when the stored data must stay as it is.
+//
+// A payload that agrees with the stored repository about its owner, name,
+// clone URLs and privacy is used as sent. One that differs is only a hint
+// that the repository changed on the forge: the repository is read from the
+// forge again by its remote ID with the credentials of its owner, and that
+// answer is stored instead. When the forge cannot be asked, nothing changes
+// and the event is handled for the repository as stored.
+func confirmedHookRepo(ctx context.Context, _forge forge.Forge, user *model.User, repo, fromHook *model.Repo) *model.Repo {
+	if !hookChangesRepo(repo, fromHook) {
+		return fromHook
+	}
+
+	fromForge, err := _forge.Repo(ctx, user, repo.ForgeRemoteID, repo.Owner, repo.Name)
+	if err != nil {
+		log.Warn().Err(err).Str("repo", repo.FullName).Int64("repo-id", repo.ID).
+			Msg("cannot confirm the repo change of a hook with the forge, keeping the stored repo")
+		return nil
+	}
+	if fromForge == nil || fromForge.ForgeRemoteID != repo.ForgeRemoteID {
+		log.Warn().Str("repo", repo.FullName).Int64("repo-id", repo.ID).
+			Msg("forge returned another repo while confirming a hook, keeping the stored repo")
+		return nil
+	}
+	return fromForge
+}
+
+// hookChangesRepo reports whether a webhook payload names another owner,
+// name, clone URL or privacy than the stored repository.
+func hookChangesRepo(repo, fromHook *model.Repo) bool {
+	return repo.Owner != fromHook.Owner ||
+		repo.Name != fromHook.Name ||
+		repo.FullName != fromHook.FullName ||
+		repo.IsSCMPrivate != fromHook.IsSCMPrivate ||
+		(fromHook.Clone != "" && repo.Clone != fromHook.Clone) ||
+		(fromHook.CloneSSH != "" && repo.CloneSSH != fromHook.CloneSSH)
 }
 
 func getRepoFromToken(store store.Store, t *token.Token) (*model.Repo, error) {

@@ -299,6 +299,30 @@
             </FormItem>
           </FormField>
         </div>
+        <div v-if="repo.id_token_issuer" class="grid gap-2">
+          <div class="flex items-center gap-1">
+            <span class="text-sm leading-none font-medium text-foreground">
+              {{ $t('repo.settings.general.id_token_issuer.title') }}
+            </span>
+            <DocsLink :topic="$t('repo.settings.general.id_token_issuer.title')" url="usage/id-tokens/" />
+          </div>
+          <div class="flex items-center gap-2">
+            <code class="code-box-inline min-w-0 truncate" data-testid="id-token-issuer">{{
+              repo.id_token_issuer
+            }}</code>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              class="shrink-0 gap-2"
+              @click="copyIssuer(repo.id_token_issuer ?? '')"
+            >
+              <Icon name="content-copy" size="1rem" />
+              {{ isIssuerCopied() ? $t('copied') : $t('copy') }}
+            </Button>
+          </div>
+          <p class="text-sm text-muted-foreground">{{ $t('repo.settings.general.id_token_issuer.desc') }}</p>
+        </div>
       </SettingsPanel>
 
       <SettingsPanel
@@ -442,6 +466,7 @@ import type { CheckboxOption, RadioOption } from '~/components/form/form.types';
 import { Input } from '~/components/ui/input';
 import { Button } from '~/components/ui/button';
 import Icon from '~/components/atomic/Icon.vue';
+import DocsLink from '~/components/atomic/DocsLink.vue';
 import {
   NumberField,
   NumberFieldContent,
@@ -468,6 +493,7 @@ import {
 } from './log-retention';
 import type { LogRetentionMode } from './log-retention';
 import useApiClient from '~/compositions/useApiClient';
+import { useActionFeedback } from '~/compositions/useActionFeedback';
 import { useAsyncAction } from '~/compositions/useAsyncAction';
 import useAuthentication from '~/compositions/useAuthentication';
 import { useRouteDirtyGuard } from '~/compositions/useDirtyGuard';
@@ -489,6 +515,7 @@ const route = useRoute();
 const router = useRouter();
 
 const repo = requiredInject('repo');
+const { isActive: isIssuerCopied, copy: copyIssuer } = useActionFeedback();
 
 // Define Zod schema for repo settings
 const repoSettingsSchema = toTypedSchema(

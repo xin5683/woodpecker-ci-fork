@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -31,8 +32,25 @@ import (
 
 // fakeLogStore serves LogFindAfter from a growing list, like the logs table.
 type fakeLogStore struct {
-	mu   sync.Mutex
-	logs []*model.LogEntry
+	mu    sync.Mutex
+	logs  []*model.LogEntry
+	ended bool
+}
+
+// end marks the step as finished, like the replica that handled its end.
+func (f *fakeLogStore) end() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ended = true
+}
+
+func (f *fakeLogStore) step() *model.Step {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.ended {
+		return &model.Step{ID: 1, State: model.StatusSuccess}
+	}
+	return &model.Step{ID: 1, State: model.StatusRunning}
 }
 
 func (f *fakeLogStore) add(line int) {
@@ -58,6 +76,7 @@ func newDistributedForTest(t *testing.T, logs *fakeLogStore) *distributedLog {
 	store := store_mocks.NewMockStore(t)
 	store.On("LogFind", mock.Anything).Return(func(*model.Step) []*model.LogEntry { return logs.after(0) }, nil).Maybe()
 	store.On("LogFindAfter", int64(1), mock.Anything).Return(func(_, id int64) []*model.LogEntry { return logs.after(id) }, nil).Maybe()
+	store.On("StepLoad", int64(1)).Return(func(int64) *model.Step { return logs.step() }, nil).Maybe()
 	d, ok := NewDistributed(nil, store, "test").(*distributedLog)
 	require.True(t, ok)
 	return d
@@ -164,4 +183,39 @@ func TestDistributedLogViewerLeaves(t *testing.T) {
 	require.NoError(t, d.Close(t.Context(), 1))
 	res := <-staying
 	assert.Equal(t, []int{7}, res.lines)
+}
+
+// Close only reaches the replica that handled the end of the workflow. A
+// session on another replica ends once it sees that the step ended.
+func TestDistributedLogEndsSessionOfEndedStep(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		logs := &fakeLogStore{}
+		logs.add(1)
+		d := newDistributedForTest(t, logs)
+
+		var started sync.WaitGroup
+		started.Add(1)
+		watching := tail(t.Context(), d, &started)
+		started.Wait()
+
+		// the step goes on for a while without ending the session
+		time.Sleep(2 * stepStateCheckTicks * time.Second)
+		synctest.Wait()
+		assert.Equal(t, 1, sessionCount(d))
+
+		logs.add(2)
+		logs.end()
+		time.Sleep(stepStateCheckTicks * time.Second)
+		synctest.Wait()
+
+		select {
+		case res := <-watching:
+			require.NoError(t, res.err)
+			assert.Equal(t, []int{1, 2}, res.lines)
+			assert.True(t, res.completed, "missing completion reload signal")
+		default:
+			t.Fatal("Tail did not return after the step ended")
+		}
+		assert.Zero(t, sessionCount(d))
+	})
 }

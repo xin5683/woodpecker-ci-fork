@@ -65,6 +65,11 @@ var flags = []cli.Flag{
 		Value:   "semver",
 	},
 	&cli.StringFlag{
+		Sources: cli.EnvVars("CROW_PLUGIN_INDEX"),
+		Name:    "plugin-index",
+		Usage:   "URL or file path of a plugin registry index; plugin steps are checked against the manifests it lists",
+	},
+	&cli.StringFlag{
 		Sources: cli.EnvVars("WOODPECKER_BACKEND", "CROW_BACKEND"),
 		Name:    "backend-engine",
 		Usage:   "backend engine to run pipelines on",

@@ -850,6 +850,7 @@ import { useDate } from '~/compositions/useDate';
 import { requiredInject } from '~/compositions/useInjectProvide';
 import useNotifications from '~/compositions/useNotifications';
 import { useTheme } from '~/compositions/useTheme';
+import { usePipelineStore } from '~/store/pipelines';
 import type { Pipeline, PipelineStep, PipelineWorkflow } from '~/lib/api/types';
 import { commandTrace, findSectionId, groupLogLines } from '~/lib/log-folding';
 import type { LogIssueSeverity } from '~/lib/log-issues';
@@ -915,6 +916,7 @@ const pipeline = toRef(props, 'pipeline');
 const stepId = toRef(props, 'stepId');
 const repo = requiredInject('repo');
 const repoPermissions = requiredInject('repo-permissions');
+const pipelineStore = usePipelineStore();
 const apiClient = useApiClient();
 const route = useRoute();
 const { rerunningSteps, rerunStep } = usePipelineReruns(pipeline);
@@ -1655,6 +1657,31 @@ function scheduleLogRetry(slug: string, attempt = 0, lastError?: unknown) {
   }, delay);
 }
 
+// The server ends the stream with an "eof" error event once the step's log is
+// complete. The step state on the page may still read as running when its
+// last update was missed, so read the pipeline again: the step watch then
+// loads the stored log. A step that still runs gets its stream back.
+function refreshOnStreamEnd(source: EventSource, slug: string) {
+  source.addEventListener('error', (event) => {
+    if (!(event instanceof MessageEvent) || event.data !== 'eof' || stream.value !== source) return;
+    source.close();
+    clearLogRetry();
+    const pipelineNumber = pipeline.value.number;
+    void pipelineStore
+      .loadPipeline(repo.value.id, pipelineNumber, { silent: true })
+      .catch(() => undefined)
+      .finally(() => {
+        if (isUnmounted || loadedStepSlug.value !== slug || stream.value !== source || !isStepLive.value) return;
+        logRetryTimer = setTimeout(() => {
+          logRetryTimer = undefined;
+          if (!isUnmounted && loadedStepSlug.value === slug && stream.value === source && isStepLive.value) {
+            void loadLogs(true);
+          }
+        }, LOG_STREAM_REOPEN_MS);
+      });
+  });
+}
+
 function reopenStreamWhenClosed(source: EventSource, slug: string) {
   source.addEventListener('error', () => {
     if (source.readyState !== EventSource.CLOSED || stream.value !== source) return;
@@ -1720,6 +1747,7 @@ async function loadLogs(force = false) {
       flushLogs(true);
     });
     reopenStreamWhenClosed(stream.value, slug);
+    refreshOnStreamEnd(stream.value, slug);
     // The stream only replays what the server still holds in memory, which is
     // empty after a server restart. Fall back to the store if it stays quiet.
     if (step.value.started) {

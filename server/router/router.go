@@ -82,6 +82,10 @@ func Load(noRouteHandler http.HandlerFunc, middleware ...gin.HandlerFunc) http.H
 			auth.POST("/ldap", api.HandleLDAPLogin)
 		}
 
+		// OIDC discovery for the ID tokens of pipeline steps, one issuer per forge.
+		base.GET("/oidc/:forge_id/.well-known/openid-configuration", api.GetIDTokenDiscovery)
+		base.GET("/oidc/:forge_id/.well-known/jwks", api.GetIDTokenJWKS)
+
 		base.GET("/metrics", metrics.PromHandler())
 		base.GET("/version", api.Version)
 

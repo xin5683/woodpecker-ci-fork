@@ -424,3 +424,57 @@ func Test_MatchImageWithType(t *testing.T) {
 		assert.False(t, MatchImageWithType("foo/bar:6.1.2", "exact", "foo/bar:6.1.3"))
 	})
 }
+
+func Test_ImagePatternsForOtherTags(t *testing.T) {
+	gate := `^codefloe\.com/crow-plugins/docker-buildx(:(2|2\.8\.[2-9]))?$`
+
+	t.Run("regex covers the repository but not the tag", func(t *testing.T) {
+		assert.Equal(t, []string{gate}, ImagePatternsForOtherTags("codefloe.com/crow-plugins/docker-buildx:2.5.0", "regex", gate, "^foo/bar$"))
+	})
+	t.Run("regex matches the image", func(t *testing.T) {
+		assert.Nil(t, ImagePatternsForOtherTags("codefloe.com/crow-plugins/docker-buildx:2.8.2", "regex", gate))
+		assert.Nil(t, ImagePatternsForOtherTags("codefloe.com/crow-plugins/docker-buildx", "regex", gate))
+	})
+	t.Run("regex does not cover the repository", func(t *testing.T) {
+		assert.Nil(t, ImagePatternsForOtherTags("codefloe.com/other/docker-buildx:2.5.0", "regex", gate))
+	})
+	t.Run("regex with a digest", func(t *testing.T) {
+		assert.Equal(t, []string{gate}, ImagePatternsForOtherTags("codefloe.com/crow-plugins/docker-buildx@sha256:abc", "regex", gate))
+	})
+	t.Run("registry port is not a tag", func(t *testing.T) {
+		assert.Nil(t, ImagePatternsForOtherTags("localhost:5000/foo", "regex", "^localhost$"))
+	})
+	t.Run("semver", func(t *testing.T) {
+		assert.Equal(t, []string{"foo/bar:6"}, ImagePatternsForOtherTags("foo/bar:5.1.0", "semver", "foo/bar:6", "foo/baz:5"))
+		assert.Nil(t, ImagePatternsForOtherTags("foo/bar:6.1.0", "semver", "foo/bar:6"))
+	})
+	t.Run("semver-range", func(t *testing.T) {
+		assert.Equal(t, []string{"foo/bar:>=6"}, ImagePatternsForOtherTags("foo/bar:5.9.9", "semver-range", "foo/bar:>=6"))
+	})
+	t.Run("exact", func(t *testing.T) {
+		assert.Equal(t, []string{"foo/bar:1.0.0"}, ImagePatternsForOtherTags("foo/bar:0.9.0", "exact", "foo/bar:1.0.0"))
+		assert.Nil(t, ImagePatternsForOtherTags("foo/bar:1.0.0", "exact", "foo/bar:1.0.0"))
+	})
+}
+
+func Test_LowestMatchingVersion(t *testing.T) {
+	const image = "codefloe.com/crow-plugins/docker-buildx"
+	tests := []struct {
+		name, matchType, want string
+		list                  []string
+	}{
+		{"regex with a floor", "regex", "2.8.2", []string{`^(codeberg\.org|codefloe\.com)/crow-plugins/docker-buildx(:(dev|latest|2|2\.8|2\.8\.([2-9]|[1-9][0-9]+)|2\.(9|[1-9][0-9]+)(\.[0-9]+)?|([3-9]|[1-9][0-9]+)(\.[0-9]+)?(\.[0-9]+)?))?$`}},
+		{"regex without versions", "regex", "", []string{`^codefloe\.com/crow-plugins/docker-buildx(:(dev|latest))?$`}},
+		{"semver major", "semver", "6.0.0", []string{image + ":6"}},
+		{"semver minor", "semver", "6.3.0", []string{image + ":6.3"}},
+		{"range includes the bound", "semver-range", "2.8.2", []string{image + ":>=2.8.2"}},
+		{"range excludes the bound", "semver-range", "2.8.3", []string{image + ":>2.8.2"}},
+		{"lowest of several entries", "exact", "1.4.0", []string{image + ":2.0.1", image + ":1.4.0"}},
+		{"entry for another image", "exact", "", []string{"foo/bar:1.4.0"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, LowestMatchingVersion(image+":0.0.1", tt.matchType, tt.list...))
+		})
+	}
+}

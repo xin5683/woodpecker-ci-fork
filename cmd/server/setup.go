@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -55,6 +56,7 @@ import (
 	"codefloe.com/crowci/crow/v7/server/services/agentrestart"
 	"codefloe.com/crowci/crow/v7/server/services/buildcache"
 	"codefloe.com/crowci/crow/v7/server/services/ciquota"
+	"codefloe.com/crowci/crow/v7/server/services/idtoken"
 	integrationService "codefloe.com/crowci/crow/v7/server/services/integration"
 	"codefloe.com/crowci/crow/v7/server/services/lock"
 	logService "codefloe.com/crowci/crow/v7/server/services/log"
@@ -65,12 +67,18 @@ import (
 	"codefloe.com/crowci/crow/v7/server/services/notifywebhook"
 	"codefloe.com/crowci/crow/v7/server/services/permissions"
 	"codefloe.com/crowci/crow/v7/server/services/push"
+	registry_credentials "codefloe.com/crowci/crow/v7/server/services/registry/credentials"
 	"codefloe.com/crowci/crow/v7/server/services/watch"
 	"codefloe.com/crowci/crow/v7/server/store"
 	"codefloe.com/crowci/crow/v7/server/store/datastore"
 	"codefloe.com/crowci/crow/v7/server/store/types"
 	"codefloe.com/crowci/crow/v7/server/theme"
+	"codefloe.com/crowci/crow/v7/shared/httputil"
+	"codefloe.com/crowci/crow/v7/shared/pluginregistry"
 )
+
+// pluginIndexTimeout bounds one load of the plugin registry index.
+const pluginIndexTimeout = time.Minute
 
 const (
 	queueInfoRefreshInterval = 500 * time.Millisecond
@@ -788,6 +796,9 @@ func setupEvilGlobals(ctx context.Context, c *cli.Command, s store.Store) (err e
 	}
 	server.Config.Pipeline.PrivilegedPlugins = c.StringSlice("plugins-privileged")
 	server.Config.Pipeline.PrivilegedPluginsMatchType = c.String("plugins-privileged-match-type")
+	if index := c.String("plugin-index"); index != "" {
+		server.Config.Services.PluginRegistry = pluginregistry.NewRegistry(index, httputil.WithUserAgent(&http.Client{Timeout: pluginIndexTimeout}))
+	}
 
 	// prometheus
 	server.Config.Prometheus.AuthToken = c.String("prometheus-auth-token")
@@ -829,6 +840,26 @@ func setupEvilGlobals(ctx context.Context, c *cli.Command, s store.Store) (err e
 		watchOpts...,
 	)
 
+	if c.Bool("id-tokens") {
+		maxLifetime := c.Duration("id-token-max-lifetime")
+		if maxLifetime < time.Minute {
+			return fmt.Errorf("CROW_ID_TOKEN_MAX_LIFETIME must be at least 1m, got %s", maxLifetime)
+		}
+		rotation := c.Duration("id-token-key-rotation")
+		if rotation < 0 || (rotation > 0 && rotation < 2*time.Hour) {
+			return fmt.Errorf("CROW_ID_TOKEN_KEY_ROTATION must be 0 or at least 2h, got %s", rotation)
+		}
+		server.Config.Services.IDToken = idtoken.New(s, idtoken.Config{
+			Host:        server.Config.Server.Host,
+			MaxLifetime: maxLifetime,
+			Rotation:    rotation,
+			InstanceID:  server.Config.Server.InstanceID,
+		})
+		if err := server.Config.Services.IDToken.Maintain(); err != nil {
+			return fmt.Errorf("could not set up the ID token signing keys: %w", err)
+		}
+	}
+
 	ciQuotaCfg := ciquota.Config{
 		URL:   c.String("ci-quota-url"),
 		Token: c.String("ci-quota-token"),
@@ -868,6 +899,8 @@ func setupEvilGlobals(ctx context.Context, c *cli.Command, s store.Store) (err e
 	if err := setupBuildCache(ctx, c, server.Config.Services.Manager.Store()); err != nil {
 		return err
 	}
+
+	server.Config.Services.RegistryCredentials = registry_credentials.NewDefault()
 
 	return setupIdentityProviders(ctx, c)
 }

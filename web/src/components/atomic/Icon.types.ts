@@ -140,6 +140,7 @@ export type IconNames =
   | 'ph:identification-badge'
   | 'ph:arrow-up'
   | 'ph:arrow-right'
+  | 'ph:device-mobile'
   | 'ph:arrow-down'
   | 'ph:lightning'
   | 'ph:arrow-elbow-down-left'

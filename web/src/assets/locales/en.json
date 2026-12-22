@@ -610,6 +610,10 @@
         "section_triggers_desc": "Which kinds of pipeline this repository accepts.",
         "section_execution": "Pipeline execution",
         "section_execution_desc": "Where the pipeline config lives and how long a pipeline may run.",
+        "id_token_issuer": {
+          "title": "ID token issuer",
+          "desc": "Steps that request `id_tokens` get OIDC tokens from this issuer. Trust it in your cloud provider or secret store."
+        },
         "section_access": "Access and approvals",
         "section_access_desc": "Who can see this repository and which pipelines wait for approval.",
         "section_privileges": "Plugins and privileges",
@@ -900,6 +904,10 @@
       }
     },
     "pipeline": {
+      "app_banner": {
+        "open": "Open in app",
+        "dismiss": "Don't show again"
+      },
       "tasks": "Tasks",
       "graph": {
         "title": "Graph",
@@ -2056,7 +2064,12 @@
     "none": "There are no registry credentials yet.",
     "address": {
       "address": "Address",
-      "desc": "Registry address (e.g. docker.io)"
+      "desc": "Registry address (e.g. docker.io)",
+      "placeholder": {
+        "aws_ecr": "123456789012.dkr.ecr.eu-central-1.amazonaws.com",
+        "gcp_artifact_registry": "europe-docker.pkg.dev",
+        "azure_acr": "myregistry.azurecr.io"
+      }
     },
     "show": "Show registries",
     "save": "Save registry",
@@ -2087,8 +2100,46 @@
       "address_required": "Registry address is required",
       "address_host": "Use the host name only, such as ghcr.io or registry.example.com:5000",
       "username_required": "Username is required",
-      "password_required": "Password is required"
-    }
+      "password_required": "Password is required",
+      "access_key_id_required": "Access key ID is required",
+      "tenant_id_required": "Tenant ID is required",
+      "client_id_required": "Client ID is required",
+      "secret_required": {
+        "aws_ecr": "Secret access key is required",
+        "gcp_artifact_registry": "Service account key is required",
+        "azure_acr": "Client secret is required"
+      }
+    },
+    "type": {
+      "label": "Type",
+      "desc": {
+        "aws_ecr": "Crow gets a fresh Amazon ECR token for each workflow. Tokens are valid for 12 hours.",
+        "gcp_artifact_registry": "Crow gets a fresh access token for each workflow. Tokens are valid for one hour.",
+        "azure_acr": "Crow exchanges a token of the service principal for a registry token for each workflow. Tokens are valid for about three hours."
+      }
+    },
+    "types": {
+      "static": "Username and password",
+      "aws_ecr": "Amazon ECR",
+      "gcp_artifact_registry": "Google Artifact Registry",
+      "azure_acr": "Azure Container Registry"
+    },
+    "secret": {
+      "aws_ecr": "Secret access key",
+      "gcp_artifact_registry": "Service account key (JSON)",
+      "azure_acr": "Client secret"
+    },
+    "secret_placeholder_edit": "Leave empty to keep the current secret",
+    "provider": {
+      "access_key_id": "Access key ID",
+      "region": "Region",
+      "region_placeholder": "From the address",
+      "role_arn": "Role ARN",
+      "optional": "Optional",
+      "tenant_id": "Tenant ID",
+      "client_id": "Client ID"
+    },
+    "scaleway_hint": "Scaleway accepts any username. Use the secret key of an API key with read access to Container Registry as the password."
   },
   "integrations": {
     "desc": "Connections to external services your pipelines can use.",

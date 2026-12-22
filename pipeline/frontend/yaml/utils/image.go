@@ -15,7 +15,10 @@
 package utils
 
 import (
+	"fmt"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/distribution/reference"
@@ -136,6 +139,100 @@ func MatchImageWithType(from, matchType string, to ...string) bool {
 	default:
 		return matchImageSemver(from, to...)
 	}
+}
+
+// ImagePatternsForOtherTags returns the entries of the list that cover the
+// repository of the image but not its tag or digest. It returns nil when the
+// image matches the list, or when no entry covers its repository.
+// With the regex match type, an entry covers the repository when it matches
+// the image without a tag.
+func ImagePatternsForOtherTags(from, matchType string, to ...string) []string {
+	if MatchImageWithType(from, matchType, to...) {
+		return nil
+	}
+	bare := stripImageTag(from)
+	var patterns []string
+	for _, pattern := range to {
+		if matchType == "regex" {
+			if matched, err := regexp.MatchString(pattern, bare); err == nil && matched {
+				patterns = append(patterns, pattern)
+			}
+			continue
+		}
+		if trimImage(bare) == trimImage(stripImageTag(pattern)) {
+			patterns = append(patterns, pattern)
+		}
+	}
+	return patterns
+}
+
+// maxVersionNumbers caps how many numbers LowestMatchingVersion combines.
+const maxVersionNumbers = 24
+
+var numberRegex = regexp.MustCompile(`\d+`)
+
+// LowestMatchingVersion returns the lowest major.minor.patch version of the
+// image that matches the list, or an empty string when it finds none.
+// The bound of an entry is made of numbers the entry contains, or of the next
+// higher ones, so it tries the versions built from those.
+func LowestMatchingVersion(from, matchType string, to ...string) string {
+	numbers := []int{0}
+	for _, entry := range to {
+		for _, match := range numberRegex.FindAllString(entry, -1) {
+			if n, err := strconv.Atoi(match); err == nil {
+				numbers = append(numbers, n, n+1)
+			}
+		}
+	}
+	slices.Sort(numbers)
+	numbers = slices.Compact(numbers)
+	if len(numbers) > maxVersionNumbers {
+		return ""
+	}
+
+	matches := func(image string) bool { return MatchImageWithType(image, matchType, to...) }
+	if matchType == "regex" {
+		// compile once, because this tries many versions
+		var compiled []*regexp.Regexp
+		for _, entry := range to {
+			if re, err := regexp.Compile(entry); err == nil {
+				compiled = append(compiled, re)
+			}
+		}
+		matches = func(image string) bool {
+			return slices.ContainsFunc(compiled, func(re *regexp.Regexp) bool { return re.MatchString(image) })
+		}
+	}
+
+	bare := stripImageTag(from)
+	for _, major := range numbers {
+		for _, minor := range numbers {
+			for _, patch := range numbers {
+				candidate := fmt.Sprintf("%d.%d.%d", major, minor, patch)
+				if matches(bare + ":" + candidate) {
+					return candidate
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// SplitImageTag returns the image name without its tag or digest, and the tag
+// or digest.
+func SplitImageTag(image string) (name, tag string) {
+	name = stripImageTag(image)
+	return name, strings.TrimLeft(image[len(name):], ":@")
+}
+
+// stripImageTag cuts the tag or digest off an image name or list entry
+// without parsing it, because an entry may hold a version range as its tag.
+func stripImageTag(image string) string {
+	name := strings.LastIndex(image, "/") + 1
+	if i := strings.IndexAny(image[name:], ":@"); i >= 0 {
+		return image[:name+i]
+	}
+	return image
 }
 
 // getImageTag extracts the tag from an image string, or returns an empty string if none.

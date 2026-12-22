@@ -53,6 +53,10 @@ type Step struct {
 	// CollectOutputs reports that another step of the workflow references an
 	// output of this step, so the agent reads $CI_STEP_OUTPUT once it exits.
 	CollectOutputs bool `json:"collect_outputs,omitempty"`
+	// IDTokens maps the name of an environment variable to the audiences of
+	// the OIDC ID token the server writes into it when it hands the workflow
+	// to an agent.
+	IDTokens map[string][]string `json:"id_tokens,omitempty"`
 }
 
 // StepOutputRef points at a value another step of the same workflow wrote to

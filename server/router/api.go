@@ -1268,6 +1268,13 @@ func apiRoutes(e *gin.RouterGroup, apiBase *gin.RouterGroup, humaAPI huma.API) {
 		stream.GET("/events", api.EventStreamSSE)
 	}
 
+	// ── ID tokens (admin) ────────────────────────────────────────────────
+	huma.Register(humaAPI, huma.Operation{
+		OperationID: "rotate-id-token-key", Method: http.MethodPost, Path: "/admin/id-tokens/rotate",
+		Summary: "Rotate the key that signs ID tokens", Tags: []string{"Admin"},
+		Security: BearerSecurity, Middlewares: huma.Middlewares{hmMustAdmin}, DefaultStatus: http.StatusNoContent,
+	}, api.RotateIDTokenKey)
+
 	// ── Admin maintenance ────────────────────────────────────────────────
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "get-maintenance-config", Method: http.MethodGet, Path: "/admin/maintenance/config",

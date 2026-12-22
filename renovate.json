@@ -41,6 +41,11 @@
   ],
   "packageRules": [
     {
+      "description": "mise.toml is an optional convenience with deliberately loose versions, so it needs no update PRs.",
+      "matchManagers": ["mise"],
+      "enabled": false
+    },
+    {
       "description": "v4.5.x branch: only patch/security updates",
       "matchBaseBranches": ["v4.5.x"],
       "matchUpdateTypes": ["minor", "major"],

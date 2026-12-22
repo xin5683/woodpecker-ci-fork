@@ -205,3 +205,18 @@ func TestSetRequireApprovalStateNonNilApprovalOnLookupErrorFallsBackToBlocked(t 
 	setApprovalState(mockStore, repo, pl)
 	assert.Equal(t, model.StatusBlocked, pl.Status, "pipeline should be blocked when an approval lookup returns an object and an error")
 }
+
+func TestNeedsApprovalForks(t *testing.T) {
+	t.Parallel()
+
+	repo := &model.Repo{RequireApproval: model.RequireApprovalForks}
+	events := []model.WebhookEvent{model.EventPull, model.EventPullClosed, model.EventPullEdited}
+
+	for _, event := range events {
+		// A pull request with the AGit flow reaches here with FromFork set,
+		// like a pull request from another repository.
+		assert.True(t, needsApproval(repo, &model.Pipeline{Event: event, FromFork: true}), string(event))
+		// A pull request from a branch of the repository runs without approval.
+		assert.False(t, needsApproval(repo, &model.Pipeline{Event: event, FromFork: false}), string(event))
+	}
+}

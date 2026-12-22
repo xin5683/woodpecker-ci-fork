@@ -16,6 +16,7 @@ package api
 
 import (
 	"context"
+	"regexp"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -28,8 +29,8 @@ import (
 
 // PushDeviceBody registers a device for push notifications.
 type PushDeviceBody struct {
-	Token    string `json:"token"          doc:"the APNs device token, hex"           minLength:"64" maxLength:"200" pattern:"^[0-9a-fA-F]+$"`
-	Platform string `json:"platform"       doc:"the push platform"                    enum:"ios"`
+	Token    string `json:"token"          doc:"the APNs device token in hex, or the Firebase installation ID" minLength:"1" maxLength:"255" pattern:"^[0-9A-Za-z_-]+$"`
+	Platform string `json:"platform"       doc:"the push platform"                    enum:"ios,android"`
 	Name     string `json:"name,omitempty" doc:"a name for the device, shown to the user" maxLength:"255"`
 }
 
@@ -40,7 +41,18 @@ type PutUserPushDeviceInput struct {
 
 // DeleteUserPushDeviceInput is the request of DELETE /user/push-devices/{token}.
 type DeleteUserPushDeviceInput struct {
-	Token string `path:"token" doc:"the APNs device token, hex" maxLength:"200"`
+	Token string `path:"token" doc:"the APNs device token in hex, or the Firebase installation ID" maxLength:"255"`
+}
+
+// apnsTokenRe matches an APNs device token. A Firebase installation ID is far shorter and never matches.
+var apnsTokenRe = regexp.MustCompile(`^[0-9a-fA-F]{64,200}$`)
+
+// normalizePushToken lowercases an APNs token, which is hex. A Firebase installation ID is case-sensitive and stays as it is.
+func normalizePushToken(token string) string {
+	if apnsTokenRe.MatchString(token) {
+		return strings.ToLower(token)
+	}
+	return token
 }
 
 func errPushDisabled() error {
@@ -53,10 +65,13 @@ func PutUserPushDevice(ctx context.Context, input *PutUserPushDeviceInput) (*str
 	if server.Config.Services.Push == nil {
 		return nil, errPushDisabled()
 	}
+	if input.Body.Platform == model.PushPlatformIOS && !apnsTokenRe.MatchString(input.Body.Token) {
+		return nil, huma.Error422UnprocessableEntity("an ios token must be 64 to 200 hex characters")
+	}
 	c := ginCtx(ctx)
 	device := &model.PushDevice{
 		UserID:   session.User(c).ID,
-		Token:    strings.ToLower(input.Body.Token),
+		Token:    normalizePushToken(input.Body.Token),
 		Platform: input.Body.Platform,
 		Name:     strings.TrimSpace(input.Body.Name),
 	}
@@ -73,7 +88,7 @@ func DeleteUserPushDevice(ctx context.Context, input *DeleteUserPushDeviceInput)
 		return nil, errPushDisabled()
 	}
 	c := ginCtx(ctx)
-	if err := store.FromContext(c).PushDeviceDelete(session.User(c).ID, strings.ToLower(input.Token)); err != nil {
+	if err := store.FromContext(c).PushDeviceDelete(session.User(c).ID, normalizePushToken(input.Token)); err != nil {
 		return nil, huma.Error500InternalServerError("failed to delete push device", err)
 	}
 	return nil, nil

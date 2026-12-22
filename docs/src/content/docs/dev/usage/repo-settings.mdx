@@ -77,6 +77,9 @@ With these credentials, it is possible to perform arbitrary Git operations, incl
 To prevent unauthorized access or misuse, a plugin allowlist is required, either on the instance level or the repository level.
 Without such, a malicious contributor could use a custom clone plugin in a pull request to reveal or transfer these credentials.
 
+A trusted clone plugin keeps the credentials in its own home directory.
+Unless the repository has the [Security](#security) privilege, Crow ignores the plugin's `home` setting and rejects `volumes` and `temp_volumes` on the step.
+
 :::caution
 This setting does not affect subsequent steps, **nor does it allow direct pushes to the repository**.
 To enable pushing changes within a workflow, inject Git credentials as a secret or use a dedicated plugin, such as [appleboy/drone-git-push](https://github.com/appleboy/drone-git-push).
@@ -122,6 +125,7 @@ The default setting is to require approvals for forked repositories, assuming th
 The available modes are:
 
 - **Forks** (default): Only pipelines from forked repositories require approval.
+  On Forgejo and Gitea, a pull request created with the AGit flow (a push to `refs/for/<branch>`) counts as coming from a fork.
 - **Pull requests**: All pull request pipelines require approval.
 - **All events**: Every pipeline event requires approval before execution.
 
@@ -250,10 +254,11 @@ Pull request pipelines are not counted because they run the proposed changes rat
 ## Log retention
 
 These settings determine for how long the step logs of pipelines are being stored.
-By default, logs are stored for 90 days, no matter how many pipelines were run.
+By default, Crow keeps the logs of the latest 90 pipelines and sets no duration limit.
+Server admins can change these defaults with [`CROW_DEFAULT_LOGS_PIPELINES_KEEP_MIN`](/dev/configuration/env-vars/defaults/#default_logs_pipelines_keep_min) and [`CROW_DEFAULT_LOGS_KEEP_DURATION`](/dev/configuration/env-vars/defaults/#default_logs_keep_duration).
 
 The purging is happening on each pipeline run and not on schedule.
-This means, if a pipeline has been run 95 days ago and there was no pipeline within the last 5 days, the logs are still there and will be purged at the start of the next run.
+This means, if the duration is set to 90 days and the last pipeline ran 95 days ago, the logs are still there and will be purged at the start of the next run.
 
 If both options have valid values, they will be merged to determine which logs to purge.
 If the duration is empty and the minimum number of pipelines is `0` or `-1`, no logs are purged.

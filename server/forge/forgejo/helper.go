@@ -178,10 +178,22 @@ func pipelineFromPullRequest(hook *pullRequestHook) *model.Pipeline {
 			hook.PullRequest.Base.Ref,
 		),
 		PullRequestLabels: convertLabels(hook.PullRequest.Labels),
-		FromFork:          hook.PullRequest.Head.RepoID != hook.PullRequest.Base.RepoID,
+		FromFork:          pullRequestFromFork(hook.PullRequest),
 	}
 
 	return pipeline
+}
+
+// pullRequestFromFork reports whether the head of the pull request is outside
+// the branches of the base repository. A pull request with the AGit flow has
+// the base repository as its head repository, but its head is a pull request
+// ref and not a branch, so it counts as coming from a fork. The head ref
+// identifies the flow where the hook has no flow field.
+func pullRequestFromFork(pr *pullRequest) bool {
+	if pr.Head.RepoID != pr.Base.RepoID {
+		return true
+	}
+	return pr.Flow == pullRequestFlowAGit || strings.HasPrefix(pr.Head.Ref, "refs/pull/")
 }
 
 func pipelineFromRelease(hook *releaseHook) *model.Pipeline {

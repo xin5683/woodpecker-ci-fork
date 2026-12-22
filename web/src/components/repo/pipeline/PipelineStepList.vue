@@ -59,7 +59,7 @@
                 v-if="group.workflows[0].environ && Object.keys(group.workflows[0].environ).length > 0"
                 class="flex flex-wrap justify-end gap-x-1 gap-y-2 pr-1 pt-1 text-xs pb-2"
               >
-                <div v-for="(value, key) in group.workflows[0].environ" :key="key">
+                <div v-for="(value, key) in group.workflows[0].environ" :key="key" class="flex min-w-0 max-w-full">
                   <Badge :label="key" :value="value" />
                 </div>
               </div>

@@ -129,6 +129,15 @@ type Store interface {
 
 	// Push devices.
 
+	// IDTokenKeyList returns the keys that sign OIDC ID tokens, oldest active first.
+	IDTokenKeyList() ([]*model.IDTokenKey, error)
+	// IDTokenKeyCreate stores a signing key.
+	IDTokenKeyCreate(key *model.IDTokenKey) error
+	// IDTokenKeyUpdate persists changes to a signing key.
+	IDTokenKeyUpdate(key *model.IDTokenKey) error
+	// IDTokenKeyDelete removes a signing key.
+	IDTokenKeyDelete(id int64) error
+
 	// PushDeviceRegister stores a device for its user, or refreshes it; a token registered for another user moves to this one.
 	PushDeviceRegister(d *model.PushDevice) error
 	// PushDeviceDelete removes a device of a user; a token that does not exist or belongs to another user is not an error.

@@ -231,6 +231,7 @@ Crow encrypts sensitive data at rest using [Google Tink](https://developers.goog
 - Forge client secrets
 - Notification webhook URLs and signing secrets
 - Integration configurations, including the credentials of external secret stores
+- The keys that sign [ID tokens](#id-tokens)
 
 ### Setup
 
@@ -874,6 +875,42 @@ Each pipeline is reported once, when its first workflow crosses the threshold.
 | ---------------------------- | ------- | ---------------------------------------------------------------------------- |
 | `CROW_QUEUE_STUCK_THRESHOLD` | `1h`    | How long a workflow may wait before it counts as stuck. `0` disables the age check. |
 | `CROW_QUEUE_STUCK_NOTIFY`    | `false` | Email the user who triggered the pipeline once a workflow crosses the threshold. |
+
+## ID tokens
+
+Crow signs OIDC ID tokens for pipeline steps that request them with `id_tokens`, so pipelines can authenticate to cloud providers and secret stores without stored secrets.
+See [ID tokens](/dev/usage/id-tokens/) for the pipeline syntax, the claims and examples.
+
+Each forge has its own issuer, `<CROW_HOST>/oidc/<forge-id>`, with its discovery document and JWKS below it.
+AWS, Google Cloud and Azure fetch both from the issuer URL, so `CROW_HOST` must be reachable from them.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `CROW_ID_TOKENS` | `true` | Issue ID tokens and serve the discovery documents |
+| `CROW_ID_TOKEN_MAX_LIFETIME` | `2h` | Longest lifetime of a token |
+| `CROW_ID_TOKEN_KEY_ROTATION` | `720h` | How often a new key replaces the signing key, `0` to turn rotation off |
+
+The server creates the first signing key at startup and stores it in the database, encrypted when [encryption](#encryption) is set up.
+Keys are RSA keys and sign with RS256.
+
+A new key is published in the JWKS 24 hours before it starts to sign, so verifiers that cache the JWKS know it in time.
+The previous key stays published until the last token it signed has expired, and is deleted one hour later.
+With several server replicas, one of them rotates at a time.
+
+To replace the key at once, for example after it leaked, run:
+
+```sh
+crow admin id-token rotate --revoke
+```
+
+The new key signs right away.
+`--revoke` also removes every other key from the JWKS.
+Other server replicas use the new key within a minute.
+
+A verifier that already fetched a removed key keeps accepting tokens it signed until it fetches the JWKS again.
+OpenBao and Vault fetch it again when their JWT auth config is written, for example with the same `bao write auth/jwt/config ...` command as before.
+Other services expire their copy on their own schedule, and tokens expire after `CROW_ID_TOKEN_MAX_LIFETIME` at the latest.
+Services that were given the keys by hand need the new key and the old ones removed.
 
 ## Build cache
 

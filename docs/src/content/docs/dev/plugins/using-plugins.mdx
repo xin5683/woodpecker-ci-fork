@@ -21,7 +21,8 @@ steps:
 
 ## Settings
 
-The `settings` key is the primary way to configure plugins. Each setting is converted to an environment variable with a `PLUGIN_` prefix.
+The `settings` key is the primary way to configure plugins.
+Each setting is converted to an environment variable with a `PLUGIN_` prefix.
 
 ### Simple Settings
 
@@ -72,7 +73,7 @@ Results in:
 - `PLUGIN_COMPLEX='{"abc":2,"list":["item1","item2"]}'`
 
 `targets` is a top-level array of plain values, so it is comma-separated rather than JSON.
-The nested `list` sits inside an object, so it is encoded as part of that object's JSON.
+The nested `list` is part of an object, so it is encoded as part of that object's JSON.
 
 :::caution
 Comma-separated encoding has no escaping.
@@ -128,7 +129,8 @@ See [Secrets documentation](/dev/usage/secrets/) for more details.
 
 ## Privileged Plugins
 
-Some plugins (like Docker builders) require privileged mode. This must be enabled by the server administrator.
+Some plugins (like Docker builders) require privileged mode.
+This must be enabled by the server administrator.
 
 ```yaml
 steps:
@@ -140,7 +142,8 @@ steps:
 ```
 
 :::caution
-Only use `privileged: true` when absolutely necessary. Privileged containers have elevated system access.
+Only use `privileged: true` when absolutely necessary.
+A privileged container has full access to the host.
 :::
 
 ### Server Configuration
@@ -157,6 +160,32 @@ Match types include:
 - **semver-range** - Use semver constraint syntax
 - **exact** - Match exact image tag
 - **regex** - Match by regular expression
+
+## Checking Settings
+
+`crow lint` and the server check a plugin step's `settings:` against the plugin's [manifest](/dev/plugins/creating-plugins/#plugin-manifest), if the plugin index lists one.
+They also check a plugin step without `settings:`.
+They warn about
+
+- a setting the plugin does not have, with a suggestion for a likely typo,
+- a required setting that is missing or empty,
+- a secret setting written as plain text instead of taken with `from_secret:`,
+- a deprecated setting or a deprecated name of a setting,
+- a setting given under two of its names, and
+- a `from_step:` reference to an output the plugin does not declare.
+
+A step that sets the same setting twice in different spellings, such as `repo` and `REPO`, gets a warning with or without a manifest.
+
+The checks only warn, since the manifest describes the latest version of a plugin and a step may use an older one.
+`crow lint --strict` turns them into errors.
+
+The server reads the index from [`CROW_PLUGIN_INDEX`](/dev/configuration/env-vars/plugins/#plugin_index), and `crow lint` and `crow exec` from `--plugin-index`:
+
+```sh
+crow lint --plugin-index https://example.com/plugins/index.json .crow/
+```
+
+Without an index, plugin settings are not checked.
 
 ## Conditional Plugin Execution
 
@@ -203,7 +232,8 @@ steps:
 
 ### Environment Variables Not Passed
 
-Remember that `environment:` is not allowed for plugins in Crow. All configuration must use `settings:`.
+Remember that `environment:` is not allowed for plugins in Crow.
+All configuration must use `settings:`.
 
 ```yaml
 # ❌ Wrong - environment not allowed for plugins

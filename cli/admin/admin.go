@@ -19,6 +19,7 @@ import (
 
 	"codefloe.com/crowci/crow/v7/cli/admin/agent"
 	"codefloe.com/crowci/crow/v7/cli/admin/cache"
+	"codefloe.com/crowci/crow/v7/cli/admin/idtoken"
 	"codefloe.com/crowci/crow/v7/cli/admin/loglevel"
 	"codefloe.com/crowci/crow/v7/cli/admin/org"
 	"codefloe.com/crowci/crow/v7/cli/admin/registry"
@@ -33,6 +34,7 @@ var Command = &cli.Command{
 	Commands: []*cli.Command{
 		agent.Command,
 		cache.Command,
+		idtoken.Command,
 		loglevel.Command,
 		org.Command,
 		registry.Command,

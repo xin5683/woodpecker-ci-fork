@@ -110,6 +110,16 @@ type Forge interface {
 	Org(ctx context.Context, u *model.User, org string) (*model.Org, error)
 }
 
+// HookVerifier is implemented by forges that sign the webhooks they send with
+// the secret Activate registered. It is kept separate from Forge because some
+// forges do not sign the payload, or check it while parsing.
+type HookVerifier interface {
+	// VerifyHook checks the signature the request carries for body, the raw
+	// request body, with the webhook secret of repo. It returns an error when
+	// the signature is missing or does not match.
+	VerifyHook(r *http.Request, body []byte, repo *model.Repo) error
+}
+
 // DiffForge is implemented by forges that can return a pipeline's unified diff.
 // It is kept separate from Forge so integrations can add support independently.
 type DiffForge interface {

@@ -81,6 +81,8 @@ type Repo struct {
 	NetrcTrustedPlugins          JSONSliceString       `json:"netrc_trusted"                   bun:"netrc_trusted,type:text"`
 	LogsPipelinesKeepMin         int64                 `json:"logs_keep_min,omitempty"         bun:"logs_keep_min"`
 	LogsDurationKeep             string                `json:"logs_keep_duration"              bun:"logs_keep_duration,type:varchar(500)"`
+	// IDTokenIssuer is the issuer of the repo's ID tokens. Only GetRepo sets it.
+	IDTokenIssuer string `json:"id_token_issuer,omitempty" bun:"-"`
 } //	@name	Repo
 
 // TableName returns the database table name.

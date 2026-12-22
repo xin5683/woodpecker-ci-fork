@@ -20,6 +20,7 @@ Core agent configuration variables.
 - Name: `CROW_AGENT_SECRET`
 - Description: A shared secret used by server and agents to authenticate communication.
   A secret can be generated via `openssl rand -hex 32`.
+  On Linux, the agent blocks other processes of its user from reading the secret out of its environment, unless they run as root or have `CAP_SYS_PTRACE`.
 - Default: none
 
 ---

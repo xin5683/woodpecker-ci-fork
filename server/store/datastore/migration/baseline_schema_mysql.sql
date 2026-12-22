@@ -389,6 +389,15 @@ CREATE TABLE IF NOT EXISTS push_devices (
     INDEX idx_push_devices_user_id (user_id)
 );
 
+CREATE TABLE IF NOT EXISTS id_token_keys (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    kid VARCHAR(64) NOT NULL UNIQUE,
+    algorithm VARCHAR(16) NOT NULL,
+    private_key TEXT NOT NULL,
+    created BIGINT NOT NULL DEFAULT 0,
+    active_from BIGINT NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS log_entries (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     step_id INTEGER,
@@ -458,6 +467,8 @@ CREATE TABLE IF NOT EXISTS registries (
     address VARCHAR(250) NOT NULL,
     username VARCHAR(2000),
     password TEXT,
+    type VARCHAR(50) NOT NULL DEFAULT 'static',
+    provider_config TEXT,
     created_at INTEGER,
     updated_at INTEGER,
     UNIQUE(org_id, repo_id, address)

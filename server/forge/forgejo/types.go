@@ -35,12 +35,22 @@ type pushHook struct {
 	Sender *forgejo.User `json:"sender"`
 }
 
+// pullRequestFlowAGit is the flow of a pull request that was created by a push
+// to refs/for/<branch> and has no head branch.
+const pullRequestFlowAGit = 1
+
+// pullRequest is the pull request of a hook with the fields the SDK lacks.
+type pullRequest struct {
+	forgejo.PullRequest
+	Flow int64 `json:"flow"`
+}
+
 type pullRequestHook struct {
-	Action      string               `json:"action"`
-	Number      int64                `json:"number"`
-	PullRequest *forgejo.PullRequest `json:"pull_request"`
-	Repo        *forgejo.Repository  `json:"repository"`
-	Sender      *forgejo.User        `json:"sender"`
+	Action      string              `json:"action"`
+	Number      int64               `json:"number"`
+	PullRequest *pullRequest        `json:"pull_request"`
+	Repo        *forgejo.Repository `json:"repository"`
+	Sender      *forgejo.User       `json:"sender"`
 }
 
 type releaseHook struct {

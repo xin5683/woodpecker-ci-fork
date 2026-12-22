@@ -27,8 +27,9 @@ import (
 )
 
 const (
-	pathLogLevel = "%s/api/v1/log-level"
-	pathVersion  = "%s/version"
+	pathLogLevel         = "%s/api/v1/log-level"
+	pathIDTokenKeyRotate = "%s/api/v1/admin/id-tokens/rotate"
+	pathVersion          = "%s/version"
 
 	//nolint:godot
 	// TODO: implement endpoints
@@ -122,6 +123,16 @@ func (c *client) SetLogLevel(in *LogLevel) (*LogLevel, error) {
 	uri := fmt.Sprintf(pathLogLevel, c.addr)
 	err := c.post(uri, in, out)
 	return out, err
+}
+
+// RotateIDTokenKey creates a key that signs ID tokens at once; with revoke it
+// also drops every other key from the JWKS.
+func (c *client) RotateIDTokenKey(revoke bool) error {
+	uri := fmt.Sprintf(pathIDTokenKeyRotate, c.addr)
+	if revoke {
+		uri += "?revoke=true"
+	}
+	return c.post(uri, nil, nil)
 }
 
 // Version returns the server version.

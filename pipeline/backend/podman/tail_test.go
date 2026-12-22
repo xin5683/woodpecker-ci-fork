@@ -17,6 +17,7 @@ package podman
 import (
 	"bytes"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -70,6 +71,8 @@ func TestMergeTaggedStreams(t *testing.T) {
 		frames           []frame
 		closeStdoutAfter int
 		want             string
+		// anyOrder compares the lines regardless of their order.
+		anyOrder bool
 	}{
 		{
 			// Podman ends every complete line with a newline already, so the
@@ -112,12 +115,20 @@ func TestMergeTaggedStreams(t *testing.T) {
 			},
 			closeStdoutAfter: 1,
 			want:             "\x01no newline\n\x02later\n",
+			// The closed stdout and the stderr frame are ready at once, and
+			// select picks either first.
+			anyOrder: true,
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			assert.Equal(t, tc.want, runMerge(t, tc.frames, tc.closeStdoutAfter))
+			got := runMerge(t, tc.frames, tc.closeStdoutAfter)
+			if tc.anyOrder {
+				assert.ElementsMatch(t, strings.SplitAfter(tc.want, "\n"), strings.SplitAfter(got, "\n"))
+				return
+			}
+			assert.Equal(t, tc.want, got)
 		})
 	}
 }

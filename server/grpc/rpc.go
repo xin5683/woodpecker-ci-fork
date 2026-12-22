@@ -244,6 +244,23 @@ func (s *RPC) Next(c context.Context, agentFilter rpc.Filter) (delivered *rpc.Wo
 			if err := injectCacheToken(workflow); err != nil {
 				return nil, err
 			}
+			if err := injectRegistryCredentials(c, workflow, server.Config.Services.RegistryCredentials, s.resolveTaskRegistries(task)); err != nil {
+				// Pulling without the registry's credentials would fail in a
+				// less clear way, so the workflow ends here with the reason.
+				log.Error().Err(err).Str("workflow_id", task.ID).Msg("could not mint registry credentials")
+				finishCtx, cancel := context.WithTimeout(context.WithoutCancel(c), ciQuotaFinishTimeout)
+				doneErr := s.Done(finishCtx, task.ID, rpc.WorkflowState{
+					Error: publicRegistryCredentialError(err), Finished: time.Now().Unix(),
+				})
+				cancel()
+				if doneErr != nil {
+					return nil, fmt.Errorf("finish workflow without registry credentials: %w", doneErr)
+				}
+				return nil, nil
+			}
+			if err := s.injectIDTokens(workflow); err != nil {
+				return nil, err
+			}
 			return workflow, nil
 		}
 
@@ -559,11 +576,14 @@ func (s *RPC) Done(c context.Context, strWorkflowID string, state rpc.WorkflowSt
 		logger.Error().Err(queueErr).Msg("queue.Done: cannot ack workflow - this may indicate database inconsistency or race condition")
 	}
 
+	// Finish the steps that still run, such as services, before the tree is
+	// read: the UI only learns their final state from the event sent below.
+	s.completeChildrenIfParentCompleted(workflow)
+
 	currentPipeline.Workflows, err = s.store.WorkflowGetTree(currentPipeline)
 	if err != nil {
 		return err
 	}
-	s.completeChildrenIfParentCompleted(workflow)
 
 	// When a workflow finishes non-successfully, eagerly skip any pending
 	// downstream workflows whose default run-on-success semantics make them
@@ -1056,6 +1076,20 @@ func (s *RPC) ClaimTask(ctx context.Context, taskID string) (*rpc.Workflow, erro
 		return nil, err
 	}
 	workflow.AdoptedSteps = adoptedSteps
+
+	// Steps that have not run yet still pull their images, and the
+	// credentials minted at the first dispatch may have expired since. A
+	// workflow is adopted even without them: its remaining steps may have
+	// their images already, and a pull that needs credentials fails on its own.
+	if err := injectRegistryCredentials(ctx, workflow, server.Config.Services.RegistryCredentials, s.resolveTaskRegistries(task)); err != nil {
+		log.Warn().Err(err).Str("task_id", taskID).Msg("could not mint registry credentials for claimed workflow, adopting it without them")
+	}
+
+	// Steps that have not run yet get fresh tokens.
+	if err := s.injectIDTokens(workflow); err != nil {
+		log.Error().Err(err).Str("task_id", taskID).Msg("failed to mint ID tokens of claimed workflow")
+		return nil, err
+	}
 
 	// Re-add task to queue's running state so Wait() and Extend() work correctly
 	if err := s.queue.Reclaim(ctx, task); err != nil {

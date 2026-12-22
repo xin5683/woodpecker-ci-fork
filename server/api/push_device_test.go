@@ -126,3 +126,27 @@ func TestDeleteUserPushDevice(t *testing.T) {
 	_, err = DeleteUserPushDevice(pushDeviceCtx(f, &model.User{ID: 1}), &DeleteUserPushDeviceInput{Token: testDeviceToken})
 	require.NoError(t, err)
 }
+
+func TestAndroidPushDevice(t *testing.T) {
+	withPush(t)
+	f := &pushDeviceFakeStore{devices: map[string]*model.PushDevice{}}
+	ctx := pushDeviceCtx(f, &model.User{ID: 1})
+	token := "fGx_9QaHun4MxP5ego-Kwt"
+
+	_, err := PutUserPushDevice(ctx, &PutUserPushDeviceInput{Body: PushDeviceBody{Token: token, Platform: model.PushPlatformAndroid}})
+	require.NoError(t, err)
+	require.Contains(t, f.devices, token, "an installation ID keeps its case")
+	assert.Equal(t, model.PushPlatformAndroid, f.devices[token].Platform)
+
+	_, err = DeleteUserPushDevice(ctx, &DeleteUserPushDeviceInput{Token: token})
+	require.NoError(t, err)
+	assert.Empty(t, f.devices)
+}
+
+func TestPutUserPushDeviceRefusesMalformedIOSToken(t *testing.T) {
+	withPush(t)
+	f := &pushDeviceFakeStore{devices: map[string]*model.PushDevice{}}
+	_, err := PutUserPushDevice(pushDeviceCtx(f, &model.User{ID: 1}), &PutUserPushDeviceInput{Body: PushDeviceBody{Token: "fGx_9QaHun4MxP5ego-Kwt", Platform: model.PushPlatformIOS}})
+	assert.Equal(t, http.StatusUnprocessableEntity, watchStatus(t, err))
+	assert.Empty(t, f.devices)
+}

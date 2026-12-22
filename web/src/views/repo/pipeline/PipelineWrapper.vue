@@ -302,6 +302,7 @@
     <div v-if="loadError && hasFullRecord" class="shrink-0 px-3 pt-3 md:px-4">
       <ErrorState compact :error="loadError" :retrying="isLoadingPipeline" @retry="loadPipeline" />
     </div>
+    <OpenInAppBanner v-if="route.name === 'repo-pipeline'" />
     <router-view />
     <DeployPipelinePopup
       :pipeline-number="pipelineId"
@@ -366,6 +367,7 @@ import ErrorState from '~/components/layout/ErrorState.vue';
 import DeployPipelinePopup from '~/components/layout/popups/DeployPipelinePopup.vue';
 import Scaffold from '~/components/layout/scaffold/Scaffold.vue';
 import Tab from '~/components/layout/scaffold/Tab.vue';
+import OpenInAppBanner from '~/components/repo/pipeline/OpenInAppBanner.vue';
 import PipelineCancelDialog from '~/components/repo/pipeline/PipelineCancelDialog.vue';
 import PipelineCompactAction from '~/components/repo/pipeline/PipelineCompactAction.vue';
 import PipelinePageSkeleton from '~/components/repo/pipeline/PipelinePageSkeleton.vue';

@@ -115,7 +115,7 @@ var validDockerImageString = regexp.MustCompile(
 		`/)?` + // optional hostname + port
 		`([\w\d\-_\.][\w\d\-_\.\/]*/)?` + // optional url prefix
 		`([\w\d\-_]+)` + // image name
-		`(:[\w\d\-_]+)?` + // optional image tag
+		`(:[\w\d\-_][\w\d\-_\.]*)?` + // optional image tag
 		`$`,
 )
 

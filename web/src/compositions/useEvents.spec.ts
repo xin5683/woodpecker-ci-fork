@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   load: vi.fn().mockResolvedValue(undefined),
   markSseReconnect: vi.fn(),
   setSseLost: vi.fn(),
-  auth: { isAuthenticated: true },
+  auth: { isAuthenticated: true, isSessionExpired: false },
   refreshWatches: Object.assign(vi.fn(), { cancel: vi.fn() }),
   watchItems: { value: [] as { watch: { repo_id: number; event: string; target: string } }[] },
 }));
@@ -44,6 +44,7 @@ describe('event stream recovery', () => {
     vi.clearAllMocks();
     vi.stubGlobal('EventSource', { CLOSED: 2 });
     mocks.auth.isAuthenticated = true;
+    mocks.auth.isSessionExpired = false;
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     streams = [];
     handlers = [];
@@ -98,6 +99,7 @@ describe('event stream recovery', () => {
     await vi.advanceTimersByTimeAsync(500);
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     mocks.auth.isAuthenticated = false;
+    mocks.auth.isSessionExpired = true;
     window.dispatchEvent(new Event('focus'));
     streams[0].dispatchEvent(new Event('open'));
     await vi.advanceTimersByTimeAsync(500);
@@ -161,12 +163,27 @@ describe('event stream recovery', () => {
 
   it('does not report a lost stream or reopen it once the session has ended', async () => {
     mocks.auth.isAuthenticated = false;
+    mocks.auth.isSessionExpired = true;
     streams[0].readyState = EventSource.CLOSED;
     streams[0].dispatchEvent(new Event('error'));
     await vi.advanceTimersByTimeAsync(10000);
 
     expect(mocks.setSseLost).not.toHaveBeenCalledWith(true);
     expect(mocks.on).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the stream of an anonymous visitor alive without loading user data', async () => {
+    mocks.auth.isAuthenticated = false;
+    streams[0].dispatchEvent(new Event('open'));
+    await vi.advanceTimersByTimeAsync(250);
+    expect(mocks.markSseReconnect).toHaveBeenCalledOnce();
+    expect(mocks.load).not.toHaveBeenCalled();
+    expect(mocks.refreshWatches).not.toHaveBeenCalled();
+
+    streams[0].readyState = EventSource.CLOSED;
+    streams[0].dispatchEvent(new Event('error'));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(mocks.on).toHaveBeenCalledTimes(2);
   });
 
   it('refreshes watches on reconnect', async () => {

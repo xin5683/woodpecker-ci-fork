@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/rs/zerolog/log"
 	"github.com/urfave/cli/v3"
@@ -38,18 +39,19 @@ func update(ctx context.Context, c *cli.Command) error {
 
 	log.Info().Msgf("new version %s is available! Updating ...", newVersion.Version)
 
-	var tarFilePath string
-	tarFilePath, err = downloadNewVersion(ctx, newVersion.AssetURL)
+	archivePath, err := downloadNewVersion(ctx, newVersion.AssetURL)
 	if err != nil {
 		return err
 	}
 
 	log.Debug().Msgf("new version %s has been downloaded successfully! Installing ...", newVersion.Version)
 
-	binFile, err := extractNewVersion(tarFilePath)
+	binFile, err := extractNewVersion(archivePath)
 	if err != nil {
 		return err
 	}
+
+	defer os.RemoveAll(filepath.Dir(binFile))
 
 	log.Debug().Msgf("new version %s has been extracted to %s", newVersion.Version, binFile)
 
@@ -63,7 +65,7 @@ func update(ctx context.Context, c *cli.Command) error {
 		return err
 	}
 
-	if err := os.Rename(binFile, executablePath); err != nil {
+	if err := replaceExecutable(binFile, executablePath, runtime.GOOS); err != nil {
 		return err
 	}
 

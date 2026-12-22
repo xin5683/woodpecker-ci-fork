@@ -1,0 +1,6 @@
+# Optional: installs the runtimes for local development.
+# go.mod sets the minimum Go version, and the Justfile pins the other tools.
+[tools]
+go = "1"
+bun = "1"
+just = "1"

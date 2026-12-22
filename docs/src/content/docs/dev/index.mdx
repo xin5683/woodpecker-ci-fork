@@ -52,14 +52,14 @@ You are in full control!
 
 In addition, Crow CI is compatible with all common forges (GitHub, GitLab, Gitea, Forgejo, Bitbucket), allowing you to transition between these or use a consistent CI syntax across all of them.
 
-Combined with the [Crow CI Autoscaler](/dev/configuration/autoscaler/), which allows to dynamically add new servers with agents in case all existing ones are busy, you can make flexible use of powerful hardware from cloud providers _only_ when you really need it.
+Combined with the [Crow CI Autoscaler](/dev/configuration/autoscaler/), which allows to dynamically add new servers with agents in case all existing ones are busy, you can make flexible use of hardware from cloud providers _only_ when you need it.
 This keeps costs at a minimum while you retain full flexibility within the cloud provider space.
 
 ## Containers at the core
 
 Crow CI is a _container-only_ application.
 This stands in contrast to other common CI/CD apps like [GitHub Actions](https://docs.github.com/en/actions), [GitLab Runner](https://docs.gitlab.com/runner/), [Jenkins](https://www.jenkins.io/), [Circle CI](https://circleci.com/) or [Drone CI](https://www.drone.io/).
-While these can also execute pipelines in containers if desired, their default mode is "host-first", i.e., pipelines typically run directly on a virtual machine and are therefore limited by the operating system of that VM.
+While these can also execute pipelines in containers if desired, their default mode is "host-first", that is, pipelines typically run directly on a virtual machine and are therefore limited by the operating system of that VM.
 
 In contrast, Crow CI is built to use containers exclusively, making it inherently operating-system agnostic.
 This means the underlying OS of the host machine running the pipelines is irrelevant.
@@ -67,9 +67,9 @@ The only requirement is that the host must be running Linux.
 
 ## Target audience
 
-Due to Crow CI being Apache-2.0 licensed, lightweight and having a very small resource footprint (< 200 MB memory consumption), it is an ideal choice for homelab environments.
+Due to Crow CI being Apache-2.0 licensed, lightweight and having a very small resource footprint (< 200 MB memory consumption), it is an ideal choice for home lab environments.
 
-Yet also in corporate environments, Crow CI is an ideal tool to save a lot of money on paying hosted CI/CD services and easily make use of internal CI servers to process builds.
+Yet also in corporate environments, Crow CI is an ideal tool to save a lot of money on paying hosted CI/CD services and make use of internal CI servers to process builds.
 Crow CI can be hosted via common container deployment approaches and also provides a dedicated helm chart for Kubernetes environments.
 
 Crow uses SQLite by default (perfect for small instances) and has full support for Postgres and MySQL to serve larger instances.
@@ -91,7 +91,7 @@ In fact, Crow welcomes any improvements that are ported to Woodpecker and aims f
 
 As of 2025-12, the following unique features exist in Crow:
 
-- Log retention: Each repository can define its own retention policy. A global default of 90 days is used
+- Log retention: Each repository can define its own retention policy, which keeps the logs of the latest 90 pipelines by default
 - External secret store integration
 - DAG support
 - Server can run in HA with leader election

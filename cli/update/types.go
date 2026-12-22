@@ -19,5 +19,10 @@ type VersionEntry struct {
 
 const (
 	crowVersionURL = "https://docs.crowci.com/versions.json"
-	BinaryURL      = "https://codefloe.com/crowci/crow/releases/download/v%s/crow-cli_%s_%s.tar.gz"
+	// BinaryURL takes the version, the OS, the architecture and the archive extension.
+	BinaryURL = "https://codefloe.com/crowci/crow/releases/download/v%s/crow-cli_%s_%s%s"
+
+	osWindows = "windows"
+	extTarGz  = ".tar.gz"
+	extZip    = ".zip"
 )

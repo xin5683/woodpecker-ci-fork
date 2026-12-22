@@ -296,9 +296,11 @@ func migrateOrgDataForRepoActivation(
 	// Migrate registry credentials
 	for _, registry := range sourceRegistries {
 		newRegistry := &model.Registry{
-			Address:  registry.Address,
-			Username: registry.Username,
-			Password: registry.Password,
+			Address:        registry.Address,
+			Username:       registry.Username,
+			Password:       registry.Password,
+			Type:           registry.Type,
+			ProviderConfig: registry.ProviderConfig,
 		}
 
 		if isDestOrgAdmin {
@@ -779,7 +781,13 @@ type GetRepoOutput struct {
 
 func GetRepo(ctx context.Context, input *GetRepoInput) (*GetRepoOutput, error) {
 	c := ginCtx(ctx)
-	return &GetRepoOutput{Body: session.Repo(c)}, nil
+	repo := session.Repo(c)
+	if issuer := server.Config.Services.IDToken; issuer != nil && repo != nil {
+		withIssuer := *repo
+		withIssuer.IDTokenIssuer = issuer.Issuer(repo.ForgeID)
+		repo = &withIssuer
+	}
+	return &GetRepoOutput{Body: repo}, nil
 }
 
 type GetRepoPermissionsInput struct {

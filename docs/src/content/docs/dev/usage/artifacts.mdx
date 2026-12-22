@@ -55,6 +55,23 @@ If artifacts are disabled, an `artifacts` section produces a linter warning and 
 | `retention_days` | No       | Days the artifact is kept, 14 by default. More than `CROW_ARTIFACT_MAX_RETENTION_DAYS` is an error.        |
 | `if_missing`     | No       | `error` (default) fails the step when a path is missing, `warn` logs a warning and uploads the other paths |
 
+The name may use `${VARIABLE}` references, for example to give each [matrix](/dev/usage/workflow-syntax/#matrix) job its own artifact.
+The rules above apply to the name after substitution.
+Only the braced form is substituted: `$TARGET` stays as written, and its `$` makes the name invalid.
+
+```yaml
+matrix:
+  include:
+    - TARGET: android
+      MODE: debug
+    - TARGET: android
+      MODE: release
+
+artifacts:
+  - name: ${TARGET}-${MODE}-build
+    paths: [build]
+```
+
 ## Execution
 
 The compiler adds an `upload-artifacts` step after all other steps.
@@ -99,7 +116,8 @@ crow admin cache set <org> --artifact-max-size 100GiB --artifact-max-egress unli
 Besides the size and egress limits, admins can set two things per user or organization, in the limits dialog under **Admin Settings > Caches** or from the CLI:
 
 - **Retention:** the longest time new artifacts are kept, up to `CROW_ARTIFACT_MAX_RETENTION_DAYS`.
-  A longer `retention_days` is shortened to it rather than failing; the step logs the date the artifact is kept until.
+  A longer `retention_days` is shortened to it rather than failing.
+  The step logs the date the artifact is kept until.
   Artifacts already uploaded keep their expiry date.
 - **Disable artifacts:** refuses new uploads.
   The step logs a warning and succeeds, as for unapproved forks.
@@ -120,10 +138,11 @@ To free space at once, delete all artifacts of a repository or organization, unf
 | Who                 | Where                                                        | CLI                                        |
 | ------------------- | ------------------------------------------------------------ | ------------------------------------------ |
 | Repository admins   | **Repository Settings > Caches**, **Delete all artifacts**   | `crow repo artifact purge <repo>`          |
-| Organization admins | **Organization Settings > Caches**, **Delete all artifacts** | —                                          |
+| Organization admins | **Organization Settings > Caches**, **Delete all artifacts** | Not available                              |
 | Server admins       | **Admin Settings > Caches**, artifact icon of a row          | `crow admin cache purge --artifacts <org>` |
 
-These actions delete artifacts only; **Delete all caches** keeps them.
+These actions delete artifacts only.
+**Delete all caches** keeps them.
 The cleanup run by **Run cleanup now** or `crow admin cache cleanup` removes expired artifacts and abandoned uploads, and reports them apart from caches.
 
 ## Downloading and deleting
@@ -158,7 +177,8 @@ Deleting the caches of a repository does not.
 
 ## Storage
 
-Artifacts are kept in the storage of `CROW_CACHE_BACKEND`, in a separate `artifacts/` folder, and always in the server's storage: an organization's [own bucket](/dev/usage/caching/#own-buckets) only holds its caches.
+Artifacts are kept in the storage of `CROW_CACHE_BACKEND`, in a separate `artifacts/` folder.
+Crow always uses the server's storage for them, and an organization's [own bucket](/dev/usage/caching/#own-buckets) only for its caches.
 
 If a bucket lifecycle rule expires your caches, exclude `<CROW_CACHE_S3_PREFIX>/artifacts/` from it, or artifacts disappear before their retention ends.
 Artifacts need S3 storage with multiple server replicas: a local directory has to be shared between them.

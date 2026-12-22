@@ -18,6 +18,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -40,7 +41,12 @@ const (
 	// How many batches of logs to keep for each client before starting to
 	// drop them if the client is not consuming them faster than they arrive.
 	maxQueuedBatchesPerClient int = 30
+	// How many events to keep for each client of the event stream. A client
+	// that falls further behind is disconnected, see EventStreamSSE.
+	maxQueuedEventsPerClient int = 100
 )
+
+var errSlowEventClient = errors.New("event stream client is too slow")
 
 // EventStreamSSE streams events like pipeline updates via Server-Sent Events.
 func EventStreamSSE(c *gin.Context) {
@@ -75,31 +81,31 @@ func EventStreamSSE(c *gin.Context) {
 		}
 	}
 
-	eventChan := make(chan []byte, 10)
+	eventChan := make(chan []byte, maxQueuedEventsPerClient)
 	ctx, cancel := context.WithCancelCause(
 		context.Background(),
 	)
 
 	defer func() {
 		cancel(nil)
-		close(eventChan)
 		log.Debug().Msg("user feed: connection closed")
 	}()
 
 	go func() {
+		// The publisher calls the receiver in order and must not be held up,
+		// so the receiver never blocks.
 		server.Config.Services.Pubsub.Subscribe(ctx, func(m pubsub.Message) {
-			defer func() {
-				obj := recover() // fix #2480 // TODO: check if it's still needed
-				log.Trace().Msgf("pubsub subscribe recover return: %v", obj)
-			}()
 			name := m.Labels[pubsub.LabelRepo]
-			if repo[name] || pubsub.VisibleWithoutRepoPerm(m.Labels, user != nil) {
-				select {
-				case <-ctx.Done():
-					return
-				default:
-					eventChan <- m.Data
-				}
+			if !repo[name] && !pubsub.VisibleWithoutRepoPerm(m.Labels, user != nil) {
+				return
+			}
+			select {
+			case <-ctx.Done():
+			case eventChan <- m.Data:
+			default:
+				// A client that misses an event would show stale state, so end
+				// the stream: the client reconnects and reloads what it shows.
+				cancel(errSlowEventClient)
 			}
 		})
 		cancel(nil)
@@ -114,13 +120,11 @@ func EventStreamSSE(c *gin.Context) {
 		case <-time.After(time.Second * 30):
 			logWriteStringErr(io.WriteString(rw, ": ping\n\n"))
 			flusher.Flush()
-		case buf, ok := <-eventChan:
-			if ok {
-				logWriteStringErr(io.WriteString(rw, "data: "))
-				logWriteStringErr(rw.Write(buf))
-				logWriteStringErr(io.WriteString(rw, "\n\n"))
-				flusher.Flush()
-			}
+		case buf := <-eventChan:
+			logWriteStringErr(io.WriteString(rw, "data: "))
+			logWriteStringErr(rw.Write(buf))
+			logWriteStringErr(io.WriteString(rw, "\n\n"))
+			flusher.Flush()
 		}
 	}
 }
@@ -188,7 +192,17 @@ func LogStreamSSE(c *gin.Context) {
 		return
 	}
 
-	logChan := make(chan []byte, 10)
+	// A finished step has nothing more to stream, and the client reads its
+	// logs from the store. Opening a stream for it would wait for a close that
+	// already happened.
+	if step.Ended() {
+		logWriteStringErr(io.WriteString(rw, "event: error\ndata: eof\n\n"))
+		flusher.Flush()
+		return
+	}
+
+	// Only this handler writes to rw: the goroutines below hand it frames.
+	frames := make(chan logStreamFrame, 10)
 	ctx, cancel := context.WithCancelCause(
 		context.Background(),
 	)
@@ -197,7 +211,6 @@ func LogStreamSSE(c *gin.Context) {
 
 	defer func() {
 		cancel(nil)
-		close(logChan)
 		log.Debug().Msg("log stream: connection closed")
 	}()
 
@@ -208,48 +221,32 @@ func LogStreamSSE(c *gin.Context) {
 		return
 	}
 
+	send := func(frame logStreamFrame) bool {
+		select {
+		case frames <- frame:
+			return true
+		case <-ctx.Done():
+			return false
+		}
+	}
+
 	go func() {
 		batches := make(logging.LogChan, maxQueuedBatchesPerClient)
+		consumed := make(chan struct{})
 
 		go func() {
-			defer func() {
-				if r := recover(); r != nil {
-					log.Error().Msgf("error sending log message: %v", r)
-				}
-			}()
-
+			defer close(consumed)
 			for entries := range batches {
 				for _, entry := range entries {
-					select {
-					case <-ctx.Done():
-						return
-					default:
-						// Check for special reload/redirect signal
-						if entry.ID == -1 && entry.Line == -1 && entry.Type == model.LogEntryMetadata {
-							// Check if it's a redirect signal (contains "redirect":true)
-							if strings.Contains(string(entry.Data), `"redirect":true`) {
-								// Send special redirect event to frontend
-								logWriteStringErr(io.WriteString(rw, "event: redirect\ndata: "+string(entry.Data)+"\n\n"))
-								flusher.Flush()
-								log.Info().Int64("stepID", step.ID).Msg("sent page redirect signal to UI client")
-							} else {
-								// Send special reload event to frontend
-								logWriteStringErr(io.WriteString(rw, "event: reload\ndata: "+string(entry.Data)+"\n\n"))
-								flusher.Flush()
-								log.Info().Int64("stepID", step.ID).Msg("sent page reload signal to UI client")
-							}
-						} else {
-							// Normal log entry
-							if ee, err := json.Marshal(entry); err == nil {
-								select {
-								case logChan <- ee:
-								case <-ctx.Done():
-									return
-								}
-							} else {
-								log.Error().Err(err).Msg("unable to serialize log entry")
-							}
+					frame, ok := logStreamFrameFor(entry, step.ID)
+					if !ok {
+						continue
+					}
+					if !send(frame) {
+						// Drain so Tail never blocks on a client that left.
+						for range batches {
 						}
+						return
 					}
 				}
 			}
@@ -259,13 +256,13 @@ func LogStreamSSE(c *gin.Context) {
 		// Tail no longer sends once it returns, so closing ends the consumer
 		// goroutine instead of leaving it blocked on the channel.
 		close(batches)
+		<-consumed
 		if err != nil {
 			log.Error().Err(err).Msg("tail of logs failed")
 		}
 
-		logWriteStringErr(io.WriteString(rw, "event: error\ndata: eof\n\n"))
-
-		cancel(err)
+		// The end of the stream comes after every log line before it.
+		send(logStreamFrame{event: "error", data: []byte("eof")})
 	}()
 
 	id := 1
@@ -275,8 +272,6 @@ func LogStreamSSE(c *gin.Context) {
 	if last != 0 {
 		log.Debug().Msgf("log stream: reconnect: last-event-id: %d", last)
 	}
-
-	// retry: 10000\n
 
 	for {
 		select {
@@ -292,20 +287,55 @@ func LogStreamSSE(c *gin.Context) {
 		case <-time.After(time.Second * 30):
 			logWriteStringErr(io.WriteString(rw, ": ping\n\n"))
 			flusher.Flush()
-		case buf, ok := <-logChan:
-			if ok {
-				if id > last {
-					logWriteStringErr(io.WriteString(rw, "id: "+strconv.Itoa(id)))
-					logWriteStringErr(io.WriteString(rw, "\n"))
-					logWriteStringErr(io.WriteString(rw, "data: "))
-					logWriteStringErr(rw.Write(buf))
-					logWriteStringErr(io.WriteString(rw, "\n\n"))
-					flusher.Flush()
+		case frame := <-frames:
+			if frame.event != "" {
+				logWriteStringErr(io.WriteString(rw, "event: "+frame.event+"\ndata: "))
+				logWriteStringErr(rw.Write(frame.data))
+				logWriteStringErr(io.WriteString(rw, "\n\n"))
+				flusher.Flush()
+				if frame.event == "error" {
+					return
 				}
-				id++
+				continue
 			}
+			if id > last {
+				logWriteStringErr(io.WriteString(rw, "id: "+strconv.Itoa(id)))
+				logWriteStringErr(io.WriteString(rw, "\n"))
+				logWriteStringErr(io.WriteString(rw, "data: "))
+				logWriteStringErr(rw.Write(frame.data))
+				logWriteStringErr(io.WriteString(rw, "\n\n"))
+				flusher.Flush()
+			}
+			id++
 		}
 	}
+}
+
+// logStreamFrame is one message of the log stream: a log entry, or a named
+// event such as a reload signal or the end of the stream.
+type logStreamFrame struct {
+	event string
+	data  []byte
+}
+
+// logStreamFrameFor turns a log entry into the frame that carries it. It
+// reports false for an entry that cannot be sent.
+func logStreamFrameFor(entry *model.LogEntry, stepID int64) (logStreamFrame, bool) {
+	// A reload or redirect signal of the distributed logger.
+	if entry.ID == -1 && entry.Line == -1 && entry.Type == model.LogEntryMetadata {
+		event := "reload"
+		if strings.Contains(string(entry.Data), `"redirect":true`) {
+			event = "redirect"
+		}
+		log.Debug().Int64("stepID", stepID).Str("event", event).Msg("sending log stream signal to UI client")
+		return logStreamFrame{event: event, data: entry.Data}, true
+	}
+	data, err := json.Marshal(entry)
+	if err != nil {
+		log.Error().Err(err).Msg("unable to serialize log entry")
+		return logStreamFrame{}, false
+	}
+	return logStreamFrame{data: data}, true
 }
 
 func logWriteStringErr(_ int, err error) {

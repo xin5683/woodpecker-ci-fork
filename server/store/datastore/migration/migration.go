@@ -150,6 +150,8 @@ func Migrate(_ context.Context, db *sql.DB, driver string, _ bool) error {
 		{ID: "crow-add-app-login-codes", Migrate: addAppLoginCodes(driver)},
 		{ID: "crow-add-push-devices", Migrate: addPushDevices(driver)},
 		{ID: "crow-add-agent-host-cpu-model", Migrate: addAgentHostCPUModel},
+		{ID: "crow-add-registry-provider-type", Migrate: addRegistryProviderType},
+		{ID: "crow-add-id-token-keys", Migrate: addIDTokenKeys(driver)},
 	}
 
 	if len(newMigrations) > 0 {
@@ -1304,6 +1306,19 @@ func addAgentHostCPUModel(tx *sql.Tx) error {
 		return nil
 	}
 	return addColumnIfNotExists("agents", "host_cpu_model", "VARCHAR(255)")(tx)
+}
+
+// addRegistryProviderType adds registries.type, which names the provider that
+// mints short-lived credentials (static for username and password), and
+// registries.provider_config, the provider's non-secret settings as JSON.
+func addRegistryProviderType(tx *sql.Tx) error {
+	if !tableExists(tx, "registries") {
+		return nil
+	}
+	if err := addColumnIfNotExists("registries", "type", "VARCHAR(50) NOT NULL DEFAULT 'static'")(tx); err != nil {
+		return err
+	}
+	return addColumnIfNotExists("registries", "provider_config", "TEXT")(tx)
 }
 
 // addUserRoles adds users.roles, the JSON list of instance roles besides admin.

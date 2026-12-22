@@ -253,6 +253,10 @@ type Client interface {
 	// SetLogLevel sets the server's logging level.
 	SetLogLevel(logLevel *LogLevel) (*LogLevel, error)
 
+	// RotateIDTokenKey creates a key that signs ID tokens at once; with revoke
+	// it also drops every other key from the JWKS.
+	RotateIDTokenKey(revoke bool) error
+
 	// CronList list all cron jobs of a repo.
 	CronList(repoID int64, opt CronListOptions) ([]*Cron, error)
 

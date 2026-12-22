@@ -66,7 +66,7 @@ func registryOutput(c *cli.Command, registries []*crow.Registry, fd ...io.Writer
 		fallthrough
 	default:
 		table := output.NewTable(out)
-		cols := []string{"ID", "Address", "Username"}
+		cols := []string{"ID", "Address", "Type", "Username"}
 		if len(outOpt) > 0 {
 			cols = outOpt
 		}

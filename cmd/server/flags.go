@@ -269,6 +269,17 @@ var flags = slices.Concat(dbLogFlags, databasePoolFlags(), []cli.Flag{
 		Usage:   "Plugins which are trusted to handle Git credentials in clone steps",
 		Value:   constant.TrustedClonePlugins,
 	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("CROW_PLUGIN_INDEX"),
+		Name:    "plugin-index",
+		Usage:   "URL or file path of the plugin registry index; plugin steps are checked against the manifests it lists",
+	},
+	&cli.DurationFlag{
+		Sources: cli.EnvVars("CROW_PLUGIN_INDEX_REFRESH"),
+		Name:    "plugin-index-refresh",
+		Usage:   "how often the plugin registry index is reloaded",
+		Value:   6 * time.Hour,
+	},
 	&cli.StringSliceFlag{
 		Sources: cli.EnvVars("WOODPECKER_VOLUME", "CROW_VOLUME"),
 		Name:    "volume",
@@ -1010,6 +1021,25 @@ var flags = slices.Concat(dbLogFlags, databasePoolFlags(), []cli.Flag{
 		Sources: cli.EnvVars("CROW_PUSH_RELAY_URL"),
 		Name:    "push-relay-url",
 		Usage:   "base URL of the push relay that forwards approval and failure notifications to the Crow mobile app; empty turns push notifications off",
+	},
+	// OIDC ID tokens for pipeline steps
+	&cli.BoolFlag{
+		Sources: cli.EnvVars("CROW_ID_TOKENS"),
+		Name:    "id-tokens",
+		Usage:   "issue OIDC ID tokens to pipeline steps that request them with `id_tokens`, and serve the discovery documents and JWKS",
+		Value:   true,
+	},
+	&cli.DurationFlag{
+		Sources: cli.EnvVars("CROW_ID_TOKEN_MAX_LIFETIME"),
+		Name:    "id-token-max-lifetime",
+		Usage:   "longest lifetime of an ID token; a token lives for the workflow timeout plus 5 minutes, up to this",
+		Value:   2 * time.Hour,
+	},
+	&cli.DurationFlag{
+		Sources: cli.EnvVars("CROW_ID_TOKEN_KEY_ROTATION"),
+		Name:    "id-token-key-rotation",
+		Usage:   "how often a new key replaces the key that signs ID tokens; 0 turns automatic rotation off",
+		Value:   30 * 24 * time.Hour,
 	},
 	// OIDC sign-in flags
 	&cli.StringFlag{

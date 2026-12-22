@@ -47,6 +47,8 @@ clone:
 
 See the [default configuration of the clone plugin](https://woodpecker-ci.org/plugins/git-clone) to check for possible options to change.
 
+The clone plugin's `home` setting, `volumes` and `temp_volumes` need the repository's `security` privilege, see [Custom trusted clone plugins](/dev/usage/repo-settings/#custom-trusted-clone-plugins).
+
 ## cache
 
 The `cache` block restores and saves workspace paths between pipeline runs.
@@ -665,6 +667,22 @@ steps:
       - go test
     failure: ignore
 ```
+
+### `id_tokens`
+
+Requests OIDC ID tokens for the step.
+Each key is the environment variable the token is written to, and `aud` is its audience, a string or a list.
+
+```yaml
+steps:
+  - name: deploy
+    image: amazon/aws-cli
+    id_tokens:
+      AWS_ID_TOKEN:
+        aud: sts.amazonaws.com
+```
+
+See [ID tokens](/dev/usage/id-tokens/) for the claims and examples for AWS and OpenBao.
 
 ### image
 

@@ -30,6 +30,10 @@ import (
 )
 
 func RunAgent(ctx context.Context, backends []backend.Backend) {
+	if err := protectProcess(); err != nil {
+		log.Warn().Err(err).Msg("cannot protect the agent's environment from other processes of its user")
+	}
+
 	app := &cli.Command{}
 	app.Name = "crow-agent"
 	app.Version = version.String()

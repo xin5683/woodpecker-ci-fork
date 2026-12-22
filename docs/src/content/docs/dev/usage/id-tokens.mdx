@@ -1,0 +1,268 @@
+---
+title: 'ID tokens'
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+A step can ask Crow for an OpenID Connect (OIDC) ID token.
+The token is a short-lived JWT, signed by the Crow server, that states which repository, ref, pipeline and step it was issued to.
+Cloud providers and secret stores that trust Crow as an identity provider exchange it for their own credentials, so the pipeline needs no stored secret.
+
+This works with AWS, Google Cloud, Azure, Vault and OpenBao, and any other service that accepts JWTs from an OIDC issuer.
+
+## Requesting a token
+
+List the tokens a step needs under `id_tokens`.
+Each key is the environment variable the token is written to, and `aud` is the audience the receiving service expects:
+
+```yaml
+steps:
+  deploy:
+    image: alpine
+    id_tokens:
+      AWS_ID_TOKEN:
+        aud: sts.amazonaws.com
+      BAO_ID_TOKEN:
+        aud: [https://bao.example.com, crow]
+    commands:
+      - ./deploy.sh
+```
+
+- `aud` is a string or a list of up to five strings.
+- The variable name must be a valid environment variable name, must not start with `CI_`, and must not also be set by `environment`, `settings` or a secret.
+- Steps and plugin steps can request tokens.
+  Services and clone steps cannot.
+- Tokens are masked in the logs like secrets.
+
+The token is only in the environment.
+Tools that read it from a file, such as the AWS SDKs with `AWS_WEB_IDENTITY_TOKEN_FILE`, need it written to one first.
+Write it outside the workspace, for example to `/tmp`, because later steps share the workspace.
+
+## Lifetime
+
+Crow mints the tokens when an agent starts the workflow.
+Waiting for an approval or for a free agent does not shorten them.
+
+A token is valid for the repository's timeout plus 5 minutes, up to `CROW_ID_TOKEN_MAX_LIFETIME` (2 hours by default).
+A step that starts after that time gets a token that has already expired.
+
+## Who gets a token
+
+- Pipelines from forks never get a token, even after they were approved.
+  Their steps run without the variables, and the pipeline shows a warning.
+- Pull requests from branches of the same repository get one.
+  Their `sub` ends in `:pull_request`, so a trust policy that names a branch does not match them.
+- When the server has ID tokens turned off, steps run without the variables, and the pipeline shows a warning.
+
+## Issuer
+
+Each forge connected to Crow has its own issuer, `<CROW_HOST>/oidc/<forge-id>`.
+Repository settings show it under **General**, **Plugins and privileges**, and `crow repo show <repo> --output json` prints it as `id_token_issuer`.
+
+The issuer serves its discovery document at `<issuer>/.well-known/openid-configuration` and its public keys at `<issuer>/.well-known/jwks`.
+The service that verifies the token fetches both, so it must be able to reach the Crow server.
+
+## Claims
+
+| Claim | Value |
+| --- | --- |
+| `iss` | The issuer of the repository's forge |
+| `sub` | See [Subject](#subject) |
+| `aud` | The audience from `id_tokens`, a string for one and a list for several |
+| `exp`, `iat`, `nbf`, `jti` | Expiry, issue time, not-before time (30 seconds before `iat`) and a unique ID |
+| `forge` | Host of the forge, for example `codefloe.com` |
+| `forge_type` | Type of the forge, such as `forgejo`, `gitea`, `github` or `gitlab` |
+| `repository` | `owner/name` |
+| `repository_id` | Crow's ID of the repository |
+| `repository_forge_id` | The forge's ID of the repository |
+| `repository_owner` | Owner of the repository |
+| `repository_owner_id` | Crow's ID of the owner |
+| `repository_visibility` | `public`, `private` or `internal` |
+| `event` | Pipeline event, such as `push`, `pull_request`, `tag`, `deployment`, `cron` or `manual` |
+| `ref` | Full Git ref, such as `refs/heads/main` or `refs/tags/v1.0.0` |
+| `ref_type` | `branch`, `tag` or `pull_request` |
+| `branch` | Branch, or the target branch of a pull request, empty for tags |
+| `commit` | Commit SHA |
+| `pipeline_number`, `pipeline_id` | Number of the pipeline in its repository, and Crow's ID of it |
+| `pipeline_url` | Link to the pipeline |
+| `workflow` | Name of the workflow |
+| `step` | Name of the step |
+| `actor` | User who triggered the pipeline |
+| `environment` | Deployment target, only for `deployment` events |
+| `deploy_task` | Deployment task, only for `deployment` events |
+| `cron` | Name of the cron job, only for `cron` events |
+
+All claims other than `aud`, `exp`, `iat` and `nbf` are strings, IDs included.
+
+### Subject
+
+`sub` names the repository and what the pipeline runs for:
+
+| Pipeline | `sub` |
+| --- | --- |
+| Deployment to a target | `repo:<owner>/<name>:environment:<target>` |
+| Pull request events | `repo:<owner>/<name>:pull_request` |
+| Everything else | `repo:<owner>/<name>:ref:<ref>` |
+
+The forge is not part of `sub`, because each forge has its own issuer.
+Trust policies written for GitHub Actions therefore work with Crow once the issuer is changed.
+
+:::caution
+A deployment target is only as protected as the repository's **Allow deployments** and deploy team settings.
+Anyone allowed to deploy the repository can start a deployment to any target name.
+:::
+
+## AWS
+
+<Steps>
+
+1. Add Crow as an IAM OIDC identity provider, with the issuer as provider URL and `sts.amazonaws.com` as audience:
+
+    ```sh
+    aws iam create-open-id-connect-provider \
+      --url https://ci.example.com/oidc/1 \
+      --client-id-list sts.amazonaws.com
+    ```
+
+2. Create a role with a trust policy that admits the repository and branch:
+
+    ```json
+    {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {
+            "Federated": "arn:aws:iam::123456789012:oidc-provider/ci.example.com/oidc/1"
+          },
+          "Action": "sts:AssumeRoleWithWebIdentity",
+          "Condition": {
+            "StringEquals": {
+              "ci.example.com/oidc/1:aud": "sts.amazonaws.com",
+              "ci.example.com/oidc/1:sub": "repo:acme/app:ref:refs/heads/main"
+            }
+          }
+        }
+      ]
+    }
+    ```
+
+    Use `StringLike` with `repo:acme/app:*` to admit every branch, tag and pull request.
+
+3. Request a token in the step and let the AWS CLI assume the role:
+
+    ```yaml
+    steps:
+      deploy:
+        image: amazon/aws-cli
+        when:
+          - event: push
+            branch: main
+        id_tokens:
+          AWS_ID_TOKEN:
+            aud: sts.amazonaws.com
+        environment:
+          AWS_ROLE_ARN: arn:aws:iam::123456789012:role/crow-deploy
+          AWS_WEB_IDENTITY_TOKEN_FILE: /tmp/web-identity-token
+          AWS_REGION: eu-central-1
+        commands:
+          - echo "$AWS_ID_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
+          - aws sts get-caller-identity
+          - aws s3 sync dist/ s3://acme-app-site/
+    ```
+
+</Steps>
+
+The AWS SDKs and Terraform's AWS provider read the same two variables.
+Container registries on AWS (ECR) take the credentials of the assumed role, for example through `aws ecr get-login-password`.
+
+## OpenBao and Vault
+
+The commands are written for OpenBao's `bao`.
+Vault's `vault` takes the same arguments.
+
+<Steps>
+
+1. Enable JWT auth and point it at the issuer:
+
+    ```sh
+    bao auth enable jwt
+    bao write auth/jwt/config \
+      oidc_discovery_url=https://ci.example.com/oidc/1 \
+      bound_issuer=https://ci.example.com/oidc/1
+    ```
+
+2. Create a role that admits the repository's `main` branch:
+
+    ```sh
+    bao write auth/jwt/role/acme-app-deploy - <<'EOF'
+    {
+      "role_type": "jwt",
+      "user_claim": "sub",
+      "bound_audiences": ["https://bao.example.com"],
+      "bound_claims": {
+        "repository": "acme/app",
+        "ref": "refs/heads/main"
+      },
+      "token_policies": ["acme-app-deploy"],
+      "token_ttl": "15m"
+    }
+    EOF
+    ```
+
+    Set `"bound_claims_type": "glob"` to use patterns such as `"ref": "refs/tags/*"`.
+
+3. Log in from the step with the token and read a secret:
+
+    ```yaml
+    steps:
+      deploy:
+        image: quay.io/openbao/openbao
+        when:
+          - event: push
+            branch: main
+        id_tokens:
+          BAO_ID_TOKEN:
+            aud: https://bao.example.com
+        environment:
+          BAO_ADDR: https://bao.example.com
+        commands:
+          - export BAO_TOKEN="$(bao write -field=token auth/jwt/login role=acme-app-deploy jwt="$BAO_ID_TOKEN")"
+          - bao kv get -field=password secret/acme-app/database
+    ```
+
+</Steps>
+
+When OpenBao cannot reach the Crow server, configure `jwt_validation_pubkeys` instead of `oidc_discovery_url`, with the keys from `<issuer>/.well-known/jwks` converted to PEM.
+Update them after every [key rotation](/dev/configuration/server/#id-tokens).
+
+## Google Cloud
+
+Create a workload identity pool provider with the issuer and map the claims you want to match on:
+
+```sh
+gcloud iam workload-identity-pools providers create-oidc crow \
+  --location=global \
+  --workload-identity-pool=ci \
+  --issuer-uri=https://ci.example.com/oidc/1 \
+  --allowed-audiences=https://iam.googleapis.com/projects/123456/locations/global/workloadIdentityPools/ci/providers/crow \
+  --attribute-mapping=google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref \
+  --attribute-condition="assertion.repository == 'acme/app'"
+```
+
+Request the token with that audience, write it to a file, and point a credential configuration from `gcloud iam workload-identity-pools create-cred-config` at the file.
+A server that Google cannot reach can upload the JWKS with `--jwk-json-path` instead of serving it.
+
+## Azure
+
+Add a federated credential to an app registration or a managed identity with the issuer, a subject such as `repo:acme/app:ref:refs/heads/main`, and the audience `api://AzureADTokenExchange`.
+Then log in from the step:
+
+```sh
+az login --service-principal -u "$AZURE_CLIENT_ID" -t "$AZURE_TENANT_ID" --federated-token "$AZURE_ID_TOKEN"
+```
+
+## Sigstore
+
+`cosign sign --identity-token "$SIGSTORE_ID_TOKEN"` signs without a key pair, with a token whose audience is `sigstore`.
+The public Sigstore instance only accepts issuers it knows, so this needs a Fulcio instance that lists the Crow issuer.

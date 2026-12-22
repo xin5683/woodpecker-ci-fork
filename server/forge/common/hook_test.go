@@ -15,6 +15,7 @@
 package common
 
 import (
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -118,4 +119,52 @@ func TestIsCrowHookURL(t *testing.T) {
 			assert.Equal(t, tt.want, IsCrowHookURL(tt.hookURL, tt.base))
 		})
 	}
+}
+
+func TestVerifyHookSignature(t *testing.T) {
+	const (
+		secret = "secret"
+		body   = `{"ref":"refs/heads/main"}`
+		// hex HMAC-SHA256 of body keyed with secret
+		signature = "d8f89f0618acd61fe621aa4e64078c0e2bca15d0b578b7f3eb734f55883c5320"
+	)
+
+	tests := []struct {
+		name    string
+		secret  string
+		headers map[string]string
+		wantErr bool
+	}{
+		{name: "first header", secret: secret, headers: map[string]string{"X-First": signature}},
+		{name: "second header", secret: secret, headers: map[string]string{"X-Second": signature}},
+		{name: "sha256 prefix", secret: secret, headers: map[string]string{"X-Second": "sha256=" + signature}},
+		{name: "no header", secret: secret, wantErr: true},
+		{name: "unrelated header", secret: secret, headers: map[string]string{"X-Third": signature}, wantErr: true},
+		{name: "first header decides", secret: secret, headers: map[string]string{"X-First": "00", "X-Second": signature}, wantErr: true},
+		{name: "other secret", secret: "other", headers: map[string]string{"X-First": signature}, wantErr: true},
+		{name: "empty secret", secret: "", headers: map[string]string{"X-First": signature}, wantErr: true},
+		{name: "not hex", secret: secret, headers: map[string]string{"X-First": "signature"}, wantErr: true},
+		{name: "truncated", secret: secret, headers: map[string]string{"X-First": signature[:32]}, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			header := http.Header{}
+			for name, value := range tt.headers {
+				header.Set(name, value)
+			}
+			err := VerifyHookSignature(header, []byte(body), tt.secret, "X-First", "X-Second")
+			if tt.wantErr {
+				assert.ErrorIs(t, err, ErrHookSignature)
+				return
+			}
+			assert.NoError(t, err)
+		})
+	}
+
+	t.Run("changed body", func(t *testing.T) {
+		header := http.Header{}
+		header.Set("X-First", signature)
+		assert.ErrorIs(t, VerifyHookSignature(header, []byte(body+" "), secret, "X-First"), ErrHookSignature)
+	})
 }

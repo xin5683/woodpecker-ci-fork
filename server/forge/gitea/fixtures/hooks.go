@@ -1840,3 +1840,74 @@ const HookRelease = `
 	"sender": {"id":1,"login":"anbraten","full_name":"Anbraten","email":"anbraten@noreply.xxx","avatar_url":"https://git.xxx/user/avatar/anbraten/-1","language":"","is_admin":false,"last_login":"0001-01-01T00:00:00Z","created":"2018-03-21T10:04:48Z","restricted":false,"active":false,"prohibit_login":false,"location":"World","website":"https://xxx","description":"","visibility":"public","followers_count":1,"following_count":1,"starred_repos_count":1,"username":"anbraten"}
 }
 `
+
+// HookPullRequestAGit is a pull request created with the AGit flow, by a push
+// to refs/for/<branch>. Its head is a pull request ref of the base repository.
+const HookPullRequestAGit = `{
+	"action": "opened",
+	"number": 3,
+	"pull_request": {
+		"id": 3,
+		"url": "http://127.0.0.1:3000/Test-CI/multi-line-secrets/pulls/3",
+		"number": 3,
+		"user": {
+			"id": 3,
+			"login": "contributor",
+			"email": "contributor@noreply.localhost",
+			"avatar_url": "http://127.0.0.1:3000/avatars/dd46a756faad4727fb679320751f6dea",
+			"username": "contributor"
+		},
+		"title": "Fix a typo",
+		"body": "",
+		"labels": [],
+		"state": "open",
+		"is_locked": false,
+		"html_url": "http://127.0.0.1:3000/Test-CI/multi-line-secrets/pulls/3",
+		"mergeable": true,
+		"merged": false,
+		"base": {
+			"label": "main",
+			"ref": "main",
+			"sha": "29be01c073851cf0db0c6a466e396b725a670453",
+			"repo_id": 6
+		},
+		"head": {
+			"label": "",
+			"ref": "refs/pull/3/head",
+			"sha": "788ed8d02d3b7fcfcf6386dbcbca696aa1d4dc25",
+			"repo_id": 6
+		},
+		"merge_base": "29be01c073851cf0db0c6a466e396b725a670453",
+		"flow": 1
+	},
+	"repository": {
+		"id": 6,
+		"owner": {
+			"id": 2,
+			"login": "Test-CI",
+			"avatar_url": "http://127.0.0.1:3000/avatars/5b0a83c2185b3cb1ebceb11062d6c2eb",
+			"visibility": "public",
+			"username": "Test-CI"
+		},
+		"name": "multi-line-secrets",
+		"full_name": "Test-CI/multi-line-secrets",
+		"private": false,
+		"html_url": "http://127.0.0.1:3000/Test-CI/multi-line-secrets",
+		"ssh_url": "ssh://git@127.0.0.1:2200/Test-CI/multi-line-secrets.git",
+		"clone_url": "http://127.0.0.1:3000/Test-CI/multi-line-secrets.git",
+		"default_branch": "main",
+		"permissions": {
+			"admin": true,
+			"push": true,
+			"pull": true
+		},
+		"has_pull_requests": true
+	},
+	"sender": {
+		"id": 3,
+		"login": "contributor",
+		"email": "contributor@noreply.localhost",
+		"avatar_url": "http://127.0.0.1:3000/avatars/dd46a756faad4727fb679320751f6dea",
+		"username": "contributor"
+	}
+}`

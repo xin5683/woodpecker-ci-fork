@@ -1,0 +1,12 @@
+artifacts:
+  - name: my build
+    paths: build
+  # only ${VAR} is substituted, so this name keeps its '$'
+  - name: $TARGET.log
+    paths: log
+
+steps:
+  build:
+    image: golang
+    commands:
+      - go build

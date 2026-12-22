@@ -44,6 +44,15 @@ var TrustedClonePlugins = []string{
 	"codefloe.com/crow-plugins/clone",
 }
 
+// TrustedCloneLockedEnv lists the plugin variables a pipeline cannot set on a
+// trusted clone plugin unless the repository has the `security` privilege.
+// They decide where the plugin keeps its home, and with it the Git
+// credentials and the global Git configuration, so the plugin's own default
+// applies.
+var TrustedCloneLockedEnv = []string{
+	"PLUGIN_HOME",
+}
+
 // TaskTimeout is the time till a running task is counted as dead.
 var TaskTimeout = time.Minute
 

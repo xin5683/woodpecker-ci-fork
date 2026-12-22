@@ -1,0 +1,268 @@
+---
+title: "Repository Settings"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+The owner of a repository in the linked forge can change the related Crow CI settings via the web interface.
+
+![Repository Settings Panel](img/repo-settings.png)
+
+## General
+
+The **General** tab groups its settings into sub tabs: **Triggers**, **Pipeline execution**, **Access and approvals**, **Plugins and privileges**, **Log retention** and **Webhook and danger zone**.
+
+All sub tabs except **Webhook and danger zone** form one settings form, so **Save settings** applies the changes from every sub tab at once.
+The save bar appears once something changes, with **Discard** to return to the stored settings.
+A dot marks a sub tab with unsaved changes and a warning icon marks one with invalid values.
+If saving fails on a field in another sub tab, that sub tab opens and the field gets focus.
+
+**Webhook and danger zone** lists the operations that take effect immediately: recreating the forge webhook, rotating the [webhook secret](#webhook-secret), and disabling or deleting the repository.
+
+The open sub tab is part of the page URL, so you can link to it directly with the `section` query parameter, for example `?section=retention`.
+The values are `triggers`, `execution`, `access`, `privileges`, `retention` and `actions`.
+
+### Allow pull requests
+
+When enabled, webhooks for pull request events are issued.
+If disabled, no pipelines will be triggered for PR events.
+
+#### Report skipped pull requests as successful
+
+A pull request whose workflows are all filtered out by `when` conditions, or that has no pipeline config, runs no pipeline and sends no commit status.
+A branch protection rule that requires a Crow status, such as the pattern `ci/crow/pr/*`, then blocks the pull request forever.
+
+With this setting enabled, Crow sends a successful commit status for such a pull request instead.
+Its workflow name is `skipped`, so with the default status context format it is reported as `ci/crow/pr/skipped`.
+The status links to the repository in Crow, as there is no pipeline to show.
+On forges that require status checks by exact name, such as GitHub, add `ci/crow/pr/skipped` to the required checks next to the workflows that do run.
+Avoid naming one of your own workflows `skipped`, as it would report under the same context.
+
+Crow sends it only for the `pull_request` event.
+A pipeline skipped with `[skip ci]` gets no status, so it can't be used to pass a required check.
+For pull requests, Crow looks for `[skip ci]` in the pipeline message, which on Forgejo and Gitea is the pull request title.
+
+A pull request that waits for [approval](#approval-requirements) gets no status either: its pipeline config comes from the pull request, so its author could otherwise filter out every workflow to pass the check without approval.
+With the default approval mode, this means a pull request from a fork that runs no workflow still blocks a required check.
+There is no pipeline to approve in that case, so a maintainer has to merge it without the check or push a commit that runs a workflow.
+
+The status belongs to the commit, not to the pull request.
+If the target branch of a pull request changes without a new commit, Crow doesn't re-evaluate it, and the `skipped` status stays even when the workflows would apply to the new target branch.
+Push a new commit to run the workflows for the new target.
+
+### Allow deployments
+
+When enabled, pipelines can be started via "deployment" events.
+This includes both webhook triggers from forges for this event and the use of the "deployment" button in the Crow CI UI, which is shown when **all steps** of a pipeline succeeded.
+When disabled, deployment webhooks from the forge are ignored as well.
+
+By default, any user with "push" (write) access to the repository can trigger deployments.
+
+#### Restrict to team
+
+The **Restrict to Team** field limits deployments to members of a forge team (`org/team`) or a forge organization (`org`).
+It applies to every deployment: the **Deploy** button, the API and CLI, restarted or rerun deployments, and deployment webhooks from the forge.
+Instance admins do **not** bypass it.
+
+See the [Deployment](/dev/usage/deployment/) documentation for more details on permissions.
+
+## Custom trusted clone plugins
+
+During the clone process, sometimes Git credentials (for example for private repositories) are required.
+Crow provides these credentials through a [`netrc` file](https://linux.die.net/man/5/netrc).
+
+They are injected only into "trusted" plugins, specified in the environment variable `CROW_PLUGINS_TRUSTED_CLONE` (an instance-wide server setting) or declared in this repository-level setting.
+
+With these credentials, it is possible to perform arbitrary Git operations, including pushing changes back to the repo.
+To prevent unauthorized access or misuse, a plugin allowlist is required, either on the instance level or the repository level.
+Without such, a malicious contributor could use a custom clone plugin in a pull request to reveal or transfer these credentials.
+
+:::caution
+This setting does not affect subsequent steps, **nor does it allow direct pushes to the repository**.
+To enable pushing changes within a workflow, inject Git credentials as a secret or use a dedicated plugin, such as [appleboy/drone-git-push](https://github.com/appleboy/drone-git-push).
+:::
+
+## Privileges & Security
+
+These settings give the underlying containers access to escalated capabilities which refer to common container capabilities defined in the [docker/docker "Config"](https://pkg.go.dev/github.com/docker/docker/api/types/container#Config) type.
+
+### Network
+
+With the `network` privilege, containers are given the following capabilities:
+
+- DNS
+- DNS search
+- ExtraHosts
+- NetworkMode
+
+The underlying config object is defined in the [docker/docker network "EndPointSettings"](https://pkg.go.dev/github.com/docker/docker/api/types/network#EndpointSettings) type.
+
+### Volumes
+
+With the `volumes` privilege, containers are given the following capabilities:
+
+- Volumes
+- Devices (undocumented)
+- Tmpfs (undocumented)
+
+The underlying config object is defined in the [docker/docker volumes "VolumeCreate"](https://pkg.go.dev/github.com/moby/moby@v27.5.1+incompatible/client#Client.VolumeCreate) type.
+
+### Security
+
+With the `security` privilege, containers are given the following capabilities:
+
+- SecurityContext[^1]
+- Privileged[^2]
+
+## Approval requirements
+
+To prevent malicious pipelines from extracting secrets or running harmful commands, pipelines can be configured to require approval before starting.
+The default setting is to require approvals for forked repositories, assuming that all people with "write" access to the repository are trusted by default.
+
+The available modes are:
+
+- **Forks** (default): Only pipelines from forked repositories require approval.
+- **Pull requests**: All pull request pipelines require approval.
+- **All events**: Every pipeline event requires approval before execution.
+
+When a pipeline is blocked, users with push permission see two approval options:
+
+- **Approve once**: Approves only the current pipeline.
+  Future pushes to the same PR will require approval again.
+- **Always approve**: Approves the current pipeline and automatically approves all future pipelines from the same PR ref.
+  This is useful for trusted PRs where re-approving each push is tedious.
+
+The always-approve status is shown as a banner on the pipeline page.
+Users with push permission can revoke it at any time, which causes future pipelines from that PR to require approval again.
+
+### Superseded approval requests
+
+Crow cancels a pull request pipeline that still waits for approval once it is no longer worth approving:
+
+- A new commit to the pull request cancels every older pipeline of that pull request waiting for approval.
+- A `pull_request_edited` pipeline cancels older `pull_request_edited` pipelines of that pull request waiting for approval, but not those for a commit.
+- Closing or merging the pull request cancels all its pipelines waiting for approval, even if no pipeline runs on the close or merge event.
+- Approving a pipeline cancels the older pipelines of that pull request still waiting for approval, by the same rules.
+
+The canceled pipelines show the **killed** status.
+This happens regardless of [Cancel previous pipelines](#cancel-previous-pipelines), because a pipeline waiting for approval has not run anything yet.
+
+## Project visibility
+
+This setting defines who can access the project.
+A user with access to a project can see all builds and their respective logs and artifacts.
+Settings, Secrets and Registries can only be seen by owners.
+
+- `Public`: Every user can see your project, without being logged in.
+- `Internal`: Only authenticated users of the CrowCI instance can see the project.
+- `Private`: Only you (and other owners) of the repository can see the project.
+
+:::note
+Instance administrators cannot see the project by default.
+Yet they can access it using the full URL or via the global repository list.
+:::
+
+## Timeout
+
+If the pipeline has not finished within the timeout, it will be treated as timed out (and terminated).
+
+## Cancel previous pipelines
+
+This option defines whether previous pipelines of the same event and context should be canceled before starting the newly triggered one.
+
+A pipeline cancels only pipelines of its own context:
+
+- `push`: the same branch.
+- `tag`: the same tag.
+- `pull_request`: the same pull request.
+- `deployment`: the same target environment and task.
+
+On Bitbucket Data Center, two pull requests from forks with the same source and target branch names count as one context.
+
+For `push` and `pull_request` pipelines, only the pipeline of the newest commit cancels the others.
+Before canceling, Crow asks the forge for the head of the branch:
+
+- A pipeline of the head commit cancels the other pipelines of the branch or pull request.
+- A pipeline of an older commit cancels nothing.
+  This is the case when the webhooks of two quick pushes arrive in the other order, and when you restart an older pipeline.
+- If the forge doesn't return the head of the branch, nothing is canceled.
+
+A pull request from a fork has its branch in the fork, so there the pipeline that starts last cancels the others.
+
+## Watches
+
+The **Watches** tab lists the pipelines you watch in this repository.
+It is personal and available to every user with pull access, not only to repository admins.
+Use it to watch a pipeline, change the channels and events of a watch, or stop watching it.
+See [watching pipelines](/dev/usage/notifications/) for details.
+
+## Webhook secret
+
+Crow gives every repository a secret when it is enabled.
+The secret signs the access token in the URL of the forge webhook, `/api/v1/hook?access_token=<token>`, and on Forgejo, Gitea and Bitbucket Data Center it also signs every webhook delivery.
+Anyone who knows the webhook URL can send events that Crow accepts as coming from the forge.
+
+If the webhook URL has leaked, for example in a log or a chat, rotate the secret with **Rotate webhook secret** under **Webhook and danger zone**, or with the CLI:
+
+```sh
+crow repo rotate-webhook-secret <owner>/<name>
+```
+
+Crow replaces the secret, removes its webhook from the forge and registers a new one with the new URL.
+The old URL is rejected from that moment on.
+Settings, secrets and pipeline history stay as they are.
+
+If the forge refuses the new webhook, the new secret is kept anyway, so the leaked URL stays revoked.
+Use **Recreate forge webhook** once the forge is reachable again to register the webhook with the new secret.
+
+Rotating the [encryption keyset](/dev/configuration/server/#key-rotation) doesn't change webhook secrets.
+
+## Commit statuses
+
+Crow reports each workflow of a pipeline to the forge as a commit status.
+It sends these statuses with the forge token of the user who activated the repository in Crow, or who took it over since.
+A status that follows from an action in Crow, such as approving a pipeline or canceling a workflow, uses the token of the user who acted.
+
+The forge refuses a status when that user can't write to the repository.
+This happens after the repository moved to another organization, or after the user left the team that gave write access.
+The pipeline still runs and shows its result in Crow, but the commit shows none on the forge, and a branch protection that requires a status blocks the merge.
+Such a pipeline carries a warning that names the user's account on the forge, and the server log has the answer of the forge.
+A status that fails for another reason, such as a forge that is down, appears in the server log only.
+
+To bring the statuses back, give that user write access to the repository again, or take the repository over as one of its admins.
+Crow uses the token of the admin from the next pipeline on.
+
+```sh
+crow repo chown <owner>/<name>
+```
+
+Recreating the forge webhook keeps the user and doesn't help here.
+
+## Status badge
+
+The **Badge** tab generates a status badge for a branch, as a URL, Markdown or HTML.
+The badge shows the status of the latest `push`, `cron` or `manual` pipeline on that branch.
+A failing scheduled run therefore turns the badge red, and the next successful run of any of these events clears it.
+Pipelines waiting for approval are ignored until they are approved.
+Pull request pipelines are not counted because they run the proposed changes rather than the branch itself.
+`tag`, `release` and `deployment` pipelines are not counted either.
+
+## Log retention
+
+These settings determine for how long the step logs of pipelines are being stored.
+By default, logs are stored for 90 days, no matter how many pipelines were run.
+
+The purging is happening on each pipeline run and not on schedule.
+This means, if a pipeline has been run 95 days ago and there was no pipeline within the last 5 days, the logs are still there and will be purged at the start of the next run.
+
+If both options have valid values, they will be merged to determine which logs to purge.
+If the duration is empty and the minimum number of pipelines is `0` or `-1`, no logs are purged.
+Logs of pipelines that have not finished yet (pending, blocked or running) are never purged.
+
+Once logs are purged, an indicator is set on the corresponding pipeline, ensuring that the purge process will not run again unnecessarily in future executions.
+
+[^1]:
+    Only applies to the Kubernetes backend.
+    See the [official documentation for `securityContext`](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/).
+
+[^2]: Running a container as "privileged" gives [excessive capabilities](https://docs.docker.com/engine/containers/run/#runtime-privilege-and-linux-capabilities) and is not recommended for normal steps.

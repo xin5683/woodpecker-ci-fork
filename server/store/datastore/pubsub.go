@@ -32,7 +32,9 @@ func (s storage) PubSubMessageInsert(msg *model.DistributedMessage) error {
 func (s storage) PubSubMessageListSince(timestamp int64) ([]*model.DistributedMessage, error) {
 	messages := make([]*model.DistributedMessage, 0)
 	err := s.db.NewSelect().Model(&messages).Where("created_at >= ?", timestamp).
-		Order("created_at ASC").
+		// IDs start with the time in nanoseconds, see generateMessageID, so
+		// they keep the messages of one second in the order they were published.
+		Order("created_at ASC", "id ASC").
 		Scan(context.Background())
 	return messages, err
 }

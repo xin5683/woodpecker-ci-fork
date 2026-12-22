@@ -5,6 +5,7 @@ title: "Docker Compose"
 import { Steps } from '@astrojs/starlight/components';
 
 Deploy Crow CI using Docker Compose or Docker Swarm.
+The server, agent and CLI images are published to `codefloe.com/crowci` and to `docker.io/crowci` on Docker Hub.
 
 ## Prerequisites
 
@@ -78,12 +79,14 @@ Deploy Crow CI using Docker Compose or Docker Swarm.
 </Steps>
 
 :::tip
-Replace `CROW_GITHUB=true` with your forge type. See [Forge Configuration](/dev/configuration/env-vars/forge/).
+Replace `CROW_GITHUB=true` with your forge type.
+See [Forge Configuration](/dev/configuration/env-vars/forge/).
 :::
 
 ### Adding the Autoscaler
 
-The autoscaler is optional. See [Autoscaler Configuration](/dev/configuration/autoscaler/) for details.
+The autoscaler is optional.
+See [Autoscaler Configuration](/dev/configuration/autoscaler/) for details.
 
 ```yaml
   autoscaler:

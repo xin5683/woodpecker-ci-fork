@@ -72,7 +72,7 @@ Crow transforms `settings` into environment variables:
 
 ### Naming Rules
 
-- Settings are uppercased: `myValue` → `PLUGIN_MYVALUE`
+- Settings are converted to upper case: `myValue` → `PLUGIN_MYVALUE`
 - Dashes become underscores: `my-setting` → `PLUGIN_MY_SETTING`
 - Nested objects become JSON strings
 
@@ -162,7 +162,8 @@ The setting then arrives as a single string, ready to decode with `encoding/json
 
 ### No Environment Key
 
-Crow prohibits using `environment:` with plugins for security. All inputs must come through `settings:`.
+Crow prohibits using `environment:` with plugins for security.
+All inputs must come through `settings:`.
 
 ```yaml
 # ❌ Not allowed
@@ -182,10 +183,11 @@ steps:
 
 ### Secret Handling
 
-Your plugin receives secrets as regular environment variables. Best practices:
+Your plugin receives secrets as regular environment variables.
+Best practices:
 
 1. **Never log secrets** - Avoid echoing sensitive values
-2. **Document required secrets** - Clearly list what credentials are needed
+2. **Document required secrets** - List the credentials the plugin needs
 3. **Minimize secret scope** - Only request what's necessary
 
 ```bash
@@ -343,6 +345,62 @@ steps:
         from_secret: test_token
       message: "Test message"
 ```
+
+## Plugin Manifest
+
+A plugin describes its settings and outputs in a `plugin.yaml` at the root of its repository.
+`crow lint` and the server check a step's `settings:` against it once the manifest is in the plugin index (see [Checking settings](/dev/plugins/using-plugins/#checking-settings)).
+
+```yaml
+version: 1
+name: my-plugin
+description: Send a message to a chat channel.
+source: https://codeberg.org/myuser/my-plugin
+image: codeberg.org/myuser/my-plugin
+categories: [notifications]
+settings:
+  server:
+    type: string
+    description: URL of the chat server.
+    required: true
+  token:
+    type: string
+    description: API token.
+    required: true
+    secret: true
+  channels:
+    type: [string, array]
+    items: {type: string}
+    aliases:
+      - channel
+      - name: room
+        deprecated: Use `channels` instead.
+  message:
+    type: string
+    default: Pipeline finished.
+  color:
+    deprecated: Use `theme` instead.
+outputs:
+  message_id:
+    description: ID of the message that was sent.
+```
+
+Each setting takes a subset of JSON Schema: `type`, `description`, `default`, `enum`, `examples`, `items` and `properties`.
+`required` marks a setting the plugin cannot run without, and `secret` one whose value should come from `from_secret:`.
+`aliases` lists other names the plugin reads.
+An alias is a plain name, or a `name` with a `deprecated` message for an old name.
+`deprecated` on a setting says what to use instead.
+Setting names match the way Crow turns them into variables, so `skip-tags`, `skip.tags` and `skip_tags` are the same setting.
+
+`outputs` lists the keys the plugin writes to `$CI_STEP_OUTPUT` (see [Step outputs](/dev/usage/step-outputs/)).
+Set `additional_settings: true` if the plugin accepts keys you cannot list, for example because it passes them on to another tool.
+`privileged`, `platforms` and `icon` describe the plugin.
+A manifest never grants a plugin anything.
+
+Crow ignores manifest fields it does not know, so a manifest that uses a field from a later Crow release still works with older servers.
+
+The JSON schema of the file is `shared/pluginregistry/plugin.schema.json` in the Crow repository.
+Point your editor at it to validate the manifest while you write it.
 
 ## Publishing Plugins
 

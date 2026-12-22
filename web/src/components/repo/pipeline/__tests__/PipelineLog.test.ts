@@ -20,9 +20,14 @@ import PipelineLog from '../PipelineLog.vue';
 
 const getLogs = vi.fn();
 const streamLogs = vi.fn();
+const loadPipeline = vi.fn();
 
 vi.mock('~/compositions/useApiClient', () => ({
   default: () => ({ getLogs, streamLogs }),
+}));
+
+vi.mock('~/store/pipelines', () => ({
+  usePipelineStore: () => ({ loadPipeline }),
 }));
 
 vi.mock('~/compositions/useNotifications', () => ({
@@ -485,6 +490,34 @@ describe('pipeline log empty state', () => {
     expect(streamLogs).toHaveBeenCalledTimes(1);
 
     source.dispatchEvent(new Event('error'));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(streamLogs).toHaveBeenCalledTimes(2);
+
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it('reads the pipeline again when the server ends the log stream', async () => {
+    getLogs.mockResolvedValue([]);
+    loadPipeline.mockReset();
+    loadPipeline.mockResolvedValue(undefined);
+    vi.stubGlobal('EventSource', { CLOSED: 2 });
+    const source = Object.assign(new EventTarget(), { close: vi.fn(), readyState: 1 });
+    streamLogs.mockReturnValue(source);
+
+    const wrapper = mountLog('running');
+    await vi.advanceTimersByTimeAsync(600);
+    expect(streamLogs).toHaveBeenCalledTimes(1);
+
+    // a network error is no end of the stream
+    source.dispatchEvent(new Event('error'));
+    expect(loadPipeline).not.toHaveBeenCalled();
+
+    source.dispatchEvent(new MessageEvent('error', { data: 'eof' }));
+    expect(source.close).toHaveBeenCalledOnce();
+    expect(loadPipeline).toHaveBeenCalledWith(1, 1, { silent: true });
+
+    // the step still runs on the page, so its stream comes back
     await vi.advanceTimersByTimeAsync(5000);
     expect(streamLogs).toHaveBeenCalledTimes(2);
 

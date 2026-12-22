@@ -9492,6 +9492,214 @@ func (_c *MockStore_HasRedirectionForRepo_Call) RunAndReturn(run func(n int64, s
 	return _c
 }
 
+// IDTokenKeyCreate provides a mock function for the type MockStore
+func (_mock *MockStore) IDTokenKeyCreate(key *model.IDTokenKey) error {
+	ret := _mock.Called(key)
+
+	if len(ret) == 0 {
+		panic("no return value specified for IDTokenKeyCreate")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*model.IDTokenKey) error); ok {
+		r0 = returnFunc(key)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_IDTokenKeyCreate_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IDTokenKeyCreate'
+type MockStore_IDTokenKeyCreate_Call struct {
+	*mock.Call
+}
+
+// IDTokenKeyCreate is a helper method to define mock.On call
+//   - key *model.IDTokenKey
+func (_e *MockStore_Expecter) IDTokenKeyCreate(key any) *MockStore_IDTokenKeyCreate_Call {
+	return &MockStore_IDTokenKeyCreate_Call{Call: _e.mock.On("IDTokenKeyCreate", key)}
+}
+
+func (_c *MockStore_IDTokenKeyCreate_Call) Run(run func(key *model.IDTokenKey)) *MockStore_IDTokenKeyCreate_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *model.IDTokenKey
+		if args[0] != nil {
+			arg0 = args[0].(*model.IDTokenKey)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_IDTokenKeyCreate_Call) Return(err error) *MockStore_IDTokenKeyCreate_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_IDTokenKeyCreate_Call) RunAndReturn(run func(key *model.IDTokenKey) error) *MockStore_IDTokenKeyCreate_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// IDTokenKeyDelete provides a mock function for the type MockStore
+func (_mock *MockStore) IDTokenKeyDelete(id int64) error {
+	ret := _mock.Called(id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for IDTokenKeyDelete")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(int64) error); ok {
+		r0 = returnFunc(id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_IDTokenKeyDelete_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IDTokenKeyDelete'
+type MockStore_IDTokenKeyDelete_Call struct {
+	*mock.Call
+}
+
+// IDTokenKeyDelete is a helper method to define mock.On call
+//   - id int64
+func (_e *MockStore_Expecter) IDTokenKeyDelete(id any) *MockStore_IDTokenKeyDelete_Call {
+	return &MockStore_IDTokenKeyDelete_Call{Call: _e.mock.On("IDTokenKeyDelete", id)}
+}
+
+func (_c *MockStore_IDTokenKeyDelete_Call) Run(run func(id int64)) *MockStore_IDTokenKeyDelete_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 int64
+		if args[0] != nil {
+			arg0 = args[0].(int64)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_IDTokenKeyDelete_Call) Return(err error) *MockStore_IDTokenKeyDelete_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_IDTokenKeyDelete_Call) RunAndReturn(run func(id int64) error) *MockStore_IDTokenKeyDelete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// IDTokenKeyList provides a mock function for the type MockStore
+func (_mock *MockStore) IDTokenKeyList() ([]*model.IDTokenKey, error) {
+	ret := _mock.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for IDTokenKeyList")
+	}
+
+	var r0 []*model.IDTokenKey
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func() ([]*model.IDTokenKey, error)); ok {
+		return returnFunc()
+	}
+	if returnFunc, ok := ret.Get(0).(func() []*model.IDTokenKey); ok {
+		r0 = returnFunc()
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*model.IDTokenKey)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func() error); ok {
+		r1 = returnFunc()
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStore_IDTokenKeyList_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IDTokenKeyList'
+type MockStore_IDTokenKeyList_Call struct {
+	*mock.Call
+}
+
+// IDTokenKeyList is a helper method to define mock.On call
+func (_e *MockStore_Expecter) IDTokenKeyList() *MockStore_IDTokenKeyList_Call {
+	return &MockStore_IDTokenKeyList_Call{Call: _e.mock.On("IDTokenKeyList")}
+}
+
+func (_c *MockStore_IDTokenKeyList_Call) Run(run func()) *MockStore_IDTokenKeyList_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
+	return _c
+}
+
+func (_c *MockStore_IDTokenKeyList_Call) Return(iDTokenKeys []*model.IDTokenKey, err error) *MockStore_IDTokenKeyList_Call {
+	_c.Call.Return(iDTokenKeys, err)
+	return _c
+}
+
+func (_c *MockStore_IDTokenKeyList_Call) RunAndReturn(run func() ([]*model.IDTokenKey, error)) *MockStore_IDTokenKeyList_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// IDTokenKeyUpdate provides a mock function for the type MockStore
+func (_mock *MockStore) IDTokenKeyUpdate(key *model.IDTokenKey) error {
+	ret := _mock.Called(key)
+
+	if len(ret) == 0 {
+		panic("no return value specified for IDTokenKeyUpdate")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*model.IDTokenKey) error); ok {
+		r0 = returnFunc(key)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStore_IDTokenKeyUpdate_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IDTokenKeyUpdate'
+type MockStore_IDTokenKeyUpdate_Call struct {
+	*mock.Call
+}
+
+// IDTokenKeyUpdate is a helper method to define mock.On call
+//   - key *model.IDTokenKey
+func (_e *MockStore_Expecter) IDTokenKeyUpdate(key any) *MockStore_IDTokenKeyUpdate_Call {
+	return &MockStore_IDTokenKeyUpdate_Call{Call: _e.mock.On("IDTokenKeyUpdate", key)}
+}
+
+func (_c *MockStore_IDTokenKeyUpdate_Call) Run(run func(key *model.IDTokenKey)) *MockStore_IDTokenKeyUpdate_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *model.IDTokenKey
+		if args[0] != nil {
+			arg0 = args[0].(*model.IDTokenKey)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStore_IDTokenKeyUpdate_Call) Return(err error) *MockStore_IDTokenKeyUpdate_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStore_IDTokenKeyUpdate_Call) RunAndReturn(run func(key *model.IDTokenKey) error) *MockStore_IDTokenKeyUpdate_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // IntegrationCreate provides a mock function for the type MockStore
 func (_mock *MockStore) IntegrationCreate(integration *model.Integration) error {
 	ret := _mock.Called(integration)

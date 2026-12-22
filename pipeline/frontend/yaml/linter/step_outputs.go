@@ -94,6 +94,13 @@ func (l *Linter) lintStepOutputs(config *WorkflowConfig) error {
 					fmt.Sprintf("`%s: %s` references a step that runs after this one. Move this step below `%s`.", settings.FromStepKey, ref, ref.Step),
 					config.File, field, false,
 				))
+			default:
+				if m, undeclared := l.undeclaredOutput(producer, ref.Key); undeclared {
+					linterErr = errors.Join(linterErr, newLinterError(
+						fmt.Sprintf("`%s: %s` names an output the `%s` plugin does not declare. Double-check for typos.", settings.FromStepKey, ref, m.Name),
+						config.File, field, true,
+					))
+				}
 			}
 		}
 	}

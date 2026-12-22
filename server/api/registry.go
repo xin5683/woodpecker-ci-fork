@@ -48,14 +48,18 @@ func GetRegistry(ctx context.Context, input *GetRegistryInput) (*GetRegistryOutp
 
 type PostRegistryBody struct {
 	Address  string `json:"address" minLength:"1" doc:"registry address"`
-	Username string `json:"username" minLength:"1" doc:"registry username"`
-	Password string `json:"password" minLength:"1" doc:"registry password"`
+	Username string `json:"username,omitempty" doc:"registry username; required for the static type"`
+	Password string `json:"password" minLength:"1" doc:"registry password, or the cloud secret of a provider type"`
+	// Type is optional; empty means static.
+	Type           model.RegistryType            `json:"type,omitempty" doc:"how credentials are obtained: static, aws_ecr, gcp_artifact_registry or azure_acr"`
+	ProviderConfig *model.RegistryProviderConfig `json:"provider_config,omitempty" doc:"non-secret settings of a provider type"`
 }
 
 type PatchRegistryBody struct {
-	Address  string `json:"address,omitempty" doc:"registry address"`
-	Username string `json:"username,omitempty" doc:"registry username"`
-	Password string `json:"password,omitempty" doc:"registry password"`
+	Address        string                        `json:"address,omitempty" doc:"registry address"`
+	Username       string                        `json:"username,omitempty" doc:"registry username"`
+	Password       string                        `json:"password,omitempty" doc:"registry password, or the cloud secret of a provider type"`
+	ProviderConfig *model.RegistryProviderConfig `json:"provider_config,omitempty" doc:"non-secret settings of a provider type; replaces the stored settings"`
 }
 
 type PostRegistryInput struct {
@@ -71,14 +75,14 @@ func PostRegistry(ctx context.Context, input *PostRegistryInput) (*PostRegistryO
 	c := ginCtx(ctx)
 	repo := session.Repo(c)
 
-	registry := &model.Registry{
-		RepoID:   repo.ID,
-		Address:  input.Body.Address,
-		Username: input.Body.Username,
-		Password: input.Body.Password,
-	}
+	registry := newRegistryFromBody(input.Body)
+	registry.RepoID = repo.ID
+	registry.Normalize()
 	if err := registry.Validate(); err != nil {
 		return nil, huma.Error400BadRequest(fmt.Sprintf("Error inserting registry. %s", err))
+	}
+	if err := verifyRegistryCredentials(ctx, registry); err != nil {
+		return nil, err
 	}
 
 	registryService := server.Config.Services.Manager.RegistryServiceFromRepo(repo)
@@ -107,18 +111,19 @@ func PatchRegistry(ctx context.Context, input *PatchRegistryInput) (*PatchRegist
 	if err != nil {
 		return nil, dbErr(err)
 	}
-	if input.Body.Username != "" {
-		registry.Username = input.Body.Username
-	}
-	if input.Body.Password != "" {
-		registry.Password = input.Body.Password
-	}
+	// The address is the registry's key here and stays as it is.
+	input.Body.Address = ""
+	applyRegistryPatch(registry, input.Body)
+	registry.Normalize()
 
 	if err := registry.Validate(); err != nil {
 		return nil, huma.Error422UnprocessableEntity(fmt.Sprintf("Error updating registry. %s", err))
 	}
+	if err := verifyRegistryCredentials(ctx, registry); err != nil {
+		return nil, err
+	}
 	if err := registryService.RegistryUpdate(repo, registry); err != nil {
-		return nil, huma.Error500InternalServerError(fmt.Sprintf("Error updating registry %q. %s", input.Body.Address, err))
+		return nil, huma.Error500InternalServerError(fmt.Sprintf("Error updating registry %q. %s", input.Registry, err))
 	}
 	return &PatchRegistryOutput{Body: registry.Copy()}, nil
 }

@@ -87,6 +87,8 @@ The linter rejects a reference to a step that
   In a workflow that uses `depends_on`, the step has to depend on it directly or through other steps.
   Otherwise it has to be listed above the step.
 
+If the referenced step is a plugin whose [manifest](/dev/plugins/creating-plugins/#plugin-manifest) lists its outputs, the linter also warns about a key the plugin does not declare.
+
 If the referenced step was skipped, failed with `failure: ignore`, or did not write the key, the step that references it fails before it starts instead of running without the value.
 Give a step that uses an output the same `when` as the step that provides it, so that both are skipped together.
 

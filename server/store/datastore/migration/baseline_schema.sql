@@ -366,6 +366,15 @@ CREATE TABLE IF NOT EXISTS push_devices (
     updated INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS id_token_keys (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kid VARCHAR(64) NOT NULL UNIQUE,
+    algorithm VARCHAR(16) NOT NULL,
+    private_key TEXT NOT NULL,
+    created INTEGER NOT NULL DEFAULT 0,
+    active_from INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS log_entries (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     step_id INTEGER,
@@ -431,6 +440,8 @@ CREATE TABLE IF NOT EXISTS registries (
     address TEXT NOT NULL,
     username VARCHAR(2000),
     password TEXT,
+    type VARCHAR(50) NOT NULL DEFAULT 'static',
+    provider_config TEXT,
     created_at INTEGER,
     updated_at INTEGER,
     UNIQUE(org_id, repo_id, address)

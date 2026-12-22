@@ -18,4 +18,8 @@ package types
 type Auth struct {
 	Username string `json:"username,omitempty"`
 	Password string `json:"password,omitempty"`
+	// RegistryID refers to a registry whose short-lived credentials the server
+	// mints when an agent picks the workflow up. The server fills Username and
+	// Password then and clears RegistryID, so agents never see it.
+	RegistryID int64 `json:"registry_id,omitempty"`
 }

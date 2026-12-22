@@ -337,7 +337,7 @@ func (b *StepBuilder) genItemForWorkflow(workflow *model.Workflow, axis matrix.A
 	}
 
 	// lint pipeline
-	errorsAndWarnings = errors.Join(errorsAndWarnings, linter.New(
+	linterOptions := []linter.Option{
 		linter.WithTrusted(linter.TrustedConfiguration{
 			Network:  b.Repo.Trusted.Network,
 			Volumes:  b.Repo.Trusted.Volumes,
@@ -346,7 +346,11 @@ func (b *StepBuilder) genItemForWorkflow(workflow *model.Workflow, axis matrix.A
 		linter.PrivilegedPluginsWithMatchType(server.Config.Pipeline.PrivilegedPlugins, server.Config.Pipeline.PrivilegedPluginsMatchType),
 		linter.WithTrustedClonePlugins(server.Config.Pipeline.TrustedClonePlugins),
 		linter.WithApprovalTimeoutMax(server.Config.Pipeline.ApprovalGateTimeoutMax),
-	).Lint([]*linter.WorkflowConfig{{
+	}
+	if registry := server.Config.Services.PluginRegistry; registry != nil {
+		linterOptions = append(linterOptions, linter.WithPluginManifests(registry))
+	}
+	errorsAndWarnings = errors.Join(errorsAndWarnings, linter.New(linterOptions...).Lint([]*linter.WorkflowConfig{{
 		Workflow:  parsed,
 		File:      workflow.Name,
 		RawConfig: data,
@@ -372,6 +376,8 @@ func (b *StepBuilder) genItemForWorkflow(workflow *model.Workflow, axis matrix.A
 			IsWarning: true,
 		})
 	}
+
+	errorsAndWarnings = errors.Join(errorsAndWarnings, b.idTokenWarning(parsed, workflow.Name))
 
 	// checking if filtered.
 	if match, err := parsed.When.Match(workflowMetadata, true, environ); !match && err == nil {
@@ -451,6 +457,34 @@ func (b *StepBuilder) genItemForWorkflow(workflow *model.Workflow, axis matrix.A
 	}
 
 	return item, errorsAndWarnings
+}
+
+// idTokenWarning warns when steps request ID tokens the pipeline will not get.
+func (b *StepBuilder) idTokenWarning(parsed *yaml_types.Workflow, file string) error {
+	var step string
+	for _, c := range parsed.Steps.ContainerList {
+		if len(c.IDTokens) > 0 {
+			step = c.Name
+			break
+		}
+	}
+	var message string
+	switch {
+	case step == "":
+		return nil
+	case server.Config.Services.IDToken == nil:
+		message = "ID tokens are not enabled on this server, steps get no `id_tokens`"
+	case b.Curr != nil && b.Curr.FromFork:
+		message = "pipelines from forks get no ID tokens, steps run without their `id_tokens`"
+	default:
+		return nil
+	}
+	return &errorTypes.PipelineError{
+		Type:      errorTypes.PipelineErrorTypeLinter,
+		Message:   message,
+		Data:      &pipeline_errors.LinterErrorData{File: file, Field: fmt.Sprintf("steps.%s.%s", step, yaml_types.IDTokensKey)},
+		IsWarning: true,
+	}
 }
 
 func stepListContainsItemsToRun(items []*Item) bool {
@@ -680,6 +714,14 @@ func (b *StepBuilder) toInternalRepresentation(parsed *yaml_types.Workflow, envi
 
 	var registries []compiler.Registry
 	for _, reg := range b.Regs {
+		if reg.EffectiveType().IsProvider() {
+			registries = append(registries, compiler.Registry{
+				Hostname: reg.Address,
+				ID:       reg.ID,
+				Dynamic:  true,
+			})
+			continue
+		}
 		registries = append(registries, compiler.Registry{
 			Hostname: reg.Address,
 			Username: reg.Username,

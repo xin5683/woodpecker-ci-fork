@@ -219,6 +219,24 @@ describe('repository general settings', () => {
     });
   });
 
+  describe('id token issuer', () => {
+    it('shows the issuer when the server issues ID tokens', async () => {
+      const issuer = 'https://ci.example.com/oidc/1';
+      const { wrapper } = await mountGeneral('/repos/7/settings?section=privileges', {
+        ...storedRepo,
+        id_token_issuer: issuer,
+      });
+
+      expect(wrapper.find('[data-testid="id-token-issuer"]').text()).toBe(issuer);
+    });
+
+    it('hides it otherwise', async () => {
+      const { wrapper } = await mountGeneral('/repos/7/settings?section=privileges');
+
+      expect(wrapper.find('[data-testid="id-token-issuer"]').exists()).toBe(false);
+    });
+  });
+
   describe('conditional fields', () => {
     it('shows the team field only while deployments are allowed, and still saves after hiding it', async () => {
       const { wrapper } = await mountGeneral();

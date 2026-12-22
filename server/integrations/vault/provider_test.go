@@ -25,6 +25,7 @@ import (
 
 	vault "github.com/hashicorp/vault/api"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"codefloe.com/crowci/crow/v7/server/integrations"
 	"codefloe.com/crowci/crow/v7/server/model"
@@ -85,14 +86,15 @@ func TestNewProvider_InvalidTLS(t *testing.T) {
 				AuthPath:  "auth/approle",
 				TLSConfig: tt.tlsConfig,
 			}
-			configJSON, _ := json.Marshal(config)
+			configJSON, err := json.Marshal(config)
+			require.NoError(t, err)
 
 			integration := &model.Integration{
 				Type:   model.IntegrationTypeVault,
 				Config: string(configJSON),
 			}
 
-			_, err := NewProvider(integration)
+			_, err = NewProvider(integration)
 			assert.Error(t, err)
 			assert.Contains(t, err.Error(), tt.errContains)
 		})

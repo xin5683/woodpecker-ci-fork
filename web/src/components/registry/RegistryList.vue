@@ -12,6 +12,9 @@
     <div class="divide-y divide-border rounded-md border border-border bg-card">
       <div v-for="registry in registries" :key="registry.id" class="flex items-center gap-3 px-3 py-1.5">
         <span class="font-medium flex-1 min-w-0">{{ registry.address }}</span>
+        <Badge v-if="registry.type && registry.type !== 'static'" variant="secondary" class="shrink-0 text-xs">
+          {{ registryTypeText(registry.type, $t).label }}
+        </Badge>
         <RowActions
           class="shrink-0"
           :name="registry.address"
@@ -77,7 +80,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '~/components/ui/alert-dialog';
+import { Badge } from '~/components/ui/badge';
 import type { Registry } from '~/lib/api/types';
+import { registryTypeText } from '~/lib/registry-form';
 
 const props = defineProps<{
   loading?: boolean;

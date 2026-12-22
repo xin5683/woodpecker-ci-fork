@@ -22,6 +22,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/urfave/cli/v3"
 
@@ -30,7 +31,11 @@ import (
 	"codefloe.com/crowci/crow/v7/pipeline/frontend/yaml"
 	"codefloe.com/crowci/crow/v7/pipeline/frontend/yaml/linter"
 	"codefloe.com/crowci/crow/v7/shared/constant"
+	"codefloe.com/crowci/crow/v7/shared/pluginregistry"
 )
+
+// pluginIndexTimeout bounds loading the plugin registry index.
+const pluginIndexTimeout = 30 * time.Second
 
 // Command exports the info command.
 var Command = &cli.Command{
@@ -61,6 +66,11 @@ var Command = &cli.Command{
 			Name:    "strict",
 			Usage:   "treat warnings as errors",
 		},
+		&cli.StringFlag{
+			Sources: cli.EnvVars("CROW_PLUGIN_INDEX"),
+			Name:    "plugin-index",
+			Usage:   "URL or file path of a plugin registry index; plugin steps are checked against the manifests it lists",
+		},
 		&cli.StringMapFlag{
 			Name:  "jsonnet-ext-var",
 			Usage: "set Jsonnet external variables for use with std.extVar() (e.g. --jsonnet-ext-var CI_PIPELINE_EVENT=push)",
@@ -69,10 +79,34 @@ var Command = &cli.Command{
 }
 
 func lint(ctx context.Context, c *cli.Command) error {
-	return common.RunPipelineFunc(ctx, c, lintFile, lintDir)
+	opt := optionsFromCommand(ctx, c)
+	return common.RunPipelineFunc(ctx, c,
+		func(_ context.Context, _ *cli.Command, file string) error { return lintFile(file, opt) },
+		func(_ context.Context, _ *cli.Command, dir string) error { return lintDir(dir, opt) },
+	)
 }
 
-func lintDir(ctx context.Context, c *cli.Command, dir string) error {
+// LoadPluginManifests loads the plugin registry index from source, an http(s)
+// URL or a file. It returns nil for an empty source, and on failure warns on
+// stderr and returns nil, so linting goes on without manifest checks.
+func LoadPluginManifests(ctx context.Context, source string) linter.ManifestResolver {
+	if source == "" {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, pluginIndexTimeout)
+	defer cancel()
+	idx, err := pluginregistry.LoadIndex(ctx, nil, source)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "⚠️ plugin settings are not checked: %v\n", err)
+		return nil
+	}
+	for _, problem := range idx.Problems {
+		fmt.Fprintf(os.Stderr, "⚠️ plugin index: %s\n", problem)
+	}
+	return idx
+}
+
+func lintDir(dir string, opt Options) error {
 	var errorStrings []string
 	if err := filepath.Walk(dir, func(path string, info os.FileInfo, e error) error {
 		if e != nil {
@@ -82,7 +116,7 @@ func lintDir(ctx context.Context, c *cli.Command, dir string) error {
 		// check if it is a regular file (not dir)
 		if info.Mode().IsRegular() && (strings.HasSuffix(info.Name(), ".yaml") || strings.HasSuffix(info.Name(), ".yml") || strings.HasSuffix(info.Name(), ".jsonnet")) {
 			fmt.Println("#", info.Name())
-			if err := lintFile(ctx, c, path); err != nil {
+			if err := lintFile(path, opt); err != nil {
 				errorStrings = append(errorStrings, err.Error())
 			}
 			fmt.Println("")
@@ -107,10 +141,13 @@ type Options struct {
 	PluginsPrivilegedMatchType string
 	PluginsTrustedClone        []string
 	JsonnetExtVars             map[string]string
+	// PluginManifests checks plugin settings against their manifests; nil skips the check.
+	PluginManifests linter.ManifestResolver
 }
 
-func optionsFromCommand(c *cli.Command) Options {
+func optionsFromCommand(ctx context.Context, c *cli.Command) Options {
 	return Options{
+		PluginManifests:            LoadPluginManifests(ctx, c.String("plugin-index")),
 		Strict:                     c.Bool("strict"),
 		PluginsPrivileged:          c.StringSlice("plugins-privileged"),
 		PluginsPrivilegedMatchType: c.String("plugins-privileged-match-type"),
@@ -171,8 +208,8 @@ func LintPaths(_ context.Context, paths []string, opt Options) (string, error) {
 	return b.String(), nil
 }
 
-func lintFile(_ context.Context, c *cli.Command, file string) error {
-	report, err := lintFileReport(file, optionsFromCommand(c))
+func lintFile(file string, opt Options) error {
+	report, err := lintFileReport(file, opt)
 	fmt.Print(report)
 	return err
 }
@@ -230,8 +267,7 @@ func lintYAMLConfig(opt Options, name, rawConfig string) (string, error) {
 		Workflow:  parsedConfig,
 	}
 
-	// TODO: lint multiple files at once to allow checks for sth like "depends_on" to work
-	err = linter.New(
+	linterOptions := []linter.Option{
 		linter.WithTrusted(linter.TrustedConfiguration{
 			Network:  true,
 			Volumes:  true,
@@ -241,7 +277,14 @@ func lintYAMLConfig(opt Options, name, rawConfig string) (string, error) {
 		linter.WithTrustedClonePlugins(opt.PluginsTrustedClone),
 		// CLI is for local dev; disable the per-gate timeout cap.
 		linter.WithApprovalTimeoutMax(0),
-	).Lint([]*linter.WorkflowConfig{config})
+		// Matrix and pipeline variables are only known when a pipeline runs.
+		linter.WithUnsubstitutedConfig(),
+	}
+	if opt.PluginManifests != nil {
+		linterOptions = append(linterOptions, linter.WithPluginManifests(opt.PluginManifests))
+	}
+	// TODO: lint multiple files at once to allow checks for sth like "depends_on" to work
+	err = linter.New(linterOptions...).Lint([]*linter.WorkflowConfig{config})
 	err = errors.Join(err, linter.LintMatrix(config.File, rawConfig))
 	if err != nil {
 		return FormatLintError(config.File, err, opt.Strict)

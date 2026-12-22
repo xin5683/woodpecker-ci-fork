@@ -111,6 +111,9 @@ func (c *CompositeEncryptedStore) EnableEncryption() error {
 	if err := c.enableNotifyWebhooks(); err != nil {
 		return err
 	}
+	if err := c.enableIDTokenKeys(); err != nil {
+		return err
+	}
 	// Integration configs are read with the current service, which passes a
 	// plaintext config through, so a config encrypted earlier is not
 	// encrypted twice.
@@ -145,6 +148,9 @@ func (c *CompositeEncryptedStore) MigrateEncryption(newEncryption types.Encrypti
 		return err
 	}
 	if err := c.reencryptNotifyWebhooks(c.encryption, newEncryption); err != nil {
+		return err
+	}
+	if err := c.reencryptIDTokenKeys(c.encryption, newEncryption); err != nil {
 		return err
 	}
 	if err := c.reencryptIntegrations(c.encryption, newEncryption); err != nil {

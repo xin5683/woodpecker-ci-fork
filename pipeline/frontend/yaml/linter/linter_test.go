@@ -25,6 +25,7 @@ import (
 
 	"codefloe.com/crowci/crow/v7/pipeline/errors"
 	errorTypes "codefloe.com/crowci/crow/v7/pipeline/errors/types"
+	"codefloe.com/crowci/crow/v7/pipeline/frontend/metadata"
 	"codefloe.com/crowci/crow/v7/pipeline/frontend/yaml"
 	"codefloe.com/crowci/crow/v7/pipeline/frontend/yaml/linter"
 )
@@ -981,4 +982,224 @@ func TestLintArtifacts(t *testing.T) {
 	conf, err := yaml.ParseString(from)
 	require.NoError(t, err)
 	assert.NoError(t, linter.New().Lint([]*linter.WorkflowConfig{{File: "test.yaml", RawConfig: from, Workflow: conf}}))
+}
+
+// The schema sees the configuration before variables are substituted, the
+// artifact checks see it after. A name built from matrix variables must pass
+// the first and still be held to the naming rules by the second.
+func TestLintArtifactNameWithVariables(t *testing.T) {
+	const raw = `when: { event: push }
+matrix:
+  include:
+    - { TARGET: android, MODE: debug }
+steps: { build: { image: golang, commands: [ go build ] } }
+artifacts:
+  - name: "${TARGET}-${MODE}-build"
+    retention_days: 30
+    paths: [example]
+  - name: ${TARGET,,}_${MODE:-debug}.log
+    paths: [log]
+`
+	lint := func(environ map[string]string) error {
+		substituted, err := metadata.EnvVarSubst(raw, environ)
+		require.NoError(t, err)
+		conf, err := yaml.ParseString(substituted)
+		require.NoError(t, err)
+		return linter.New().Lint([]*linter.WorkflowConfig{{File: "test.yaml", RawConfig: raw, Workflow: conf}})
+	}
+
+	assert.NoError(t, lint(map[string]string{"TARGET": "android", "MODE": "debug"}))
+
+	var messages []string
+	for _, e := range errors.GetPipelineErrors(lint(map[string]string{"TARGET": "android tv", "MODE": "debug"})) {
+		messages = append(messages, e.Message)
+	}
+	assert.Contains(t, messages, `artifact name "android tv-debug-build" may only contain ASCII letters, digits, dots, underscores and hyphens`)
+}
+
+func TestLintCloneCredentials(t *testing.T) {
+	const (
+		ignoredHome = "The setting `home` is ignored"
+		noVolumes   = "To allow using 'volumes' options on it"
+		noTemp      = "To allow using 'temp_volumes' options on it"
+	)
+
+	cases := []struct {
+		name     string
+		yaml     string
+		trusted  linter.TrustedConfiguration
+		want     []string
+		warnings bool
+	}{
+		{
+			name: "home setting on a clone step is ignored",
+			yaml: `
+clone:
+  - name: clone
+    image: codefloe.com/crow-plugins/clone:1.0.0
+    settings:
+      home: /crow/src
+steps:
+  build:
+    image: alpine
+    commands: echo
+`,
+			want:     []string{ignoredHome},
+			warnings: true,
+		},
+		{
+			name: "home setting on a step is ignored",
+			yaml: `
+steps:
+  fetch:
+    image: codefloe.com/crow-plugins/clone:1.0.0
+    settings:
+      home: /crow/src
+`,
+			want:     []string{ignoredHome},
+			warnings: true,
+		},
+		{
+			name: "volumes on a trusted clone plugin are refused",
+			yaml: `
+steps:
+  fetch:
+    image: codefloe.com/crow-plugins/clone:1.0.0
+    volumes:
+      - /srv/data:/app
+    temp_volumes:
+      - home:/app
+`,
+			trusted: linter.TrustedConfiguration{Volumes: true},
+			want:    []string{noVolumes, noTemp},
+		},
+		{
+			name: "security privilege allows all of it",
+			yaml: `
+steps:
+  fetch:
+    image: codefloe.com/crow-plugins/clone:1.0.0
+    settings:
+      home: /crow/src
+    volumes:
+      - /srv/data:/app
+    temp_volumes:
+      - home:/app
+`,
+			trusted: linter.TrustedConfiguration{Volumes: true, Security: true},
+		},
+		{
+			name: "other plugins are not restricted",
+			yaml: `
+steps:
+  publish:
+    image: example.com/some/plugin
+    settings:
+      home: /crow/src
+    temp_volumes:
+      - home:/app
+`,
+		},
+		{
+			name: "clone image with commands is not restricted",
+			yaml: `
+steps:
+  fetch:
+    image: codefloe.com/crow-plugins/clone:1.0.0
+    temp_volumes:
+      - home:/app
+    commands: git version
+`,
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			data := "when:\n  event: push\n" + c.yaml
+			conf, err := yaml.ParseString(data)
+			require.NoError(t, err)
+
+			lerr := linter.New(linter.WithTrusted(c.trusted)).Lint([]*linter.WorkflowConfig{{
+				File:      c.name,
+				RawConfig: data,
+				Workflow:  conf,
+			}})
+
+			var got []*errorTypes.PipelineError
+			for _, e := range errors.GetPipelineErrors(lerr) {
+				if strings.Contains(e.Message, "trusted clone plugin") {
+					got = append(got, e)
+				}
+			}
+			require.Len(t, got, len(c.want), "%v", lerr)
+			for i, want := range c.want {
+				assert.Contains(t, got[i].Message, want)
+				assert.Equal(t, c.warnings, got[i].IsWarning)
+				if !c.warnings {
+					assert.Equal(t, "security", errors.GetLinterData(got[i]).Trusted)
+				}
+			}
+		})
+	}
+}
+
+func TestLintPrivilegedPluginTag(t *testing.T) {
+	gate := `^codefloe\.com/crow-plugins/docker-buildx(:(2|2\.8\.[2-9]))?$`
+	step := func(image, extra string) string {
+		return "when: { event: push }\nsteps:\n  publish:\n    image: " + image + "\n    settings: { repo: foo/bar }\n" + extra
+	}
+
+	cases := []struct {
+		name    string
+		yaml    string
+		wantErr string
+	}{
+		{
+			name:    "tag outside the privileged list",
+			yaml:    step("codefloe.com/crow-plugins/docker-buildx:2.5.0", ""),
+			wantErr: "Version 2.5.0 of the plugin 'docker-buildx' is not allowed for this Crow instance.\nThe oldest allowed version is 2.8.2.\nTo fix this, set `image: codefloe.com/crow-plugins/docker-buildx:2.8.2`.",
+		},
+		{
+			name:    "tag that is not a release",
+			yaml:    step("codefloe.com/crow-plugins/docker-buildx:2.8.2-insecure", ""),
+			wantErr: "Version 2.8.2-insecure of the plugin 'docker-buildx' is not allowed for this Crow instance.\nThe oldest allowed version is 2.8.2.",
+		},
+		{
+			name:    "digest",
+			yaml:    step("codefloe.com/crow-plugins/docker-buildx@sha256:"+strings.Repeat("1", 64), ""),
+			wantErr: "The plugin 'docker-buildx' is pinned to a digest, which is not allowed for this Crow instance.\nThe oldest allowed version is 2.8.2.",
+		},
+		{
+			name: "tag inside the privileged list",
+			yaml: step("codefloe.com/crow-plugins/docker-buildx:2.8.2", ""),
+		},
+		{
+			name: "another image",
+			yaml: step("codefloe.com/crow-plugins/ruff:1.0.0", ""),
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			conf, err := yaml.ParseString(tc.yaml)
+			require.NoError(t, err)
+
+			err = linter.New(
+				linter.WithTrusted(linter.TrustedConfiguration{}),
+				linter.PrivilegedPluginsWithMatchType([]string{gate}, "regex"),
+			).Lint([]*linter.WorkflowConfig{{
+				File:      "test.yaml",
+				RawConfig: tc.yaml,
+				Workflow:  conf,
+			}})
+
+			if tc.wantErr == "" {
+				assert.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.wantErr)
+			assert.NotContains(t, err.Error(), gate)
+		})
+	}
 }

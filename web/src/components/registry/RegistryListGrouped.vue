@@ -305,6 +305,7 @@ import { dataTableFeatures } from '~/components/ui/table/features';
 import usePermissions from '~/compositions/usePermissions';
 import { useForges } from '~/compositions/useForges';
 import type { RegistryWithOrg } from '~/lib/api/types';
+import { registryTypeText } from '~/lib/registry-form';
 import { computed, h, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -570,7 +571,13 @@ const columns: ColumnDef<typeof dataTableFeatures, RegistryWithOrg>[] = [
   {
     accessorKey: 'username',
     header: ({ column }) => sortableHeader(column, 'Username'),
-    cell: ({ row }) => h('div', {}, row.getValue('username')),
+    cell: ({ row }) => {
+      const type = row.original.type;
+      if (type && type !== 'static') {
+        return h(Badge, { variant: 'secondary', class: 'text-xs' }, () => registryTypeText(type, t).label);
+      }
+      return h('div', {}, row.getValue('username'));
+    },
     size: 150,
     minSize: 100,
   },

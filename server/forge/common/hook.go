@@ -15,9 +15,45 @@
 package common
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"net/http"
 	"net/url"
 	"strings"
 )
+
+// ErrHookSignature is returned when a webhook request carries no valid
+// signature of its body.
+var ErrHookSignature = errors.New("webhook signature is missing or invalid")
+
+// VerifyHookSignature checks that one of the given request headers carries the
+// hex HMAC-SHA256 of body, keyed with secret. A "sha256=" prefix, as the
+// X-Hub-Signature-256 header has, is accepted. The first header that is set
+// decides, and the comparison takes constant time.
+func VerifyHookSignature(header http.Header, body []byte, secret string, names ...string) error {
+	if secret == "" {
+		return ErrHookSignature
+	}
+	for _, name := range names {
+		value := header.Get(name)
+		if value == "" {
+			continue
+		}
+		got, err := hex.DecodeString(strings.TrimPrefix(value, "sha256="))
+		if err != nil {
+			return ErrHookSignature
+		}
+		mac := hmac.New(sha256.New, []byte(secret))
+		mac.Write(body)
+		if !hmac.Equal(got, mac.Sum(nil)) {
+			return ErrHookSignature
+		}
+		return nil
+	}
+	return ErrHookSignature
+}
 
 // hookPaths are the URL paths Crow has used for incoming forge webhooks,
 // newest first. The older paths are kept so that repairing a repo still

@@ -366,6 +366,15 @@ CREATE TABLE IF NOT EXISTS push_devices (
     updated BIGINT NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS id_token_keys (
+    id BIGSERIAL PRIMARY KEY,
+    kid VARCHAR(64) NOT NULL UNIQUE,
+    algorithm VARCHAR(16) NOT NULL,
+    private_key TEXT NOT NULL,
+    created BIGINT NOT NULL DEFAULT 0,
+    active_from BIGINT NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS log_entries (
     id BIGSERIAL PRIMARY KEY,
     step_id INTEGER,
@@ -431,6 +440,8 @@ CREATE TABLE IF NOT EXISTS registries (
     address TEXT NOT NULL,
     username VARCHAR(2000),
     password TEXT,
+    type VARCHAR(50) NOT NULL DEFAULT 'static',
+    provider_config TEXT,
     created_at INTEGER,
     updated_at INTEGER,
     UNIQUE(org_id, repo_id, address)

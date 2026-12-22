@@ -28,6 +28,7 @@ import (
 
 	"codefloe.com/crowci/crow/v7/server"
 	forge_mocks "codefloe.com/crowci/crow/v7/server/forge/mocks"
+	"codefloe.com/crowci/crow/v7/server/logging"
 	"codefloe.com/crowci/crow/v7/server/model"
 	"codefloe.com/crowci/crow/v7/server/pubsub"
 	"codefloe.com/crowci/crow/v7/server/queue"
@@ -99,12 +100,20 @@ func TestCancelWorkflow(t *testing.T) {
 		server.Config.Services.Pubsub = pubsub.New()
 		defer func() { server.Config.Services.Pubsub = originalPubsub }()
 
+		// Record the closed log streams
+		originalLogs := server.Config.Services.Logs
+		logs := &closeRecordingLog{}
+		server.Config.Services.Logs = logs
+		defer func() { server.Config.Services.Logs = originalLogs }()
+
 		// Execute
 		err := CancelWorkflow(ctx, mockForge, mockStore, repo, user, pipeline, 1)
 
 		// Assert
 		assert.NoError(t, err)
 		assert.Equal(t, model.StatusKilled, updatedStepState)
+		// a gone agent never closes the stream of the killed step
+		assert.Equal(t, []int64{preparingStep.ID}, logs.closed)
 		mockStore.AssertExpectations(t)
 		mockQueue.AssertExpectations(t)
 		// The other workflow keeps running, so the canceled one's status is
@@ -730,4 +739,20 @@ func TestCancelBeforeGateActivation(t *testing.T) {
 	current, err := db.GetPipeline(pl.ID)
 	require.NoError(t, err)
 	assert.Equal(t, model.StatusKilled, current.Status)
+}
+
+// closeRecordingLog records the steps whose log stream was closed.
+type closeRecordingLog struct {
+	closed []int64
+}
+
+func (l *closeRecordingLog) Open(context.Context, int64) error { return nil }
+
+func (l *closeRecordingLog) Write(context.Context, int64, []*model.LogEntry) error { return nil }
+
+func (l *closeRecordingLog) Tail(context.Context, int64, logging.LogChan) error { return nil }
+
+func (l *closeRecordingLog) Close(_ context.Context, stepID int64) error {
+	l.closed = append(l.closed, stepID)
+	return nil
 }

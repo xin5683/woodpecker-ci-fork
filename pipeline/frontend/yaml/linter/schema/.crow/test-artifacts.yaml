@@ -7,6 +7,11 @@ artifacts:
       - coverage.xml
     retention_days: 30
     if_missing: warn
+  # names may be built from variables, the linter checks them once substituted
+  - name: '${TARGET}-${MODE}-build'
+    paths: build
+  - name: ${TARGET,,}_${MODE:-debug}.log
+    paths: log
 
 steps:
   build:

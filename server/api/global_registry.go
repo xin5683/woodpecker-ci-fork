@@ -75,13 +75,13 @@ type PostGlobalRegistryOutput struct {
 }
 
 func PostGlobalRegistry(ctx context.Context, input *PostGlobalRegistryInput) (*PostGlobalRegistryOutput, error) {
-	registry := &model.Registry{
-		Address:  input.Body.Address,
-		Username: input.Body.Username,
-		Password: input.Body.Password,
-	}
+	registry := newRegistryFromBody(input.Body)
+	registry.Normalize()
 	if err := registry.Validate(); err != nil {
 		return nil, huma.Error400BadRequest(fmt.Sprintf("Error inserting global registry: %s", err))
+	}
+	if err := verifyRegistryCredentials(ctx, registry); err != nil {
+		return nil, err
 	}
 
 	registryService := server.Config.Services.Manager.RegistryService()
@@ -106,18 +106,14 @@ func PatchGlobalRegistry(ctx context.Context, input *PatchGlobalRegistryInput) (
 	if err != nil {
 		return nil, dbErr(err)
 	}
-	if input.Body.Address != "" {
-		registry.Address = input.Body.Address
-	}
-	if input.Body.Username != "" {
-		registry.Username = input.Body.Username
-	}
-	if input.Body.Password != "" {
-		registry.Password = input.Body.Password
-	}
+	applyRegistryPatch(registry, input.Body)
+	registry.Normalize()
 
 	if err := registry.Validate(); err != nil {
 		return nil, huma.Error400BadRequest(fmt.Sprintf("Error updating global registry: %s", err))
+	}
+	if err := verifyRegistryCredentials(ctx, registry); err != nil {
+		return nil, err
 	}
 
 	if err := registryService.GlobalRegistryUpdate(registry); err != nil {

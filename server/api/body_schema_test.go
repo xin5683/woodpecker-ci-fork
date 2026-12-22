@@ -183,6 +183,14 @@ func TestPostRegistryBodySchema(t *testing.T) {
 	t.Run("rejects missing address", func(t *testing.T) {
 		rejectBody(t, typ, `{"username": "user", "password": "pass"}`)
 	})
+
+	t.Run("provider type without username", func(t *testing.T) {
+		validateBody(t, typ, `{"address": "europe-docker.pkg.dev", "type": "gcp_artifact_registry", "password": "{}"}`)
+	})
+
+	t.Run("provider settings", func(t *testing.T) {
+		validateBody(t, typ, `{"address": "crowci.azurecr.io", "type": "azure_acr", "password": "s", "provider_config": {"tenant_id": "t", "client_id": "c"}}`)
+	})
 }
 
 func TestPatchRegistryBodySchema(t *testing.T) {

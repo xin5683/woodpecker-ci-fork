@@ -43,3 +43,26 @@ func TestPubSubMessageListSinceIsInclusive(t *testing.T) {
 	}
 	assert.ElementsMatch(t, []string{"at-a", "at-b", "after"}, ids)
 }
+
+// Messages of one second come back in the order their IDs give, which is the
+// order they were published in.
+func TestPubSubMessageListSinceKeepsOrderWithinASecond(t *testing.T) {
+	store, closer := newTestStore(t, new(model.DistributedMessage))
+	defer closer()
+
+	for _, msg := range []*model.DistributedMessage{
+		{ID: "msg-1797267462000000003-3", CreatedAt: 100},
+		{ID: "msg-1797267462000000001-1", CreatedAt: 100},
+		{ID: "msg-1797267462000000002-2", CreatedAt: 100},
+	} {
+		assert.NoError(t, store.PubSubMessageInsert(msg))
+	}
+
+	messages, err := store.PubSubMessageListSince(100)
+	assert.NoError(t, err)
+	ids := make([]string, 0, len(messages))
+	for _, msg := range messages {
+		ids = append(ids, msg.ID)
+	}
+	assert.Equal(t, []string{"msg-1797267462000000001-1", "msg-1797267462000000002-2", "msg-1797267462000000003-3"}, ids)
+}

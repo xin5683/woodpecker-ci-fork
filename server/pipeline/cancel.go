@@ -115,6 +115,7 @@ func Cancel(ctx context.Context, _forge forge.Forge, store store.Store, repo *mo
 				if _, err = UpdateStepToStatusKilled(store, *step); err != nil {
 					log.Error().Err(err).Msgf("cannot update step with id %d state to killed", step.ID)
 				}
+				closeStepLogs(ctx, step)
 			}
 		}
 	}
@@ -133,6 +134,18 @@ func Cancel(ctx context.Context, _forge forge.Forge, store store.Store, repo *mo
 	publishToTopic(killedPipeline, repo)
 
 	return nil
+}
+
+// closeStepLogs ends the live log stream of a step that a cancel killed. The
+// agent closes it when it reports the end of the workflow, but an agent that
+// is gone never does, and the clients would follow the stream forever.
+func closeStepLogs(ctx context.Context, step *model.Step) {
+	if server.Config.Services.Logs == nil {
+		return
+	}
+	if err := server.Config.Services.Logs.Close(ctx, step.ID); err != nil {
+		log.Debug().Err(err).Int64("step_id", step.ID).Msg("cannot close log stream of canceled step")
+	}
 }
 
 // waitsAtGate reports whether a workflow waits at an approval gate of its
@@ -355,6 +368,7 @@ func CancelWorkflow(ctx context.Context, _forge forge.Forge, store store.Store, 
 			if _, err = UpdateStepToStatusKilled(store, *step); err != nil {
 				log.Error().Err(err).Msgf("cannot update step with id %d state to killed", step.ID)
 			}
+			closeStepLogs(ctx, step)
 		}
 	}
 

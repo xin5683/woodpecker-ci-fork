@@ -31,7 +31,8 @@ type Message struct {
 	Labels map[string]string `json:"labels,omitempty"`
 }
 
-// Receiver receives published messages.
+// Receiver handles a published message. Publishers call each receiver with
+// their messages one at a time and in order, so a receiver must not block.
 type Receiver func(Message)
 
 type MemoryPublisher struct {
@@ -50,7 +51,7 @@ func New() *MemoryPublisher {
 func (p *MemoryPublisher) Publish(message Message) {
 	p.Lock()
 	for s := range p.subs {
-		go (*s)(message)
+		(*s)(message)
 	}
 	p.Unlock()
 }

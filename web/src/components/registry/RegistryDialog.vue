@@ -25,7 +25,7 @@
               id="registry-address"
               v-model="formData.address"
               class="font-mono placeholder:font-sans"
-              :placeholder="$t('registries.address.desc')"
+              :placeholder="addressPlaceholder"
               required
               :disabled="isEditing"
               :aria-invalid="!!errors.address"
@@ -149,37 +149,13 @@
         </div>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <!-- Username Field -->
-          <div class="grid content-start gap-2">
-            <Label for="registry-username">{{ $t('username') }}</Label>
-            <Input
-              id="registry-username"
-              v-model="formData.username"
-              required
-              :aria-invalid="!!errors.username"
-              aria-describedby="registry-username-error"
-              @update:model-value="clearError('username')"
-              @blur="validateField('username')"
-            />
-            <FieldError v-if="errors.username" id="registry-username-error">{{ errors.username }}</FieldError>
-          </div>
-
-          <!-- Password Field -->
-          <div class="grid content-start gap-2">
-            <Label for="registry-password">{{ $t('password') }}</Label>
-            <Input
-              id="registry-password"
-              v-model="formData.password"
-              type="password"
-              :placeholder="isEditing ? $t('registries.password_placeholder_edit') : undefined"
-              :required="!isEditing"
-              :aria-invalid="!!errors.password"
-              aria-describedby="registry-password-error"
-              @update:model-value="clearError('password')"
-              @blur="validateField('password')"
-            />
-            <FieldError v-if="errors.password" id="registry-password-error">{{ errors.password }}</FieldError>
-          </div>
+          <RegistryCredentialFields
+            v-model:form="formData"
+            :errors="errors"
+            :is-editing="isEditing"
+            @clear-error="clearError"
+            @validate="validateField"
+          />
         </div>
 
         <FormErrorAlert :error="formError" />
@@ -219,8 +195,9 @@ import usePermissions from '~/compositions/usePermissions';
 import { useForges } from '~/compositions/useForges';
 import { apiFormError } from '~/lib/api/form-error';
 import type { ApiFormError } from '~/lib/api/form-error';
-import { REGISTRY_ERROR_MARKERS, validateRegistry } from '~/lib/registry-form';
-import type { RegistryField } from '~/lib/registry-form';
+import { REGISTRY_ERROR_MARKERS, registryTypeText, validateRegistry } from '~/lib/registry-form';
+import type { RegistryField, RegistryFormValues } from '~/lib/registry-form';
+import RegistryCredentialFields from '~/components/registry/RegistryCredentialFields.vue';
 import type { IconNames } from '~/components/atomic/Icon.types';
 import type { Org, Registry } from '~/lib/api/types';
 
@@ -326,11 +303,15 @@ const showTrigger = computed(() => !props.hideTrigger);
 const isEditing = computed(() => !!props.registry?.id);
 
 // Form data
-const formData = ref({
+const formData = ref<RegistryFormValues>({
   address: '',
   username: '',
   password: '',
+  type: 'static',
+  provider_config: {},
 });
+
+const addressPlaceholder = computed(() => registryTypeText(formData.value.type ?? 'static', t).addressPlaceholder);
 
 // Scope selection state
 const isGlobal = ref(false);
@@ -405,6 +386,8 @@ watch(isOpen, (open) => {
       address: props.registry?.address || '',
       username: props.registry?.username || '',
       password: '',
+      type: props.registry?.type ?? 'static',
+      provider_config: { ...props.registry?.provider_config },
     };
 
     if (!isEditing.value) {
@@ -515,6 +498,8 @@ function onSubmit() {
     ...props.registry,
     address: formData.value.address,
     username: formData.value.username,
+    type: formData.value.type,
+    provider_config: formData.value.provider_config,
     ...(formData.value.password ? { password: formData.value.password } : {}),
     ...(isEditing.value
       ? {}

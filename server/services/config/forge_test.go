@@ -422,7 +422,9 @@ func TestFetchRetriesWithFreshDeadline(t *testing.T) {
 	}).Return(files, nil).Once()
 	f.On("Dir", mock.Anything, mock.Anything, mock.Anything, mock.Anything, ".woodpecker").Return(nil, context.DeadlineExceeded).Maybe()
 	f.On("File", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil, context.DeadlineExceeded).Maybe()
-	got, err := config.NewForge(20*time.Millisecond, 3).Fetch(t.Context(), f, &model.User{}, &model.Repo{}, &model.Pipeline{}, nil, false)
+	// The first attempt waits out its deadline. The second attempt must start
+	// with a fresh one, which a busy CI machine can use up when it is too short.
+	got, err := config.NewForge(500*time.Millisecond, 3).Fetch(t.Context(), f, &model.User{}, &model.Repo{}, &model.Pipeline{}, nil, false)
 	assert.NoError(t, err)
 	assert.Equal(t, files, got)
 	assert.Len(t, f.Calls, 2, "an expired attempt must not probe fallback paths")

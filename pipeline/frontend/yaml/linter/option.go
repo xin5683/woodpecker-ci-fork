@@ -47,3 +47,14 @@ func PrivilegedPluginsWithMatchType(plugins []string, matchType string) Option {
 func WithApprovalTimeoutMax(d time.Duration) Option {
 	return func(l *Linter) { l.approvalTimeoutMax = d }
 }
+
+// WithPluginManifests checks plugin steps against the manifests r knows.
+func WithPluginManifests(r ManifestResolver) Option {
+	return func(l *Linter) { l.manifests = r }
+}
+
+// WithUnsubstitutedConfig tells the linter that `${VARIABLE}` placeholders are
+// still present in the parsed workflow, as in `crow lint`.
+func WithUnsubstitutedConfig() Option {
+	return func(l *Linter) { l.unsubstituted = true }
+}

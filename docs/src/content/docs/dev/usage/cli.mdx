@@ -12,6 +12,9 @@ You can manage repositories, pipelines, secrets, and more.
 Download the CLI from the project's [releases page](https://codefloe.com/crowci/crow/releases).
 Choose the appropriate binary for your platform: Linux and macOS builds ship as `crow-cli_<os>_<arch>.tar.gz`, the Windows build as `crow-cli_windows_amd64.zip`.
 
+Run `crow update` to replace an installed binary with the latest release.
+On Windows, the previous binary stays next to the new one as `crow.exe.old`, and you can delete it once the update has finished.
+
 :::note
 A homebrew tap for simplified installation on macOS is planned.
 :::
@@ -230,7 +233,12 @@ crow lint .crow/build.yaml
 
 # Treat warnings as errors
 crow lint --strict .crow/
+
+# Check plugin settings against the manifests in a plugin index
+crow lint --plugin-index https://example.com/plugins/index.json .crow/
 ```
+
+`--plugin-index` (or `CROW_PLUGIN_INDEX`) takes a URL or a file path, see [Checking settings](/dev/plugins/using-plugins/#checking-settings).
 
 ### MCP Server for Coding Agents
 
@@ -351,6 +359,19 @@ crow admin cache purge --artifacts <org-or-user>
 
 # Remove expired caches and enforce the size limits now
 crow admin cache cleanup
+```
+
+### ID Token Keys
+
+Requires admin privileges.
+See [ID tokens](/dev/configuration/server/#id-tokens) for how keys rotate.
+
+```sh
+# Replace the key that signs ID tokens; the previous key keeps verifying its tokens
+crow admin id-token rotate
+
+# Replace it and drop every other key from the JWKS, for example after a leak
+crow admin id-token rotate --revoke
 ```
 
 ## Getting Help

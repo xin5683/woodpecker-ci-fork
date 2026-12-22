@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.crowci.com/schema/plugin.schema.json",
+  "title": "Crow CI plugin manifest",
+  "description": "The plugin.yaml a Crow CI plugin ships to declare its settings and outputs.",
+  "type": "object",
+  "required": ["version", "name"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "description": "Version of the manifest format.",
+      "const": 1
+    },
+    "name": {
+      "description": "Short name of the plugin.",
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "description": "One sentence on what the plugin does.",
+      "type": "string"
+    },
+    "icon": {
+      "description": "Path of an icon in the plugin's repository, or an https URL.",
+      "type": "string"
+    },
+    "source": {
+      "description": "URL of the plugin's source repository.",
+      "type": "string"
+    },
+    "image": {
+      "description": "Container image of the plugin, without a tag.",
+      "type": "string"
+    },
+    "license": {
+      "description": "SPDX license identifier.",
+      "type": "string"
+    },
+    "categories": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "platforms": {
+      "description": "Platforms the image is built for, such as linux/amd64.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "privileged": {
+      "description": "Whether the plugin only works when an admin allows it to run privileged.",
+      "type": "boolean"
+    },
+    "additional_settings": {
+      "description": "Whether the plugin accepts settings that are not declared below.",
+      "type": "boolean"
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/setting" }
+    },
+    "outputs": {
+      "description": "Keys the plugin writes to $CI_STEP_OUTPUT.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "description": { "type": "string" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "type": {
+      "enum": ["string", "number", "integer", "boolean", "array", "object"]
+    },
+    "setting": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "oneOf": [
+            { "$ref": "#/$defs/type" },
+            { "type": "array", "items": { "$ref": "#/$defs/type" }, "minItems": 1, "uniqueItems": true }
+          ]
+        },
+        "description": { "type": "string" },
+        "required": { "type": "boolean" },
+        "secret": { "description": "Whether the value should come from a secret.", "type": "boolean" },
+        "default": {},
+        "enum": { "type": "array" },
+        "examples": { "type": "array" },
+        "aliases": {
+          "description": "Other names the plugin reads the setting under.",
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "type": "string", "minLength": 1 },
+              {
+                "type": "object",
+                "required": ["name"],
+                "additionalProperties": false,
+                "properties": {
+                  "name": { "type": "string", "minLength": 1 },
+                  "deprecated": {
+                    "description": "Why the alias is deprecated and what to use instead.",
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "deprecated": { "description": "Why the setting is deprecated and what to use instead.", "type": "string" },
+        "items": { "$ref": "#/$defs/setting" },
+        "properties": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/setting" }
+        }
+      }
+    }
+  }
+}

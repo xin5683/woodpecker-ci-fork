@@ -217,6 +217,7 @@ func (d *distributedLog) streamFromDatabase(session *streamSession) {
 
 	// Then poll for new logs
 	firstPoll := true
+	ticks := 0
 	for {
 		select {
 		case <-session.ctx.Done():
@@ -249,6 +250,15 @@ func (d *distributedLog) streamFromDatabase(session *streamSession) {
 			if err := d.pollNewLogs(session); err != nil {
 				logger.Error().Err(err).Int64("stepID", session.stepID).Msg("failed to poll new logs")
 				// Continue polling despite errors
+			}
+
+			// Close only reaches the sessions of the replica that handled the
+			// end of the workflow, so every replica also ends the sessions of
+			// a step that ended on its own.
+			ticks++
+			if ticks%stepStateCheckTicks == 0 && d.stepEnded(session.stepID) {
+				d.finishSession(session)
+				return
 			}
 		case <-session.notify:
 			// New logs available, poll immediately
@@ -289,6 +299,20 @@ func (d *distributedLog) finishSession(session *streamSession) {
 	case <-time.After(closeSignalTimeout):
 		logger.Debug().Int64("stepID", session.stepID).Str("instanceID", d.instanceID).Msg("could not send reload signal - client is not reading")
 	}
+}
+
+// stepStateCheckTicks is how many polls pass between two reads of the step's
+// state, see streamFromDatabase.
+const stepStateCheckTicks = 5
+
+// stepEnded reports whether the step reached a final state.
+func (d *distributedLog) stepEnded(stepID int64) bool {
+	step, err := d.store.StepLoad(stepID)
+	if err != nil {
+		logger.Debug().Err(err).Int64("stepID", stepID).Msg("cannot read step state")
+		return false
+	}
+	return step.Ended()
 }
 
 // closeSignalTimeout bounds how long a closing session waits for a slow client

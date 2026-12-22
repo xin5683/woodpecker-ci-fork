@@ -56,6 +56,23 @@ func Test_LogLevel(t *testing.T) {
 	assert.True(t, strings.EqualFold(newLvl.Level, logLevel))
 }
 
+func Test_RotateIDTokenKey(t *testing.T) {
+	var got []string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Method+" "+r.URL.String())
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer ts.Close()
+
+	client := NewClient(ts.URL, http.DefaultClient)
+	assert.NoError(t, client.RotateIDTokenKey(false))
+	assert.NoError(t, client.RotateIDTokenKey(true))
+	assert.Equal(t, []string{
+		"POST /api/v1/admin/id-tokens/rotate",
+		"POST /api/v1/admin/id-tokens/rotate?revoke=true",
+	}, got)
+}
+
 // TestHTMLResponseError tests that when the server returns HTML instead of JSON,
 // the client provides a clear error message instead of a confusing JSON parse error.
 // This reproduces the issue where CLI commands fail with:

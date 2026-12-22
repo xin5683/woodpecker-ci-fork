@@ -549,7 +549,10 @@ func (c *Forgejo) BranchHead(ctx context.Context, u *model.User, r *model.Repo, 
 
 // Asserted here rather than left to the call-site type assertion, so a
 // signature drift is a build error instead of a silent 501.
-var _ forge.TagForge = new(Forgejo)
+var (
+	_ forge.TagForge     = new(Forgejo)
+	_ forge.HookVerifier = new(Forgejo)
+)
 
 // Tags returns the names of all tags for the named repository.
 func (c *Forgejo) Tags(ctx context.Context, u *model.User, r *model.Repo, p *model.ListOptions) ([]string, error) {
@@ -668,6 +671,12 @@ func (c *Forgejo) Hook(ctx context.Context, r *http.Request) (*model.Repo, *mode
 	}
 
 	return repo, pipeline, nil
+}
+
+// VerifyHook checks the signature Forgejo adds to a webhook, the hex
+// HMAC-SHA256 of the body keyed with the secret Activate registered.
+func (c *Forgejo) VerifyHook(r *http.Request, body []byte, repo *model.Repo) error {
+	return common.VerifyHookSignature(r.Header, body, repo.Hash, "X-Forgejo-Signature", "X-Gitea-Signature", "X-Hub-Signature-256")
 }
 
 // OrgMembership returns if user is member of organization and if user

@@ -24,6 +24,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 
 	"github.com/fluxcd/pkg/envsubst"
 	"github.com/oklog/ulid/v2"
@@ -200,6 +201,20 @@ func runExecYAML(ctx context.Context, c *cli.Command, name, repoPath, yamlConten
 	return nil
 }
 
+var (
+	pluginManifestsOnce sync.Once
+	pluginManifestsVal  linter.ManifestResolver
+)
+
+// pluginManifests loads the plugin registry index once per run, however many
+// workflows and matrix axes are executed.
+func pluginManifests(ctx context.Context, c *cli.Command) linter.ManifestResolver {
+	pluginManifestsOnce.Do(func() {
+		pluginManifestsVal = lint.LoadPluginManifests(ctx, c.String("plugin-index"))
+	})
+	return pluginManifestsVal
+}
+
 func execWithAxis(ctx context.Context, c *cli.Command, name, repoPath, yamlContent string, axis matrix.Axis, singleExec bool) error {
 	metadataWorkflow := &metadata.Workflow{}
 	if !singleExec {
@@ -304,7 +319,7 @@ func execWithAxis(ctx context.Context, c *cli.Command, name, repoPath, yamlConte
 	privilegedPluginsMatchType := c.String("plugins-privileged-match-type")
 
 	// lint the yaml file
-	err = linter.New(
+	linterOptions := []linter.Option{
 		linter.WithTrusted(linter.TrustedConfiguration{
 			Security: c.Bool("repo-trusted-security"),
 			Network:  c.Bool("repo-trusted-network"),
@@ -314,7 +329,11 @@ func execWithAxis(ctx context.Context, c *cli.Command, name, repoPath, yamlConte
 		linter.WithTrustedClonePlugins(constant.TrustedClonePlugins),
 		// CLI is for local dev; disable the per-gate timeout cap.
 		linter.WithApprovalTimeoutMax(0),
-	).Lint([]*linter.WorkflowConfig{{
+	}
+	if manifests := pluginManifests(ctx, c); manifests != nil {
+		linterOptions = append(linterOptions, linter.WithPluginManifests(manifests))
+	}
+	err = linter.New(linterOptions...).Lint([]*linter.WorkflowConfig{{
 		File:      path.Base(name),
 		RawConfig: confStr,
 		Workflow:  conf,

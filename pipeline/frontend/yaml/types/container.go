@@ -54,6 +54,9 @@ type (
 		DNSSearch base.StringOrSlice `yaml:"dns_search,omitempty"`
 		// backend specific
 		BackendOptions map[string]any `yaml:"backend_options,omitempty"`
+		// IDTokens maps the name of an environment variable to the OIDC ID
+		// token the server mints for the step.
+		IDTokens map[string]IDToken `yaml:"id_tokens,omitempty"`
 
 		// ACTIVE DEVELOPMENT BELOW
 
@@ -73,6 +76,11 @@ type (
 		Tmpfs       []string `yaml:"tmpfs,omitempty"`
 	}
 )
+
+// IDToken requests an OIDC ID token for a step.
+type IDToken struct {
+	Aud base.StringOrSlice `yaml:"aud,omitempty"`
+}
 
 // UnmarshalYAML implements the Unmarshaler interface.
 func (c *ContainerList) UnmarshalYAML(unmarshal func(any) error) error {

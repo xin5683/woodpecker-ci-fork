@@ -34,11 +34,8 @@ const authStore = useAuthStore();
 const apiClient = useApiClient();
 apiClient.setAuthStore(authStore);
 
-// Only subscribe to SSE events for authenticated users
-// Anonymous users don't need real-time updates and would get 401 errors
-if (authStore.isAuthenticated) {
-  useEvents();
-}
+// Anonymous visitors get live updates of public repositories too.
+useEvents();
 
 // Preload forge data globally
 const { loadForges } = useForges();

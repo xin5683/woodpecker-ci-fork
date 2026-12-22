@@ -376,25 +376,55 @@ Crow CI plugins are distributed across several organizations:
       category: "Infrastructure",
       repo: "appleboy/drone-lambda",
       repoUrl: "https://github.com/appleboy/drone-lambda"
+    },
+
+    {
+      name: "ESLint",
+      description: "Run ESLint on your repo",
+      category: "Code Quality",
+      repo: "kudoci/drone-eslint",
+      repoUrl: "https://codeberg.org/KudoCI/drone-eslint"
+    },
+    {
+      name: "Oxlint",
+      description: "Run Oxlint on your repo",
+      category: "Code Quality",
+      repo: "kudoci/drone-oxlint",
+      repoUrl: "https://codeberg.org/KudoCI/drone-oxlint"
+    },
+    {
+      name: "Ruff",
+      description: "Run Ruff on your Python code",
+      category: "Code Quality",
+      repo: "kudoci/drone-ruff",
+      repoUrl: "https://codeberg.org/KudoCI/drone-ruff"
+    },
+    {
+      name: "Shrinkbot",
+      description: "Optimize images in your repo",
+      category: "Utility",
+      repo: "kudoci/drone-shrinkbot",
+      repoUrl: "https://codeberg.org/KudoCI/drone-shrinkbot"
     }
   ]}
 />
 
 ## Plugin Due Diligence
 
-When evaluating a plugin, consider:
+When evaluating a plugin, check these points:
 
-- **Maintenance status** - When was the last commit? (check the "Last Release" column above)
-- **Documentation quality** - Is usage clearly documented?
-- **Secret handling** - Does it properly document what secrets it needs?
-- **Open issues** - Are there unresolved security concerns?
+- **Maintenance status**: the "Last Release" column shows when the plugin last had a release.
+- **Documentation quality**: the plugin's documentation explains how to use it.
+- **Secret handling**: the documentation lists the secrets the plugin needs.
+- **Open issues**: the tracker has no unresolved security issues.
 
 :::tip
-You're trusting plugin maintainers with your secrets. Only use plugins from sources you trust.
+A plugin's maintainers get access to the secrets you pass to it.
+Only use plugins from sources you trust.
 :::
 
 ## Contributing
 
-Want to list your plugin here? Use the "Edit page" link in the sidebar to submit a pull request.
+To list your plugin here, open a pull request through the "Edit page" link in the sidebar.
 
-Creating a new plugin? Use [crow-plugins/plugin-lib](https://codefloe.com/crow-plugins/plugin-lib) as a foundation.
+To create a new plugin, start from [crow-plugins/plugin-lib](https://codefloe.com/crow-plugins/plugin-lib).

@@ -16,6 +16,7 @@ package pubsub
 
 import (
 	"context"
+	"strconv"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -52,5 +53,29 @@ func TestPubsub(t *testing.T) {
 
 		wg.Wait()
 		cancel(nil)
+	})
+}
+
+// A subscriber gets messages in the order they were published, so a client
+// never ends on an older state of a pipeline.
+func TestPubsubKeepsOrder(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancelCause(t.Context())
+		defer cancel(nil)
+
+		var got []string
+		broker := New()
+		go broker.Subscribe(ctx, func(m Message) { got = append(got, string(m.Data)) })
+		synctest.Wait()
+
+		var want []string
+		for i := range 100 {
+			data := strconv.Itoa(i)
+			want = append(want, data)
+			broker.Publish(Message{Data: []byte(data)})
+		}
+		synctest.Wait()
+
+		assert.Equal(t, want, got)
 	})
 }

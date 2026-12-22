@@ -43,6 +43,37 @@ Security and encryption configuration variables.
 
 ---
 
+## ID Tokens
+
+### ID_TOKENS
+
+- Name: `CROW_ID_TOKENS`
+- Description: Issue OIDC ID tokens to pipeline steps that request them with `id_tokens`, and serve the discovery documents and JWKS under `<CROW_HOST>/oidc/<forge-id>`.
+  See [ID tokens](/dev/usage/id-tokens/).
+- Default: `true`
+
+---
+
+### ID_TOKEN_MAX_LIFETIME
+
+- Name: `CROW_ID_TOKEN_MAX_LIFETIME`
+- Description: Longest lifetime of an ID token.
+  A token is valid for the repository's timeout plus 5 minutes, up to this.
+  Must be at least `1m`.
+- Default: `2h`
+
+---
+
+### ID_TOKEN_KEY_ROTATION
+
+- Name: `CROW_ID_TOKEN_KEY_ROTATION`
+- Description: How often a new key replaces the key that signs ID tokens.
+  `0` turns automatic rotation off.
+  Any other value must be at least `2h`.
+- Default: `720h` (30 days)
+
+---
+
 ## Docker Configuration
 
 ### DOCKER_CONFIG

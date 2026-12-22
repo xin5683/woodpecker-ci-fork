@@ -17,6 +17,7 @@ package api
 import (
 	"bufio"
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -28,6 +29,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"codefloe.com/crowci/crow/v7/server"
+	"codefloe.com/crowci/crow/v7/server/logging"
 	"codefloe.com/crowci/crow/v7/server/model"
 	"codefloe.com/crowci/crow/v7/server/pubsub"
 	store_mocks "codefloe.com/crowci/crow/v7/server/store/mocks"
@@ -131,4 +133,111 @@ func TestEventStreamSSEHonorsCrowVisibility(t *testing.T) {
 		got := streamedRepos(t, &model.User{ID: 2}, []*model.Repo{internal, private}, repos)
 		assert.Equal(t, []string{"octo/public", "octo/internal", "octo/private"}, got)
 	})
+}
+
+// scriptedLog hands each Tail the batches it holds, then ends the tail.
+type scriptedLog struct {
+	batches [][]*model.LogEntry
+}
+
+func (l *scriptedLog) Open(context.Context, int64) error { return nil }
+
+func (l *scriptedLog) Write(context.Context, int64, []*model.LogEntry) error { return nil }
+
+func (l *scriptedLog) Tail(ctx context.Context, _ int64, handler logging.LogChan) error {
+	for _, batch := range l.batches {
+		select {
+		case handler <- batch:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	return nil
+}
+
+func (l *scriptedLog) Close(context.Context, int64) error { return nil }
+
+// streamLogLines opens the log stream of step and returns the lines it sends
+// until the server ends it.
+func streamLogLines(t *testing.T, step *model.Step, logs logging.Log) []string {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+
+	previous := server.Config.Services.Logs
+	server.Config.Services.Logs = logs
+	t.Cleanup(func() { server.Config.Services.Logs = previous })
+
+	repo := &model.Repo{ID: 1, FullName: "octo/repo"}
+	pipeline := &model.Pipeline{ID: step.PipelineID, Number: 3}
+	_store := store_mocks.NewMockStore(t)
+	_store.EXPECT().GetPipelineNumber(repo, int64(3)).Return(pipeline, nil)
+	_store.EXPECT().StepLoad(step.ID).Return(step, nil)
+
+	router := gin.New()
+	router.GET("/stream/logs/:repo_id/:pipeline/:stepId", func(c *gin.Context) {
+		c.Set("store", _store)
+		c.Set("repo", repo)
+		LogStreamSSE(c)
+	})
+	srv := httptest.NewServer(router)
+	t.Cleanup(srv.Close)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/stream/logs/1/3/%d", srv.URL, step.ID), nil)
+	require.NoError(t, err)
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+
+	var lines []string
+	scanner := bufio.NewScanner(resp.Body)
+	for scanner.Scan() {
+		if line := scanner.Text(); line != "" && !strings.HasPrefix(line, ":") {
+			lines = append(lines, line)
+		}
+	}
+	require.NoError(t, scanner.Err())
+	return lines
+}
+
+// The handler alone writes the stream, so log lines, reload signals and the
+// end of the stream arrive whole and in the order the logger sent them.
+func TestLogStreamSSESendsSignalsInOrder(t *testing.T) {
+	step := &model.Step{ID: 9, PipelineID: 2, State: model.StatusRunning}
+	reload := &model.LogEntry{ID: -1, Line: -1, Type: model.LogEntryMetadata, Data: []byte(`{"reload":true}`)}
+	logs := &scriptedLog{batches: [][]*model.LogEntry{
+		{{ID: 1, StepID: 9, Line: 0, Data: []byte("first")}},
+		{reload},
+		{{ID: 2, StepID: 9, Line: 1, Data: []byte("second")}},
+	}}
+
+	lines := streamLogLines(t, step, logs)
+
+	require.Len(t, lines, 8)
+	assert.Equal(t, "id: 1", lines[0])
+	assert.Contains(t, lines[1], `"line":0`)
+	assert.Equal(t, "event: reload", lines[2])
+	assert.Equal(t, `data: {"reload":true}`, lines[3])
+	assert.Equal(t, "id: 2", lines[4])
+	assert.Contains(t, lines[5], `"line":1`)
+	assert.Equal(t, []string{"event: error", "data: eof"}, lines[6:])
+}
+
+// A client that reconnects after the step ended gets the end of the stream
+// right away instead of a stream that never closes.
+func TestLogStreamSSEEndsForFinishedStep(t *testing.T) {
+	step := &model.Step{ID: 9, PipelineID: 2, State: model.StatusSuccess}
+
+	lines := streamLogLines(t, step, &blockingLog{})
+
+	assert.Equal(t, []string{"event: error", "data: eof"}, lines)
+}
+
+// blockingLog tails until the client leaves, like a stream nobody closes.
+type blockingLog struct{ scriptedLog }
+
+func (l *blockingLog) Tail(ctx context.Context, _ int64, _ logging.LogChan) error {
+	<-ctx.Done()
+	return ctx.Err()
 }

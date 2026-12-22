@@ -158,6 +158,13 @@ func run(ctx context.Context, c *cli.Command) error {
 		return nil
 	})
 
+	if idTokens := server.Config.Services.IDToken; idTokens != nil {
+		serviceWaitingGroup.Go(func() error {
+			idTokens.Run(ctx, time.Hour)
+			return nil
+		})
+	}
+
 	// agent restart rollout: promotes queued restarts and applies
 	// CROW_AGENT_AUTO_RESTART, keeping the number of draining agents within the
 	// limit. Runs on the instance holding the leader lock.
@@ -214,6 +221,17 @@ func run(ctx context.Context, c *cli.Command) error {
 		})
 		serviceWaitingGroup.Go(func() error {
 			cacheService.RunStorageCheck(ctx, buildCacheStorageCheckInterval)
+			return nil
+		})
+	}
+
+	// plugin registry index: plugin steps are linted against the manifests
+	// it lists. Runs in every server instance.
+	if registry := server.Config.Services.PluginRegistry; registry != nil {
+		serviceWaitingGroup.Go(func() error {
+			log.Info().Msg("starting plugin index refresh ...")
+			registry.Run(ctx, c.Duration("plugin-index-refresh"))
+			log.Info().Msg("plugin index refresh stopped")
 			return nil
 		})
 	}

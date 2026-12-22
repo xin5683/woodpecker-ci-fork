@@ -17,7 +17,7 @@ BUILD_DATE_REF := `date -Iseconds`
 
 # renovate: datasource=github-releases depName=protocolbuffers/protobuf versioning=loose extractVersion=^v(?<version>.+)$
 
-PROTOC_VERSION := "36.2"
+PROTOC_VERSION := "37.0"
 
 # renovate: datasource=go depName=mvdan.cc/gofumpt
 
@@ -35,7 +35,7 @@ MOCKERY_VERSION := "v3.9.2"
 # export data of the current Go toolchain.
 # renovate: datasource=go depName=golang.org/x/tools
 
-MOCKERY_XTOOLS_VERSION := "v0.53.0"
+MOCKERY_XTOOLS_VERSION := "v0.54.0"
 
 # renovate: datasource=go depName=github.com/google/addlicense
 

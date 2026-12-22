@@ -58,6 +58,15 @@ func (p *Step) Running() bool {
 	return p.State == StatusPending || p.State == StatusPreparing || p.State == StatusRunning
 }
 
+// Ended reports whether the step reached a final state, so it writes no more logs.
+func (p *Step) Ended() bool {
+	switch p.State {
+	case StatusSuccess, StatusFailure, StatusKilled, StatusError, StatusSkipped, StatusDeclined:
+		return true
+	}
+	return false
+}
+
 // Failing returns true if the process state is failed, killed or error.
 func (p *Step) Failing() bool {
 	return p.Failure == FailureFail && (p.State == StatusError || p.State == StatusKilled || p.State == StatusFailure)

@@ -16,14 +16,11 @@ package registry
 
 import (
 	"context"
-	"os"
-	"strings"
 
 	"github.com/urfave/cli/v3"
 
 	"codefloe.com/crowci/crow/v7/cli/common"
 	"codefloe.com/crowci/crow/v7/cli/internal"
-	crow "codefloe.com/crowci/crow/v7/crow-go/crow"
 )
 
 var registryCreateCmd = &cli.Command{
@@ -31,47 +28,19 @@ var registryCreateCmd = &cli.Command{
 	Usage:     "add a registry",
 	ArgsUsage: "[org-id|org-full-name]",
 	Action:    registryCreate,
-	Flags: []cli.Flag{
+	Flags: append([]cli.Flag{
 		common.OrgFlag,
-		&cli.StringFlag{
-			Name:  "hostname",
-			Usage: "registry hostname",
-			Value: "docker.io",
-		},
-		&cli.StringFlag{
-			Name:  "username",
-			Usage: "registry username",
-		},
-		&cli.StringFlag{
-			Name:  "password",
-			Usage: "registry password",
-		},
-	},
+	}, common.RegistryFlags()...),
 }
 
 func registryCreate(ctx context.Context, c *cli.Command) error {
-	var (
-		hostname = c.String("hostname")
-		username = c.String("username")
-		password = c.String("password")
-	)
-
 	client, err := internal.NewClient(ctx, c)
 	if err != nil {
 		return err
 	}
-	registry := &crow.Registry{
-		Address:  hostname,
-		Username: username,
-		Password: password,
-	}
-	if strings.HasPrefix(registry.Password, "@") {
-		path := strings.TrimPrefix(registry.Password, "@")
-		out, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		registry.Password = string(out)
+	registry, err := common.RegistryFromFlags(c, nil)
+	if err != nil {
+		return err
 	}
 
 	orgID, err := parseTargetArgs(client, c)

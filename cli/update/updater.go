@@ -8,7 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path"
+	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -78,11 +78,19 @@ func checkForUpdate(ctx context.Context, versionURL string, force bool) (*NewVer
 
 	log.Debug().Msgf("new version available: %s", upstreamVersion)
 
-	assetURL := fmt.Sprintf(BinaryURL, upstreamVersion, runtime.GOOS, runtime.GOARCH)
 	return &NewVersion{
 		Version:  upstreamVersion,
-		AssetURL: assetURL,
+		AssetURL: assetURL(upstreamVersion, runtime.GOOS, runtime.GOARCH),
 	}, nil
+}
+
+// assetURL returns the release archive for a platform. Windows builds ship as zip, all others as tar.gz.
+func assetURL(version, goos, goarch string) string {
+	ext := extTarGz
+	if goos == osWindows {
+		ext = extZip
+	}
+	return fmt.Sprintf(BinaryURL, version, goos, goarch, ext)
 }
 
 func downloadNewVersion(ctx context.Context, downloadURL string) (string, error) {
@@ -103,7 +111,11 @@ func downloadNewVersion(ctx context.Context, downloadURL string) (string, error)
 		return "", errors.New("failed to download the new version")
 	}
 
-	file, err := os.CreateTemp("", "crow-cli-*.tar.gz")
+	ext := extTarGz
+	if strings.HasSuffix(downloadURL, extZip) {
+		ext = extZip
+	}
+	file, err := os.CreateTemp("", "crow-cli-*"+ext)
 	if err != nil {
 		return "", err
 	}
@@ -118,34 +130,43 @@ func downloadNewVersion(ctx context.Context, downloadURL string) (string, error)
 	return file.Name(), nil
 }
 
-func extractNewVersion(tarFilePath string) (string, error) {
-	log.Debug().Msgf("extracting new version from %s ...", tarFilePath)
-
-	tarFile, err := os.Open(tarFilePath)
-	if err != nil {
-		return "", err
-	}
-
-	defer tarFile.Close()
+// extractNewVersion unpacks the archive, removes it and returns the path of the extracted binary.
+func extractNewVersion(archivePath string) (string, error) {
+	log.Debug().Msgf("extracting new version from %s ...", archivePath)
 
 	tmpDir, err := os.MkdirTemp("", "crow-cli-*")
 	if err != nil {
 		return "", err
 	}
 
-	err = UnTar(tmpDir, tarFile)
+	binary := "crow"
+	if strings.HasSuffix(archivePath, extZip) {
+		binary = "crow.exe"
+		err = unzipFile(tmpDir, archivePath, binary)
+	} else {
+		err = unTarFile(tmpDir, archivePath)
+	}
 	if err != nil {
 		return "", err
 	}
 
-	err = os.Remove(tarFilePath)
-	if err != nil {
+	if err := os.Remove(archivePath); err != nil {
 		return "", err
 	}
 
 	log.Debug().Msgf("new version extracted to %s", tmpDir)
 
-	return path.Join(tmpDir, "crow"), nil
+	return filepath.Join(tmpDir, binary), nil
+}
+
+func unTarFile(dst, archivePath string) error {
+	file, err := os.Open(archivePath)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	return UnTar(dst, file)
 }
 
 // isDevVersion returns true if the version string indicates a development build

@@ -7,7 +7,8 @@ Plugin configuration variables.
 ## PLUGINS_PRIVILEGED
 
 - Name: `CROW_PLUGINS_PRIVILEGED`
-- Description: Allow plugins to run in privileged mode. If environment variable is defined but empty there will be none.
+- Description: Allow plugins to run in privileged mode.
+  If environment variable is defined but empty there will be none.
 - Default: none
 
 ---
@@ -25,3 +26,24 @@ Plugin configuration variables.
 - Name: `CROW_PLUGINS_TRUSTED_CLONE`
 - Description: Plugins which are trusted to handle Git credentials in clone steps.
 - Default: `codefloe.com/crowci/plugin-git:*`
+
+---
+
+## PLUGIN_INDEX
+
+- Name: `CROW_PLUGIN_INDEX`
+- Description: URL or file path of the plugin registry index.
+  The linter checks plugin steps against the manifests it lists, see [Checking settings](/dev/plugins/using-plugins/#checking-settings).
+  When it is not set, plugin settings are not checked.
+- Default: none
+
+---
+
+## PLUGIN_INDEX_REFRESH
+
+- Name: `CROW_PLUGIN_INDEX_REFRESH`
+- Description: How often the server reloads the plugin registry index.
+  `0` loads it once at start.
+  If a reload fails, the server keeps using the index it loaded last.
+  Until the first load succeeds, the server retries after 30 seconds, doubling the delay up to 10 minutes.
+- Default: `6h`

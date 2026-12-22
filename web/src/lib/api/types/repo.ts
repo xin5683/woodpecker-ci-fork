@@ -95,6 +95,9 @@ export interface Repo {
   logs_keep_min: number;
 
   netrc_trusted: string[];
+
+  // issuer of the OIDC ID tokens of the repo's pipeline steps; set when the server issues them
+  id_token_issuer?: string;
 }
 
 /* eslint-disable no-unused-vars */

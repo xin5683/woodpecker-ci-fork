@@ -95,6 +95,7 @@ func Config(c *gin.Context) {
 		"scheduling_strategy":    server.Config.Queue.SchedulingStrategy,
 		"custom_themes":          server.Config.WebUI.CustomThemes,
 		"smtp_configured":        server.Config.Services.NotificationService != nil,
+		"app_link_base":          server.Config.Server.AppLinkBase,
 		"agent_protocol": map[string]int32{
 			"version":   proto.Version,
 			"min_agent": proto.MinAgentVersion,
@@ -147,4 +148,5 @@ window.CROW_AGENT_PROTOCOL = {{ json .agent_protocol }};
 window.CROW_AGENT_AUTO_RESTART = {{ json .agent_auto_restart }};
 window.CROW_AUTH = {{ json .auth }};
 window.CROW_SMTP_CONFIGURED = {{ .smtp_configured }};
+window.CROW_APP_LINK_BASE = {{ json .app_link_base }};
 `

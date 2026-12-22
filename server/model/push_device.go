@@ -16,8 +16,12 @@ package model
 
 import "github.com/uptrace/bun"
 
-// PushPlatformIOS is the only push platform: Apple Push Notification service.
-const PushPlatformIOS = "ios"
+const (
+	// PushPlatformIOS is an Apple device, reached through the Apple Push Notification service.
+	PushPlatformIOS = "ios"
+	// PushPlatformAndroid is an Android device, reached through Firebase Cloud Messaging.
+	PushPlatformAndroid = "android"
+)
 
 // PushDevice is a mobile device that receives push notifications for a user
 // through the push relay. The token is unique across the server.

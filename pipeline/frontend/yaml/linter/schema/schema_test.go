@@ -42,6 +42,11 @@ func TestSchema(t *testing.T) {
 			testFile: ".crow/test-artifacts.yaml",
 		},
 		{
+			name:     "Broken artifact name",
+			testFile: ".crow/test-broken-artifact-name.yaml",
+			fail:     true,
+		},
+		{
 			name:     "Clone skip",
 			testFile: ".crow/test-clone-skip.yaml",
 		},
@@ -326,6 +331,54 @@ steps:
 		errs, err := schema.LintString(cfg)
 		if err != nil || len(errs) > 0 {
 			b.Fatalf("unexpected lint error: %v (%v)", err, errs)
+		}
+	}
+}
+
+// The schema checks the configuration before variables are substituted, so an
+// artifact name may contain ${...} references. Only the braced form is
+// substituted: anything else must still be a valid name as written.
+func TestSchemaArtifactName(t *testing.T) {
+	t.Parallel()
+
+	for name, valid := range map[string]bool{
+		"dist":                           true,
+		"build-1.2_x":                    true,
+		"${TARGET}-${MODE}-build":        true,
+		"${TARGET,,}_${MODE:-debug}.log": true,
+		"${CI_COMMIT_SHA:0:8}":           true,
+		"my build":                       false,
+		"a/b":                            false,
+		"$TARGET.log":                    false,
+		"${TARGET":                       false,
+		"${}":                            false,
+	} {
+		errs, err := schema.LintString(fmt.Sprintf("steps: { build: { image: golang } }\nartifacts: [{ name: %q, paths: dist }]", name))
+		if valid {
+			assert.NoError(t, err, "%q: %v", name, errs)
+		} else {
+			assert.Error(t, err, "%q should not match", name)
+		}
+	}
+}
+
+// The compiler checks a temporary volume again once its variables are substituted.
+func TestSchemaTempVolume(t *testing.T) {
+	t.Parallel()
+
+	for volume, valid := range map[string]bool{
+		"cache:/cache:ro":        true,
+		"cache-${TARGET}:/cache": true,
+		"cache:${CACHE_DIR}":     true,
+		"${VOLUME}":              true,
+		"/host:/cache":           false,
+		"$VOLUME:/cache":         false,
+	} {
+		errs, err := schema.LintString(fmt.Sprintf("steps: { build: { image: golang, temp_volumes: [%q] } }", volume))
+		if valid {
+			assert.NoError(t, err, "%q: %v", volume, errs)
+		} else {
+			assert.Error(t, err, "%q should not match", volume)
 		}
 	}
 }
